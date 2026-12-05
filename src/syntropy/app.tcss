@@ -54,3 +54,29 @@ Input {
     color: $text;
     background: $primary 30%;
 }
+
+#status-bar {
+    height: 1;
+    margin: 0 2;
+}
+
+#mode {
+    width: auto;
+    padding: 0 1;
+    text-style: bold;
+}
+
+.mode-manual {
+    background: $success;
+    color: $background;
+}
+
+.mode-auto {
+    background: $warning;
+    color: $background;
+}
+
+#mode-hint {
+    margin-left: 1;
+    color: $text-muted;
+}

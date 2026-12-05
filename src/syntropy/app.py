@@ -4,7 +4,7 @@ import asyncio
 
 from textual.app import App
 from textual.binding import Binding
-from textual.containers import VerticalScroll
+from textual.containers import Horizontal, VerticalScroll
 from textual.widgets import Input, Markdown, OptionList, Static
 from textual.widgets.option_list import Option
 
@@ -36,6 +36,9 @@ class SyntropyApp(App):
         yield Static("working…", id="working")
         yield OptionList(id="suggestions")
         yield Input(placeholder="Ask, or type / for commands")
+        with Horizontal(id="status-bar"):
+            yield Static("manual", id="mode", classes="mode-manual")
+            yield Static("shift+tab to switch", id="mode-hint")
 
     def show(self, line):
         log = self.query_one("#log")
@@ -102,4 +105,6 @@ class SyntropyApp(App):
     async def action_toggle_mode(self):
         self.mode = NEXT_MODE[self.mode]
         await self.agent.set_mode(self.mode)
-        self.sub_title = self.mode
+        badge = self.query_one("#mode", Static)
+        badge.update(self.mode)
+        badge.set_classes(f"mode-{self.mode}")
