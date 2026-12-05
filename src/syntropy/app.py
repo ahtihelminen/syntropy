@@ -1,5 +1,7 @@
 """The chat screen."""
 
+import asyncio
+
 from textual.app import App
 from textual.binding import Binding
 from textual.containers import VerticalScroll
@@ -19,9 +21,11 @@ class SyntropyApp(App):
         super().__init__()
         self.agent = agent
         self.mode = "manual"
+        self.prompts = asyncio.Queue()
 
     def compose(self):
         yield VerticalScroll(id="log")
+        yield Static("working…", id="working")
         yield Input(placeholder="Ask, or type / for commands")
 
     def show(self, line):
@@ -29,16 +33,26 @@ class SyntropyApp(App):
         log.mount(line)
         log.scroll_end()
 
-    async def on_input_submitted(self, submitted):
+    def on_mount(self):
+        self.run_worker(self.answer_prompts())
+
+    async def answer_prompts(self):
+        while True:
+            prompt = await self.prompts.get()
+            self.set_class(True, "busy")
+            async for event in self.agent.ask(prompt):
+                match event:
+                    case Say(text):
+                        self.show(Markdown(text, classes="line agent"))
+                    case UseTool(name, summary):
+                        self.show(Static(f"· {name} {summary}", classes="line tool"))
+            self.set_class(False, "busy")
+
+    def on_input_submitted(self, submitted):
         prompt = submitted.value
         submitted.input.clear()
         self.show(Static(f"> {prompt}", classes="line user"))
-        async for event in self.agent.ask(prompt):
-            match event:
-                case Say(text):
-                    self.show(Markdown(text, classes="line agent"))
-                case UseTool(name, summary):
-                    self.show(Static(f"· {name} {summary}", classes="line tool"))
+        self.prompts.put_nowait(prompt)
 
     async def action_toggle_mode(self):
         self.mode = NEXT_MODE[self.mode]

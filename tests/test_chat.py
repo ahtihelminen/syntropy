@@ -1,3 +1,4 @@
+import asyncio
 import re
 from pathlib import Path
 
@@ -11,8 +12,9 @@ from syntropy.app import SyntropyApp
 class ScriptedAgent:
     """Answers every prompt with the same events and remembers what it was asked."""
 
-    def __init__(self, *events):
+    def __init__(self, *events, gate=None):
         self.events = events
+        self.gate = gate
         self.prompts = []
         self.mode = "manual"
 
@@ -20,6 +22,8 @@ class ScriptedAgent:
         self.prompts.append(prompt)
         for event in self.events:
             yield event
+            if self.gate:
+                await self.gate.wait()
 
     async def set_mode(self, mode):
         self.mode = mode
@@ -40,6 +44,49 @@ async def test_a_prompt_is_sent_to_the_agent_and_the_answer_is_shown():
         await pilot.pause()
         assert agent.prompts == ["hi there"]
         assert transcript(app) == ["> hi there", "hello", "· Read src/a.py"]
+
+
+async def test_the_first_event_is_shown_before_the_reply_ends():
+    gate = asyncio.Event()
+    app = SyntropyApp(ScriptedAgent(Say("first"), Say("second"), gate=gate))
+    async with app.run_test() as pilot:
+        await pilot.press(*"hi", "enter")
+        await pilot.pause()
+        assert transcript(app) == ["> hi", "first"]
+        await pilot.press(*"more")
+        assert app.query_one("Input").value == "more"
+        gate.set()
+        await pilot.pause()
+        assert transcript(app) == ["> hi", "first", "second"]
+
+
+async def test_the_working_indicator_shows_only_while_the_agent_answers():
+    gate = asyncio.Event()
+    app = SyntropyApp(ScriptedAgent(Say("first"), gate=gate))
+    async with app.run_test() as pilot:
+        assert not app.query_one("#working").display
+        await pilot.press(*"hi", "enter")
+        await pilot.pause()
+        assert app.query_one("#working").display
+        gate.set()
+        await pilot.pause()
+        assert not app.query_one("#working").display
+
+
+async def test_a_prompt_sent_while_busy_is_queued_and_reaches_the_agent_once_in_order():
+    gate = asyncio.Event()
+    agent = ScriptedAgent(Say("ok"), gate=gate)
+    app = SyntropyApp(agent)
+    async with app.run_test() as pilot:
+        await pilot.press(*"one", "enter")
+        await pilot.pause()
+        await pilot.press(*"two", "enter")
+        await pilot.pause()
+        assert agent.prompts == ["one"]
+        gate.set()
+        await pilot.pause()
+        assert agent.prompts == ["one", "two"]
+        assert transcript(app) == ["> one", "ok", "> two", "ok"]
 
 
 async def test_the_input_is_cleared_after_sending():
