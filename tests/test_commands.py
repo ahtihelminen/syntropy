@@ -58,3 +58,44 @@ async def test_clear_empties_the_log_and_quit_exits_the_app():
         assert transcript(pilot.app) == []
         await send(pilot, "/quit")
         assert not pilot.app.is_running
+
+
+def suggested(app):
+    suggestions = app.query_one("#suggestions")
+    shown = suggestions.display
+    names = [suggestions.get_option_at_index(i).id for i in range(suggestions.option_count)]
+    return names if shown else []
+
+
+async def test_typing_a_slash_lists_the_commands_and_filters_by_prefix():
+    async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
+        await pilot.press("/")
+        assert suggested(pilot.app) == ["help", "clear", "quit"]
+        await pilot.press("c")
+        assert suggested(pilot.app) == ["clear"]
+
+
+async def test_arrows_move_the_highlight_and_enter_runs_the_highlighted_command():
+    ran = []
+    commands.register("ping", "Ping.", lambda app: ran.append("ping"))
+    async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
+        await pilot.press("/", "down", "down", "down", "down", "enter")
+        assert ran == ["ping"]
+        await pilot.press("/", "down", "down", "down", "down", "up", "enter")
+        assert not pilot.app.is_running
+
+
+async def test_tab_completes_the_highlighted_command():
+    async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
+        await pilot.press("/", "q", "tab")
+        assert pilot.app.query_one("Input").value == "/quit"
+
+
+async def test_the_list_hides_when_the_line_no_longer_starts_with_a_slash():
+    async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
+        await pilot.press("/")
+        assert suggested(pilot.app)
+        await pilot.press("backspace")
+        assert suggested(pilot.app) == []
+        await pilot.press("h", "i")
+        assert suggested(pilot.app) == []

@@ -5,8 +5,10 @@ import asyncio
 from textual.app import App
 from textual.binding import Binding
 from textual.containers import VerticalScroll
-from textual.widgets import Input, Markdown, Static
+from textual.widgets import Input, Markdown, OptionList, Static
+from textual.widgets.option_list import Option
 
+from syntropy import commands
 from syntropy.agent import Say, UseTool
 from syntropy.commands import run_command
 
@@ -16,7 +18,12 @@ NEXT_MODE = {"manual": "auto", "auto": "manual"}
 class SyntropyApp(App):
     CSS_PATH = "app.tcss"
     AUTO_FOCUS = "Input"
-    BINDINGS = [Binding("shift+tab", "toggle_mode", "manual/auto", priority=True)]
+    BINDINGS = [
+        Binding("shift+tab", "toggle_mode", "manual/auto", priority=True),
+        Binding("down", "move_highlight(1)", priority=True),
+        Binding("up", "move_highlight(-1)", priority=True),
+        Binding("tab", "complete", priority=True),
+    ]
 
     def __init__(self, agent):
         super().__init__()
@@ -27,6 +34,7 @@ class SyntropyApp(App):
     def compose(self):
         yield VerticalScroll(id="log")
         yield Static("working…", id="working")
+        yield OptionList(id="suggestions")
         yield Input(placeholder="Ask, or type / for commands")
 
     def show(self, line):
@@ -49,8 +57,41 @@ class SyntropyApp(App):
                         self.show(Static(f"· {name} {summary}", classes="line tool"))
             self.set_class(False, "busy")
 
+    def on_input_changed(self, changed):
+        suggestions = self.query_one("#suggestions", OptionList)
+        line = changed.value
+        names = [name for name in commands.COMMANDS if f"/{name}".startswith(line)]
+        suggestions.clear_options()
+        suggestions.add_options(
+            Option(f"/{name}  {commands.COMMANDS[name].summary}", id=name) for name in names
+        )
+        suggestions.display = line.startswith("/") and bool(names)
+
+    def check_action(self, action, parameters):
+        if action in ("move_highlight", "complete"):
+            return self.query_one("#suggestions").display
+        return True
+
+    def action_move_highlight(self, step):
+        suggestions = self.query_one("#suggestions", OptionList)
+        if step > 0:
+            suggestions.action_cursor_down()
+        else:
+            suggestions.action_cursor_up()
+
+    def highlighted_command(self):
+        suggestions = self.query_one("#suggestions", OptionList)
+        return "/" + suggestions.get_option_at_index(suggestions.highlighted or 0).id
+
+    def action_complete(self):
+        line = self.query_one(Input)
+        line.value = self.highlighted_command()
+        line.cursor_position = len(line.value)
+
     def on_input_submitted(self, submitted):
         prompt = submitted.value
+        if self.query_one("#suggestions").highlighted is not None:
+            prompt = self.highlighted_command()
         submitted.input.clear()
         if prompt.startswith("/"):
             run_command(self, prompt)
