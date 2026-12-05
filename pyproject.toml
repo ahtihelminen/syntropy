@@ -1,11 +1,8 @@
 [project]
 name = "syntropy"
 version = "0.1.0"
-description = "Add your description here"
+description = "A terminal workspace that joins a coding agent and the issue board"
 readme = "README.md"
-authors = [
-    { name = "Ahti Helminen", email = "ahtihelminen@gmail.com" }
-]
 requires-python = ">=3.12"
 dependencies = [
     "claude-agent-sdk>=0.2.190",
