@@ -12,6 +12,31 @@ def test_an_edit_preview_shows_removed_and_added_lines():
     assert preview("Edit", EDIT) == ["a.py", "- x = 1", "- y = 2", "+ x = 3"]
 
 
+def test_a_multi_part_edit_preview_shows_every_part():
+    edits = [
+        {"old_string": "x = 1", "new_string": "x = 2"},
+        {"old_string": "y = 1", "new_string": "y = 2\nz = 3"},
+    ]
+    lines = preview("MultiEdit", {"file_path": "a.py", "edits": edits})
+    assert lines == ["a.py", "- x = 1", "+ x = 2", "- y = 1", "+ y = 2", "+ z = 3"]
+
+
+def test_an_unknown_tool_preview_shows_one_line_per_field():
+    fields = {"notebook_path": "n.ipynb", "edit_mode": "insert", "new_source": "a\nb"}
+    assert preview("NotebookEdit", fields) == [
+        "notebook_path: n.ipynb",
+        "edit_mode: insert",
+        "new_source: a",
+        "b",
+    ]
+
+
+def test_the_existing_edit_command_and_cut_previews_still_pass():
+    test_an_edit_preview_shows_removed_and_added_lines()
+    test_a_long_preview_is_cut_with_a_count_of_hidden_lines()
+    test_a_command_preview_is_the_command_itself()
+
+
 def test_a_long_preview_is_cut_with_a_count_of_hidden_lines():
     lines = preview("Write", {"file_path": "a.py", "content": "\n".join("abcdefghij")}, limit=4)
     assert lines == ["a.py", "+ a", "+ b", "+ c", "… 7 more lines"]

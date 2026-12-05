@@ -4,10 +4,17 @@ from textual.binding import Binding
 from textual.widget import Widget
 from textual.widgets import Input, Static
 
-from syntropy.agent import Approval, summarize
+from syntropy.agent import Approval
 from syntropy.lines import chat_line
 
 PREVIEW_LINES = 8
+
+
+def change_lines(change):
+    """The removed and added lines of one edit."""
+    removed = change.get("old_string", "").splitlines()
+    added = change.get("new_string", change.get("content", "")).splitlines()
+    return [*(f"- {line}" for line in removed), *(f"+ {line}" for line in added)]
 
 
 def preview(tool, tool_input, limit=PREVIEW_LINES):
@@ -15,12 +22,12 @@ def preview(tool, tool_input, limit=PREVIEW_LINES):
     match tool_input:
         case {"command": command}:
             lines = command.splitlines()
-        case {"file_path": path, **content}:
-            removed = content.get("old_string", "").splitlines() if "old_string" in content else []
-            added = content.get("new_string", content.get("content", "")).splitlines()
-            lines = [path, *(f"- {line}" for line in removed), *(f"+ {line}" for line in added)]
+        case {"file_path": path, "edits": edits}:
+            lines = [path, *(line for edit in edits for line in change_lines(edit))]
+        case {"file_path": path}:
+            lines = [path, *change_lines(tool_input)]
         case _:
-            lines = summarize(tool_input).splitlines()
+            lines = "\n".join(f"{name}: {value}" for name, value in tool_input.items()).splitlines()
     hidden = len(lines) - limit
     return lines if hidden <= 0 else [*lines[:limit], f"… {hidden} more lines"]
 
