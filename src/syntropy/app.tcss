@@ -24,3 +24,14 @@
 Input {
     margin: 0 2 1 2;
 }
+
+#working {
+    display: none;
+    color: $text-muted;
+    text-style: italic;
+    margin: 0 2;
+}
+
+.busy #working {
+    display: block;
+}
