@@ -117,3 +117,7 @@ ApprovalCard:focus {
 .decision {
     color: $text-muted;
 }
+
+.error {
+    color: $error;
+}

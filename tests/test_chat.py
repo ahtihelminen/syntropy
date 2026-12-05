@@ -32,6 +32,15 @@ class ScriptedAgent:
         self.mode = mode
 
 
+class FailsOnce(ScriptedAgent):
+    async def ask(self, prompt):
+        if not self.prompts:
+            self.prompts.append(prompt)
+            raise RuntimeError("boom")
+        async for event in super().ask(prompt):
+            yield event
+
+
 def transcript(app):
     return [
         line.source if isinstance(line, Markdown) else str(line.render())
@@ -47,6 +56,22 @@ async def test_a_prompt_is_sent_to_the_agent_and_the_answer_is_shown():
         await pilot.pause()
         assert agent.prompts == ["hi there"]
         assert transcript(app) == ["> hi there", "hello", "· Read src/a.py"]
+
+
+async def test_an_agent_error_shows_one_line_and_the_chat_goes_on():
+    agent = FailsOnce(Say("back"))
+    app = SyntropyApp(agent)
+    async with app.run_test() as pilot:
+        await pilot.press(*"one", "enter")
+        await pilot.pause()
+        errors = [str(line.render()) for line in app.query(".line.error")]
+        assert len(errors) == 1
+        assert "boom" in errors[0]
+        assert not app.query_one("#working").display
+        await pilot.press(*"two", "enter")
+        await pilot.pause()
+        assert agent.prompts == ["one", "two"]
+        assert transcript(app)[-1] == "back"
 
 
 async def test_the_first_event_is_shown_before_the_reply_ends():

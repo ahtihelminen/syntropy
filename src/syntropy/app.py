@@ -54,14 +54,17 @@ class SyntropyApp(App):
         while True:
             prompt = await self.prompts.get()
             self.set_class(True, "busy")
-            async for event in self.agent.ask(prompt):
-                match event:
-                    case Say(text):
-                        self.show(Markdown(text, classes="line agent"))
-                    case UseTool(name, summary):
-                        self.show(Static(f"· {name} {summary}", classes="line tool"))
-                    case Approval():
-                        self.show(ApprovalCard(event))
+            try:
+                async for event in self.agent.ask(prompt):
+                    match event:
+                        case Say(text):
+                            self.show(Markdown(text, classes="line agent"))
+                        case UseTool(name, summary):
+                            self.show(Static(f"· {name} {summary}", classes="line tool"))
+                        case Approval():
+                            self.show(ApprovalCard(event))
+            except Exception as error:
+                self.show(Static(f"! {error}", classes="line error", markup=False))
             self.set_class(False, "busy")
 
     def on_input_changed(self, changed):
