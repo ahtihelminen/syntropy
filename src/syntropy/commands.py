@@ -19,7 +19,7 @@ def notice(app, text):
 
 
 def run_command(app, line):
-    name = line.removeprefix("/").split()[0]
+    name, *_ = [*line.removeprefix("/").split(), ""]
     if name in COMMANDS:
         COMMANDS[name].run(app)
     else:

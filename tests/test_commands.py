@@ -43,6 +43,14 @@ async def test_an_unknown_command_shows_one_line_and_does_not_crash():
         assert agent.prompts == []
 
 
+async def test_a_lone_slash_shows_the_unknown_line_and_does_not_crash():
+    agent = ScriptedAgent()
+    async with SyntropyApp(agent).run_test() as pilot:
+        await send(pilot, "/")
+        assert transcript(pilot.app) == ["Unknown command /. Type /help to see the commands."]
+        assert agent.prompts == []
+
+
 async def test_clear_empties_the_log_and_quit_exits_the_app():
     async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
         await send(pilot, "hi")
