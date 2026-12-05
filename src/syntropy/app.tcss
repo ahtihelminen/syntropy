@@ -39,3 +39,18 @@ Input {
 .notice {
     color: $text-muted;
 }
+
+#suggestions {
+    display: none;
+    height: auto;
+    max-height: 8;
+    margin: 0 2;
+    border: none;
+    background: $surface;
+    color: $text-muted;
+}
+
+#suggestions > .option-list--option-highlighted {
+    color: $text;
+    background: $primary 30%;
+}
