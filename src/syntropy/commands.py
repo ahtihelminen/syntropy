@@ -1,0 +1,41 @@
+"""Slash commands: a registry, and the commands every session has."""
+
+from collections import namedtuple
+
+from textual.widgets import Static
+
+Command = namedtuple("Command", "summary run")
+
+COMMANDS = {}
+
+
+def register(name, summary, run):
+    """Add /name. `run` is called with the app."""
+    COMMANDS[name] = Command(summary, run)
+
+
+def notice(app, text):
+    app.show(Static(text, classes="line notice"))
+
+
+def run_command(app, line):
+    name = line.removeprefix("/").split()[0]
+    if name in COMMANDS:
+        COMMANDS[name].run(app)
+    else:
+        notice(app, f"Unknown command /{name}. Type /help to see the commands.")
+
+
+def show_help(app):
+    width = max(map(len, COMMANDS)) + 3
+    rows = (f"{'/' + name:<{width}}{command.summary}" for name, command in COMMANDS.items())
+    notice(app, "\n".join(rows))
+
+
+def clear_log(app):
+    app.query_one("#log").remove_children()
+
+
+register("help", "List the commands.", show_help)
+register("clear", "Clear the conversation on screen.", clear_log)
+register("quit", "Leave Syntropy.", lambda app: app.exit())

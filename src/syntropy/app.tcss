@@ -35,3 +35,7 @@ Input {
 .busy #working {
     display: block;
 }
+
+.notice {
+    color: $text-muted;
+}

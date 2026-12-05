@@ -8,6 +8,7 @@ from textual.containers import VerticalScroll
 from textual.widgets import Input, Markdown, Static
 
 from syntropy.agent import Say, UseTool
+from syntropy.commands import run_command
 
 NEXT_MODE = {"manual": "auto", "auto": "manual"}
 
@@ -51,6 +52,9 @@ class SyntropyApp(App):
     def on_input_submitted(self, submitted):
         prompt = submitted.value
         submitted.input.clear()
+        if prompt.startswith("/"):
+            run_command(self, prompt)
+            return
         self.show(Static(f"> {prompt}", classes="line user"))
         self.prompts.put_nowait(prompt)
 
