@@ -1,11 +1,14 @@
 """The agent behind the chat: Claude Code, driven through the Agent SDK."""
 
-from dataclasses import dataclass
+import asyncio
+from dataclasses import dataclass, field
 
 from claude_agent_sdk import (
     AssistantMessage,
     ClaudeAgentOptions,
     ClaudeSDKClient,
+    PermissionResultAllow,
+    PermissionResultDeny,
     TextBlock,
     ToolUseBlock,
 )
@@ -24,29 +27,74 @@ class UseTool:
     summary: str
 
 
+@dataclass
+class Approval:
+    """A change the agent wants to make. `answer` resolves to (allowed, reason) once decided."""
+
+    tool: str
+    summary: str
+    answer: asyncio.Future = field(
+        default_factory=lambda: asyncio.get_running_loop().create_future()
+    )
+
+    def allow(self):
+        self.answer.set_result((True, ""))
+
+    def deny(self, reason):
+        self.answer.set_result((False, reason))
+
+
 class ClaudeAgent:
     def __init__(self, project_dir, plugin_dir=None):
         plugins = [{"type": "local", "path": str(plugin_dir)}] if plugin_dir else []
         options = ClaudeAgentOptions(
-            cwd=project_dir, plugins=plugins, setting_sources=["user", "project"]
+            cwd=project_dir,
+            plugins=plugins,
+            setting_sources=["user", "project"],
+            can_use_tool=self.can_use_tool,
         )
         self.client = ClaudeSDKClient(options)
         self.connected = False
+        self.mode = "manual"
+        self.events = asyncio.Queue()
 
     async def ask(self, prompt):
         if not self.connected:
             await self.client.connect()
             self.connected = True
+        events = self.events = asyncio.Queue()
         await self.client.query(prompt)
-        async for message in self.client.receive_response():
-            if isinstance(message, AssistantMessage):
-                for block in message.content:
-                    if isinstance(block, TextBlock):
-                        yield Say(block.text)
-                    elif isinstance(block, ToolUseBlock):
-                        yield UseTool(block.name, summarize(block.input))
+        reading = asyncio.create_task(self.read_response(events))
+        try:
+            while (event := await events.get()) is not None:
+                yield event
+            await reading
+        finally:
+            reading.cancel()
+
+    async def read_response(self, events):
+        """Feed the reply's events to `ask`, which the permission callback also feeds."""
+        try:
+            async for message in self.client.receive_response():
+                if isinstance(message, AssistantMessage):
+                    for block in message.content:
+                        if isinstance(block, TextBlock):
+                            await events.put(Say(block.text))
+                        elif isinstance(block, ToolUseBlock):
+                            await events.put(UseTool(block.name, summarize(block.input)))
+        finally:
+            await events.put(None)
+
+    async def can_use_tool(self, tool, tool_input, context):
+        if self.mode == "auto":
+            return PermissionResultAllow()
+        approval = Approval(tool, summarize(tool_input))
+        await self.events.put(approval)
+        allowed, reason = await approval.answer
+        return PermissionResultAllow() if allowed else PermissionResultDeny(message=reason)
 
     async def set_mode(self, mode):
+        self.mode = mode
         if self.connected:
             await self.client.set_permission_mode(PERMISSION_MODES[mode])
         else:
