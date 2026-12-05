@@ -94,6 +94,10 @@ class ClaudeAgent:
         allowed, reason = await approval.answer
         return PermissionResultAllow() if allowed else PermissionResultDeny(message=reason)
 
+    async def interrupt(self):
+        if self.connected:
+            await self.client.interrupt()
+
     async def set_mode(self, mode):
         self.mode = mode
         if self.connected:

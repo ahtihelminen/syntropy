@@ -16,12 +16,16 @@ class StubClient:
 
     def __init__(self):
         self.finish = asyncio.Event()
+        self.interrupted = False
 
     async def connect(self):
         pass
 
     async def query(self, prompt):
         pass
+
+    async def interrupt(self):
+        self.interrupted = True
 
     async def receive_response(self):
         yield AssistantMessage([ToolUseBlock("1", "Bash", {"command": "ls"})], "model")
@@ -90,3 +94,12 @@ async def test_an_ask_closed_early_does_not_end_the_next_ask():
     await asyncio.sleep(0)
     agent.client.finish.set()
     assert len(await anext_all(agent)) == 1
+
+
+async def test_the_real_agent_interrupts_its_client():
+    agent = stubbed_agent("auto")
+    await agent.interrupt()
+    assert not agent.client.interrupted
+    await anext(agent.ask("go"))
+    await agent.interrupt()
+    assert agent.client.interrupted

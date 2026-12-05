@@ -25,6 +25,7 @@ class SyntropyApp(App):
         Binding("down", "move_highlight(1)", priority=True),
         Binding("up", "move_highlight(-1)", priority=True),
         Binding("tab", "complete", priority=True),
+        Binding("escape", "interrupt"),
     ]
 
     def __init__(self, agent):
@@ -106,6 +107,14 @@ class SyntropyApp(App):
             return
         self.show(Static(f"> {prompt}", classes="line user"))
         self.prompts.put_nowait(prompt)
+
+    async def action_interrupt(self):
+        if not self.has_class("busy"):
+            return
+        for card in self.query(ApprovalCard):
+            card.action_decide(False)
+        await self.agent.interrupt()
+        self.show(Static("stopped", classes="line stopped"))
 
     async def action_toggle_mode(self):
         self.mode = NEXT_MODE[self.mode]
