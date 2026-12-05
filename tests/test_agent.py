@@ -103,3 +103,12 @@ async def test_the_real_agent_interrupts_its_client():
     await anext(agent.ask("go"))
     await agent.interrupt()
     assert agent.client.interrupted
+
+
+def test_the_agent_continues_the_last_conversation_by_default():
+    assert ClaudeAgent("/project").client.options.continue_conversation
+
+
+def test_a_new_conversation_does_not_continue_the_last_one():
+    agent = ClaudeAgent("/project", new_conversation=True)
+    assert not agent.client.options.continue_conversation

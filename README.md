@@ -14,6 +14,9 @@ uv sync --frozen
 uv run syntropy
 ```
 
+Syntropy carries on the last conversation of the project. `uv run syntropy --new` starts a fresh
+one.
+
 Type to talk to the agent. `shift+tab` switches between manual mode, where you approve each change,
 and auto mode, where the agent goes on by itself.
 
