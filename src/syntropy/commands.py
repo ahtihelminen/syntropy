@@ -38,6 +38,7 @@ def show_help(app):
 
 
 def clear_log(app):
+    app.deny_pending_approvals()
     app.query_one("#log").remove_children()
 
 

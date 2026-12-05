@@ -68,6 +68,7 @@ class SyntropyApp(App):
                             self.show(ApprovalCard(event))
             except Exception as error:
                 self.show(chat_line("error", f"! {error}"))
+            self.deny_pending_approvals()
             self.set_class(False, "busy")
 
     def on_input_changed(self, changed):
@@ -110,11 +111,20 @@ class SyntropyApp(App):
         self.show(chat_line("user", f"> {prompt}"))
         self.prompts.put_nowait(prompt)
 
+    def deny_pending_approvals(self):
+        for card in self.query(ApprovalCard):
+            if not card.approval.answer.done():
+                card.action_decide(False)
+
+    def exit(self, *args, **kwargs):
+        for card in self.query(ApprovalCard):
+            card.approval.deny("Syntropy was closed.")
+        super().exit(*args, **kwargs)
+
     async def action_interrupt(self):
         if not self.has_class("busy"):
             return
-        for card in self.query(ApprovalCard):
-            card.action_decide(False)
+        self.deny_pending_approvals()
         await self.agent.interrupt()
         self.show(chat_line("stopped", "stopped"))
 

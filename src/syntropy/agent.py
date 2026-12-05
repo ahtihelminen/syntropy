@@ -39,10 +39,12 @@ class Approval:
     )
 
     def allow(self):
-        self.answer.set_result((True, ""))
+        if not self.answer.done():
+            self.answer.set_result((True, ""))
 
     def deny(self, reason):
-        self.answer.set_result((False, reason))
+        if not self.answer.done():
+            self.answer.set_result((False, reason))
 
 
 class ClaudeAgent:

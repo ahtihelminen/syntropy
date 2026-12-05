@@ -110,3 +110,52 @@ async def test_escape_denies_a_pending_approval_and_removes_the_card():
         assert agent.interrupts == 1
         assert not app.query(ApprovalCard)
         assert transcript(app)[-1] == "stopped"
+
+
+async def test_answering_an_approval_twice_is_harmless():
+    approval = Approval("Edit", "a.py", EDIT)
+    approval.allow()
+    approval.deny("too late")
+    assert approval.answer.result() == (True, "")
+    cancelled = Approval("Edit", "a.py", EDIT)
+    cancelled.answer.cancel()
+    cancelled.allow()
+
+
+async def test_clear_with_a_pending_card_denies_it_and_the_next_prompt_is_answered():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        app.query_one(Input).focus()
+        await pilot.press(*"/clear", "enter")
+        await pilot.pause()
+        assert agent.answers[0][0] is False
+        assert not app.query(ApprovalCard)
+        assert not app.has_class("busy")
+        await pilot.press(*"again", "enter")
+        await pilot.pause()
+        assert agent.prompts == ["go", "again"]
+
+
+async def test_a_card_does_not_outlive_its_reply():
+    approval = Approval("Edit", "a.py", EDIT)
+
+    class Unwaiting(ScriptedAgent):
+        async def ask(self, prompt):
+            yield approval
+
+    app = SyntropyApp(Unwaiting())
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        assert approval.answer.result()[0] is False
+        assert not app.query(ApprovalCard)
+
+
+async def test_quitting_denies_a_pending_approval():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        app.query_one(Input).focus()
+        await pilot.press(*"/quit", "enter")
+        await pilot.pause()
+    assert approval.answer.result()[0] is False
