@@ -80,3 +80,35 @@ Input {
     margin-left: 1;
     color: $text-muted;
 }
+
+ApprovalCard {
+    height: auto;
+    margin: 0 4 1 0;
+    padding: 0 1;
+    border-left: thick $warning;
+    background: $surface;
+}
+
+ApprovalCard:focus {
+    background: $boost;
+}
+
+.card-title {
+    text-style: bold;
+}
+
+.card-line {
+    color: $text-muted;
+}
+
+.removed {
+    color: $error;
+}
+
+.added {
+    color: $success;
+}
+
+.decision {
+    color: $text-muted;
+}
