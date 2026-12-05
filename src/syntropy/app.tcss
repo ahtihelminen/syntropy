@@ -1,0 +1,26 @@
+#log {
+    padding: 1 2;
+}
+
+.line {
+    margin-bottom: 1;
+}
+
+.user {
+    color: $text-muted;
+    border-left: thick $primary;
+    padding-left: 1;
+}
+
+.agent {
+    margin-right: 4;
+}
+
+.tool {
+    color: $text-disabled;
+    text-style: italic;
+}
+
+Input {
+    margin: 0 2 1 2;
+}
