@@ -19,11 +19,12 @@ def notice(app, text):
 
 
 def run_command(app, line):
+    """Run the registered command the line names. Return False for any other line."""
     name, *_ = [*line.removeprefix("/").split(), ""]
-    if name in COMMANDS:
-        COMMANDS[name].run(app)
-    else:
-        notice(app, f"Unknown command /{name}. Type /help to see the commands.")
+    if name not in COMMANDS:
+        return False
+    COMMANDS[name].run(app)
+    return True
 
 
 def command_rows():

@@ -35,20 +35,22 @@ async def test_help_lists_every_registered_command():
         assert "Show the issue board." in help_text
 
 
-async def test_an_unknown_command_shows_one_line_and_does_not_crash():
+async def test_an_unknown_slash_line_is_sent_to_the_agent_unchanged():
     agent = ScriptedAgent()
     async with SyntropyApp(agent).run_test() as pilot:
-        await send(pilot, "/nope")
-        assert transcript(pilot.app) == ["Unknown command /nope. Type /help to see the commands."]
-        assert agent.prompts == []
+        await send(pilot, "/conveyor:carry CON-9")
+        assert agent.prompts == ["/conveyor:carry CON-9"]
+        assert transcript(pilot.app) == ["> /conveyor:carry CON-9"]
+        assert len(pilot.app.query(".line.user")) == 1
 
 
-async def test_a_lone_slash_shows_the_unknown_line_and_does_not_crash():
+async def test_a_registered_command_is_still_not_sent_to_the_agent():
+    commands.register("ping", "Ping.", lambda app: None)
     agent = ScriptedAgent()
     async with SyntropyApp(agent).run_test() as pilot:
-        await send(pilot, "/")
-        assert transcript(pilot.app) == ["Unknown command /. Type /help to see the commands."]
+        await send(pilot, "/ping now")
         assert agent.prompts == []
+        assert len(pilot.app.query(".line.user")) == 0
 
 
 async def test_clear_empties_the_log_and_quit_exits_the_app():

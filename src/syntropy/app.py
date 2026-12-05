@@ -99,8 +99,7 @@ class SyntropyApp(App):
         if self.query_one("#suggestions").highlighted is not None:
             prompt = self.highlighted_command()
         submitted.input.clear()
-        if prompt.startswith("/"):
-            run_command(self, prompt)
+        if prompt.startswith("/") and run_command(self, prompt):
             return
         self.show(Static(f"> {prompt}", classes="line user"))
         self.prompts.put_nowait(prompt)
