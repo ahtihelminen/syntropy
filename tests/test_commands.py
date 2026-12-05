@@ -99,3 +99,12 @@ async def test_the_list_hides_when_the_line_no_longer_starts_with_a_slash():
         assert suggested(pilot.app) == []
         await pilot.press("h", "i")
         assert suggested(pilot.app) == []
+
+
+async def test_suggestion_summaries_start_in_one_column():
+    async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
+        await pilot.press("/")
+        suggestions = pilot.app.query_one("#suggestions")
+        rows = [str(suggestions.get_option_at_index(i).prompt) for i in range(3)]
+        summaries = [command.summary for command in commands.COMMANDS.values()]
+        assert len({row.index(summary) for row, summary in zip(rows, summaries, strict=True)}) == 1

@@ -26,10 +26,14 @@ def run_command(app, line):
         notice(app, f"Unknown command /{name}. Type /help to see the commands.")
 
 
-def show_help(app):
+def command_rows():
+    """Each command as one line, with the summaries in a column."""
     width = max(map(len, COMMANDS)) + 3
-    rows = (f"{'/' + name:<{width}}{command.summary}" for name, command in COMMANDS.items())
-    notice(app, "\n".join(rows))
+    return {name: f"{'/' + name:<{width}}{command.summary}" for name, command in COMMANDS.items()}
+
+
+def show_help(app):
+    notice(app, "\n".join(command_rows().values()))
 
 
 def clear_log(app):

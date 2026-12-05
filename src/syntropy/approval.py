@@ -35,11 +35,12 @@ class ApprovalCard(Widget, can_focus=True):
         self.approval = approval
 
     def compose(self):
-        yield Static(f"{self.approval.tool}  y allow · n deny", markup=False, classes="card-title")
+        yield Static(self.approval.tool, markup=False, classes="card-title")
         lines = preview(self.approval.tool, self.approval.tool_input) or [self.approval.summary]
         for line in lines:
             kind = {"-": "removed", "+": "added"}.get(line[:1], "")
             yield Static(line, markup=False, classes=f"card-line {kind}")
+        yield Static("y allow · n deny", classes="card-hint")
 
     def on_mount(self):
         self.focus()

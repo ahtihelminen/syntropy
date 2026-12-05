@@ -97,6 +97,11 @@ ApprovalCard:focus {
     text-style: bold;
 }
 
+.card-hint {
+    color: $text-disabled;
+    text-style: italic;
+}
+
 .card-line {
     color: $text-muted;
 }

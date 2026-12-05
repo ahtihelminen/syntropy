@@ -90,3 +90,11 @@ async def test_auto_mode_shows_no_card():
         await pilot.press("shift+tab")
         await ask(pilot)
         assert not app.query(ApprovalCard)
+
+
+async def test_the_key_hint_is_its_own_line_below_the_preview():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        assert str(app.query_one(".card-title").render()) == "Edit"
+        assert str(app.query_one(".card-hint").render()) == "y allow · n deny"

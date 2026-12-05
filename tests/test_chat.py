@@ -183,3 +183,8 @@ def test_the_style_literal_check_catches_each_kind():
         'x.styles.color = "red"',
     ):
         assert STYLE_LITERALS.search(sample), sample
+
+
+async def test_the_window_is_titled_syntropy():
+    async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
+        assert pilot.app.title == "syntropy"
