@@ -58,6 +58,7 @@ class ClaudeAgent:
             can_use_tool=self.can_use_tool,
         )
         self.client = ClaudeSDKClient(options)
+        self.continues_conversation = not new_conversation
         self.connected = False
         self.interrupt_requested = False
         self.mode = "manual"

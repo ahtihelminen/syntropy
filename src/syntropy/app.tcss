@@ -114,7 +114,7 @@ ApprovalCard:focus {
     color: $success;
 }
 
-.decision, .stopped {
+.decision, .stopped, .notice {
     color: $text-muted;
 }
 

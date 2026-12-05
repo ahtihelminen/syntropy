@@ -122,6 +122,11 @@ def test_a_new_conversation_does_not_continue_the_last_one():
     assert not agent.client.options.continue_conversation
 
 
+def test_the_agent_says_whether_it_continues_the_last_conversation():
+    assert ClaudeAgent("/project").continues_conversation
+    assert not ClaudeAgent("/project", new_conversation=True).continues_conversation
+
+
 async def test_an_interrupt_during_connect_stops_the_turn_before_the_question_is_sent():
     agent = stubbed_agent("auto")
     agent.client.connect_finish.clear()

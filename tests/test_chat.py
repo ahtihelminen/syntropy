@@ -12,8 +12,9 @@ from syntropy.app import SyntropyApp
 class ScriptedAgent:
     """Answers every prompt with the same events and remembers what it was asked."""
 
-    def __init__(self, *events, gate=None):
+    def __init__(self, *events, gate=None, continues_conversation=False):
         self.events = events
+        self.continues_conversation = continues_conversation
         self.gate = gate
         self.prompts = []
         self.mode = "manual"
@@ -55,6 +56,22 @@ def transcript(app):
         line.source if isinstance(line, Markdown) else str(line.render())
         for line in app.query(".line")
     ]
+
+
+async def test_a_continuing_agent_gets_a_notice_at_start():
+    app = SyntropyApp(ScriptedAgent(continues_conversation=True))
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        [notice] = transcript(app)
+        assert "continuing the last conversation" in notice
+        assert "--new" in notice
+
+
+async def test_a_fresh_agent_gets_no_notice():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        assert transcript(app) == []
 
 
 async def test_a_prompt_is_sent_to_the_agent_and_the_answer_is_shown():
