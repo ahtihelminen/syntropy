@@ -110,3 +110,12 @@ async def test_suggestion_summaries_start_in_one_column():
         rows = [str(suggestions.get_option_at_index(i).prompt) for i in range(3)]
         summaries = [command.summary for command in commands.COMMANDS.values()]
         assert len({row.index(summary) for row, summary in zip(rows, summaries, strict=True)}) == 1
+
+
+async def test_a_notice_with_brackets_is_shown_literally():
+    commands.register("odd", "Close [/x] it.", lambda app: None)
+    async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
+        await send(pilot, "/help")
+        assert pilot.app.is_running
+        assert "/odd" in transcript(pilot.app)[0]
+        assert "Close [/x] it." in transcript(pilot.app)[0]

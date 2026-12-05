@@ -2,6 +2,7 @@
 
 import asyncio
 
+from rich.text import Text
 from textual.app import App
 from textual.binding import Binding
 from textual.containers import Horizontal, VerticalScroll
@@ -12,6 +13,7 @@ from syntropy import commands
 from syntropy.agent import Approval, Say, UseTool
 from syntropy.approval import ApprovalCard
 from syntropy.commands import run_command
+from syntropy.lines import chat_line
 
 NEXT_MODE = {"manual": "auto", "auto": "manual"}
 
@@ -61,11 +63,11 @@ class SyntropyApp(App):
                         case Say(text):
                             self.show(Markdown(text, classes="line agent"))
                         case UseTool(name, summary):
-                            self.show(Static(f"· {name} {summary}", classes="line tool"))
+                            self.show(chat_line("tool", f"· {name} {summary}"))
                         case Approval():
                             self.show(ApprovalCard(event))
             except Exception as error:
-                self.show(Static(f"! {error}", classes="line error", markup=False))
+                self.show(chat_line("error", f"! {error}"))
             self.set_class(False, "busy")
 
     def on_input_changed(self, changed):
@@ -74,7 +76,7 @@ class SyntropyApp(App):
         names = [name for name in commands.COMMANDS if f"/{name}".startswith(line)]
         rows = commands.command_rows()
         suggestions.clear_options()
-        suggestions.add_options(Option(rows[name], id=name) for name in names)
+        suggestions.add_options(Option(Text(rows[name]), id=name) for name in names)
         suggestions.display = line.startswith("/") and bool(names)
 
     def check_action(self, action, parameters):
@@ -105,7 +107,7 @@ class SyntropyApp(App):
         submitted.input.clear()
         if prompt.startswith("/") and run_command(self, prompt):
             return
-        self.show(Static(f"> {prompt}", classes="line user"))
+        self.show(chat_line("user", f"> {prompt}"))
         self.prompts.put_nowait(prompt)
 
     async def action_interrupt(self):
@@ -114,7 +116,7 @@ class SyntropyApp(App):
         for card in self.query(ApprovalCard):
             card.action_decide(False)
         await self.agent.interrupt()
-        self.show(Static("stopped", classes="line stopped"))
+        self.show(chat_line("stopped", "stopped"))
 
     async def action_toggle_mode(self):
         self.mode = NEXT_MODE[self.mode]

@@ -243,3 +243,21 @@ async def test_escape_when_idle_does_nothing():
         await pilot.pause()
         assert agent.interrupts == 0
         assert transcript(app) == []
+
+
+async def test_a_prompt_with_brackets_is_shown_literally_and_does_not_crash():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        await pilot.press(*"[/x] and [bold]y", "enter")
+        await pilot.pause()
+        assert app.is_running
+        assert transcript(app) == ["> [/x] and [bold]y"]
+
+
+async def test_a_tool_line_with_brackets_is_shown_literally():
+    app = SyntropyApp(ScriptedAgent(UseTool("Bash", "echo [/x]")))
+    async with app.run_test() as pilot:
+        await pilot.press(*"go", "enter")
+        await pilot.pause()
+        assert app.is_running
+        assert transcript(app) == ["> go", "· Bash echo [/x]"]
