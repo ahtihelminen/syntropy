@@ -9,6 +9,7 @@ from claude_agent_sdk import (
 from test_chat import ScriptedAgent
 
 from syntropy.agent import Approval, ClaudeAgent, Say
+from syntropy.app import SyntropyApp
 
 
 class StubClient:
@@ -16,13 +17,20 @@ class StubClient:
 
     def __init__(self):
         self.finish = asyncio.Event()
+        self.connect_finish = asyncio.Event()
+        self.connect_finish.set()
         self.interrupted = False
+        self.disconnected = False
+        self.queries = []
 
     async def connect(self):
-        pass
+        await self.connect_finish.wait()
 
     async def query(self, prompt):
-        pass
+        self.queries.append(prompt)
+
+    async def disconnect(self):
+        self.disconnected = True
 
     async def interrupt(self):
         self.interrupted = True
@@ -112,3 +120,31 @@ def test_the_agent_continues_the_last_conversation_by_default():
 def test_a_new_conversation_does_not_continue_the_last_one():
     agent = ClaudeAgent("/project", new_conversation=True)
     assert not agent.client.options.continue_conversation
+
+
+async def test_an_interrupt_during_connect_stops_the_turn_before_the_question_is_sent():
+    agent = stubbed_agent("auto")
+    agent.client.connect_finish.clear()
+    asking = asyncio.create_task(anext_all(agent))
+    await asyncio.sleep(0)
+    await agent.interrupt()
+    agent.client.connect_finish.set()
+    assert await asking == []
+    assert agent.client.queries == []
+
+
+async def test_leaving_the_app_disconnects_the_client():
+    agent = stubbed_agent("auto")
+    await anext(agent.ask("go"))
+    async with SyntropyApp(agent).run_test() as pilot:
+        await pilot.press("ctrl+q")
+    assert agent.client.disconnected
+
+
+async def test_an_interrupt_after_the_reply_ended_is_harmless():
+    agent = stubbed_agent("auto")
+    agent.client.finish.set()
+    await anext_all(agent)
+    await agent.interrupt()
+    assert len(await anext_all(agent)) == 1
+    assert agent.client.queries == ["go", "go"]

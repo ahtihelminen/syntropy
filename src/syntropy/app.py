@@ -121,6 +121,9 @@ class SyntropyApp(App):
             card.approval.deny("Syntropy was closed.")
         super().exit(*args, **kwargs)
 
+    async def on_unmount(self):
+        await self.agent.disconnect()
+
     async def action_interrupt(self):
         if not self.has_class("busy"):
             return
