@@ -1,0 +1,92 @@
+from test_chat import ScriptedAgent, transcript
+from textual.widgets import Input
+
+from syntropy.agent import Approval, Say
+from syntropy.app import SyntropyApp
+from syntropy.approval import ApprovalCard, preview
+
+EDIT = {"file_path": "a.py", "old_string": "x = 1\ny = 2", "new_string": "x = 3"}
+
+
+def test_an_edit_preview_shows_removed_and_added_lines():
+    assert preview("Edit", EDIT) == ["a.py", "- x = 1", "- y = 2", "+ x = 3"]
+
+
+def test_a_long_preview_is_cut_with_a_count_of_hidden_lines():
+    lines = preview("Write", {"file_path": "a.py", "content": "\n".join("abcdefghij")}, limit=4)
+    assert lines == ["a.py", "+ a", "+ b", "+ c", "… 7 more lines"]
+
+
+def test_a_command_preview_is_the_command_itself():
+    assert preview("Bash", {"command": "rm -rf build"}) == ["rm -rf build"]
+
+
+async def asking_app():
+    approval = Approval("Edit", "a.py", EDIT)
+    agent = ScriptedAgent(Say("before"), approval, Say("after"))
+    return approval, agent, SyntropyApp(agent)
+
+
+async def ask(pilot):
+    await pilot.press(*"go", "enter")
+    await pilot.pause()
+
+
+async def test_an_approval_card_is_shown_and_y_allows():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        assert len(app.query(ApprovalCard)) == 1
+        assert agent.answers == []
+        assert transcript(app) == ["> go", "before"]
+        await pilot.press("y")
+        await pilot.pause()
+        assert agent.answers == [(True, "")]
+        assert transcript(app) == ["> go", "before", "✓ allowed Edit a.py", "after"]
+        assert not app.query(ApprovalCard)
+
+
+async def test_n_denies_and_the_card_becomes_a_denied_line():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        await pilot.press("n")
+        await pilot.pause()
+        assert agent.answers[0][0] is False
+        assert "✗ denied Edit a.py" in transcript(app)
+        assert not app.query(ApprovalCard)
+
+
+async def test_typing_in_the_input_does_not_answer_the_card():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        app.query_one(Input).focus()
+        await pilot.press("y", "n")
+        assert agent.answers == []
+        assert app.query_one(Input).value == "yn"
+
+
+async def test_the_card_takes_focus_when_shown():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        assert isinstance(app.focused, ApprovalCard)
+
+
+async def test_the_input_regains_focus_after_the_answer():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        await pilot.press("y")
+        await pilot.pause()
+        assert isinstance(app.focused, Input)
+
+
+async def test_auto_mode_shows_no_card():
+    agent = ScriptedAgent(Say("hi"))
+    app = SyntropyApp(agent)
+    async with app.run_test() as pilot:
+        await pilot.press("shift+tab")
+        await ask(pilot)
+        assert not app.query(ApprovalCard)

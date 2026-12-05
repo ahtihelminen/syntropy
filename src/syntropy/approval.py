@@ -1,0 +1,56 @@
+"""The card that asks the person to allow or deny a change."""
+
+from textual.binding import Binding
+from textual.widget import Widget
+from textual.widgets import Input, Static
+
+from syntropy.agent import Approval, summarize
+
+PREVIEW_LINES = 8
+
+
+def preview(tool, tool_input, limit=PREVIEW_LINES):
+    """What the tool call would do, as lines: the command, or the removed and added lines."""
+    match tool_input:
+        case {"command": command}:
+            lines = command.splitlines()
+        case {"file_path": path, **content}:
+            removed = content.get("old_string", "").splitlines() if "old_string" in content else []
+            added = content.get("new_string", content.get("content", "")).splitlines()
+            lines = [path, *(f"- {line}" for line in removed), *(f"+ {line}" for line in added)]
+        case _:
+            lines = summarize(tool_input).splitlines()
+    hidden = len(lines) - limit
+    return lines if hidden <= 0 else [*lines[:limit], f"… {hidden} more lines"]
+
+
+class ApprovalCard(Widget, can_focus=True):
+    BINDINGS = [
+        Binding("y", "decide(True)", "allow"),
+        Binding("n", "decide(False)", "deny"),
+    ]
+
+    def __init__(self, approval: Approval):
+        super().__init__()
+        self.approval = approval
+
+    def compose(self):
+        yield Static(f"{self.approval.tool}  y allow · n deny", markup=False, classes="card-title")
+        lines = preview(self.approval.tool, self.approval.tool_input) or [self.approval.summary]
+        for line in lines:
+            kind = {"-": "removed", "+": "added"}.get(line[:1], "")
+            yield Static(line, markup=False, classes=f"card-line {kind}")
+
+    def on_mount(self):
+        self.focus()
+
+    def action_decide(self, allowed):
+        if allowed:
+            self.approval.allow()
+        else:
+            self.approval.deny("The person denied this change.")
+        verdict = "✓ allowed" if allowed else "✗ denied"
+        record = f"{verdict} {self.approval.tool} {self.approval.summary}"
+        self.app.show(Static(record, markup=False, classes="line decision"))
+        self.remove()
+        self.app.query_one(Input).focus()

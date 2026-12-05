@@ -33,6 +33,7 @@ class Approval:
 
     tool: str
     summary: str
+    tool_input: dict = field(default_factory=dict)
     answer: asyncio.Future = field(
         default_factory=lambda: asyncio.get_running_loop().create_future()
     )
@@ -88,7 +89,7 @@ class ClaudeAgent:
     async def can_use_tool(self, tool, tool_input, context):
         if self.mode == "auto":
             return PermissionResultAllow()
-        approval = Approval(tool, summarize(tool_input))
+        approval = Approval(tool, summarize(tool_input), tool_input)
         await self.events.put(approval)
         allowed, reason = await approval.answer
         return PermissionResultAllow() if allowed else PermissionResultDeny(message=reason)

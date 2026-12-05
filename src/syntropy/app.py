@@ -9,7 +9,8 @@ from textual.widgets import Input, Markdown, OptionList, Static
 from textual.widgets.option_list import Option
 
 from syntropy import commands
-from syntropy.agent import Say, UseTool
+from syntropy.agent import Approval, Say, UseTool
+from syntropy.approval import ApprovalCard
 from syntropy.commands import run_command
 
 NEXT_MODE = {"manual": "auto", "auto": "manual"}
@@ -58,6 +59,8 @@ class SyntropyApp(App):
                         self.show(Markdown(text, classes="line agent"))
                     case UseTool(name, summary):
                         self.show(Static(f"· {name} {summary}", classes="line tool"))
+                    case Approval():
+                        self.show(ApprovalCard(event))
             self.set_class(False, "busy")
 
     def on_input_changed(self, changed):
