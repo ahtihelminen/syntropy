@@ -6,9 +6,8 @@ from claude_agent_sdk import (
     PermissionResultDeny,
     ToolUseBlock,
 )
-from test_chat import ScriptedAgent
 
-from syntropy.agent import Approval, ClaudeAgent, Say
+from syntropy.agent import Approval, ClaudeAgent
 from syntropy.app import SyntropyApp
 
 
@@ -78,16 +77,6 @@ async def test_auto_mode_never_asks_for_approval():
     result = await agent.can_use_tool("Bash", {"command": "ls"}, None)
     assert isinstance(result, PermissionResultAllow)
     assert agent.events.empty()
-
-
-async def test_the_scripted_agent_records_the_approval_answer():
-    approval = Approval("Bash", "ls")
-    agent = ScriptedAgent(Say("hi"), approval)
-    reading = asyncio.create_task(anext_all(agent))
-    await asyncio.sleep(0)
-    approval.deny("no")
-    await reading
-    assert agent.answers == [(False, "no")]
 
 
 async def anext_all(agent):

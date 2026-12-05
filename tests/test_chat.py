@@ -168,30 +168,14 @@ async def test_the_status_bar_shows_the_mode_and_follows_shift_tab():
     async with app.run_test() as pilot:
         badge = app.query_one("#mode", Static)
         assert str(badge.render()) == "manual"
-        await pilot.press("shift+tab")
-        await pilot.pause()
-        assert str(badge.render()) == "auto"
-        await pilot.press("shift+tab")
-        await pilot.pause()
-        assert str(badge.render()) == "manual"
-
-
-async def test_the_mode_badge_class_changes_with_the_mode():
-    app = SyntropyApp(ScriptedAgent())
-    async with app.run_test() as pilot:
-        badge = app.query_one("#mode")
         assert badge.has_class("mode-manual") and not badge.has_class("mode-auto")
         await pilot.press("shift+tab")
         await pilot.pause()
+        assert str(badge.render()) == "auto"
         assert badge.has_class("mode-auto") and not badge.has_class("mode-manual")
-
-
-async def test_the_app_loads_the_stylesheet():
-    css_path = Path(syntropy.__file__).parent / SyntropyApp.CSS_PATH
-    assert css_path.suffix == ".tcss"
-    assert css_path.is_file()
-    async with SyntropyApp(ScriptedAgent()).run_test():
-        pass
+        await pilot.press("shift+tab")
+        await pilot.pause()
+        assert str(badge.render()) == "manual"
 
 
 async def test_each_kind_of_line_gets_its_own_class():

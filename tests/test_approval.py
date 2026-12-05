@@ -108,13 +108,26 @@ async def test_the_input_regains_focus_after_the_answer():
         assert isinstance(app.focused, Input)
 
 
-async def test_auto_mode_shows_no_card():
-    agent = ScriptedAgent(Say("hi"))
-    app = SyntropyApp(agent)
+class AsksOnlyInManualMode(ScriptedAgent):
+    async def ask(self, prompt):
+        if self.mode == "manual":
+            approval = Approval("Edit", "a.py", EDIT)
+            yield approval
+            await approval.answer
+        yield Say("done")
+
+
+async def test_the_card_appears_in_manual_mode_and_not_in_auto_mode():
+    app = SyntropyApp(AsksOnlyInManualMode())
     async with app.run_test() as pilot:
+        await ask(pilot)
+        assert len(app.query(ApprovalCard)) == 1
+        await pilot.press("y")
+        await pilot.pause()
         await pilot.press("shift+tab")
         await ask(pilot)
         assert not app.query(ApprovalCard)
+        assert transcript(app)[-1] == "done"
 
 
 async def test_the_key_hint_is_its_own_line_below_the_preview():
