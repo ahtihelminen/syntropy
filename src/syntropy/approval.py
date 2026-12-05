@@ -5,6 +5,7 @@ from textual.widget import Widget
 from textual.widgets import Input, Static
 
 from syntropy.agent import Approval, summarize
+from syntropy.lines import chat_line
 
 PREVIEW_LINES = 8
 
@@ -52,6 +53,6 @@ class ApprovalCard(Widget, can_focus=True):
             self.approval.deny("The person denied this change.")
         verdict = "✓ allowed" if allowed else "✗ denied"
         record = f"{verdict} {self.approval.tool} {self.approval.summary}"
-        self.app.show(Static(record, markup=False, classes="line decision"))
+        self.app.show(chat_line("decision", record))
         self.remove()
         self.app.query_one(Input).focus()

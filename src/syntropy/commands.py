@@ -2,7 +2,7 @@
 
 from collections import namedtuple
 
-from textual.widgets import Static
+from syntropy.lines import chat_line
 
 Command = namedtuple("Command", "summary run")
 
@@ -15,7 +15,7 @@ def register(name, summary, run):
 
 
 def notice(app, text):
-    app.show(Static(text, classes="line notice"))
+    app.show(chat_line("notice", text))
 
 
 def run_command(app, line):
