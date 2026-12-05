@@ -59,13 +59,17 @@ class ClaudeAgent:
         )
         self.client = ClaudeSDKClient(options)
         self.connected = False
+        self.interrupt_requested = False
         self.mode = "manual"
         self.events = asyncio.Queue()
 
     async def ask(self, prompt):
+        self.interrupt_requested = False
         if not self.connected:
             await self.client.connect()
             self.connected = True
+            if self.interrupt_requested:
+                return
         events = self.events = asyncio.Queue()
         await self.client.query(prompt)
         reading = asyncio.create_task(self.read_response(events))
@@ -100,6 +104,12 @@ class ClaudeAgent:
     async def interrupt(self):
         if self.connected:
             await self.client.interrupt()
+        else:
+            self.interrupt_requested = True
+
+    async def disconnect(self):
+        if self.connected:
+            await self.client.disconnect()
 
     async def set_mode(self, mode):
         self.mode = mode

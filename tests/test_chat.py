@@ -37,6 +37,9 @@ class ScriptedAgent:
     async def set_mode(self, mode):
         self.mode = mode
 
+    async def disconnect(self):
+        pass
+
 
 class FailsOnce(ScriptedAgent):
     async def ask(self, prompt):
