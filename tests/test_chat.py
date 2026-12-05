@@ -18,6 +18,7 @@ class ScriptedAgent:
         self.prompts = []
         self.mode = "manual"
         self.answers = []
+        self.interrupts = 0
 
     async def ask(self, prompt):
         self.prompts.append(prompt)
@@ -27,6 +28,11 @@ class ScriptedAgent:
                 self.answers.append(await event.answer)
             if self.gate:
                 await self.gate.wait()
+            if self.interrupts:
+                return
+
+    async def interrupt(self):
+        self.interrupts += 1
 
     async def set_mode(self, mode):
         self.mode = mode
@@ -213,3 +219,27 @@ def test_the_style_literal_check_catches_each_kind():
 async def test_the_window_is_titled_syntropy():
     async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
         assert pilot.app.title == "syntropy"
+
+
+async def test_escape_while_busy_interrupts_the_agent_and_shows_a_stopped_line():
+    agent = ScriptedAgent(Say("first"), Say("second"), gate=asyncio.Event())
+    app = SyntropyApp(agent)
+    async with app.run_test() as pilot:
+        await pilot.press(*"go", "enter")
+        await pilot.pause()
+        await pilot.press("escape")
+        agent.gate.set()
+        await pilot.pause()
+        assert agent.interrupts == 1
+        assert transcript(app) == ["> go", "first", "stopped"]
+        assert not app.query_one("#working").display
+
+
+async def test_escape_when_idle_does_nothing():
+    agent = ScriptedAgent(Say("hi"))
+    app = SyntropyApp(agent)
+    async with app.run_test() as pilot:
+        await pilot.press("escape")
+        await pilot.pause()
+        assert agent.interrupts == 0
+        assert transcript(app) == []

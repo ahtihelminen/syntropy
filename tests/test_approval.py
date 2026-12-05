@@ -98,3 +98,15 @@ async def test_the_key_hint_is_its_own_line_below_the_preview():
         await ask(pilot)
         assert str(app.query_one(".card-title").render()) == "Edit"
         assert str(app.query_one(".card-hint").render()) == "y allow · n deny"
+
+
+async def test_escape_denies_a_pending_approval_and_removes_the_card():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        await pilot.press("escape")
+        await pilot.pause()
+        assert agent.answers[0][0] is False
+        assert agent.interrupts == 1
+        assert not app.query(ApprovalCard)
+        assert transcript(app)[-1] == "stopped"
