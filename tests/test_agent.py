@@ -80,3 +80,13 @@ async def test_the_scripted_agent_records_the_approval_answer():
 
 async def anext_all(agent):
     return [event async for event in agent.ask("go")]
+
+
+async def test_an_ask_closed_early_does_not_end_the_next_ask():
+    agent = stubbed_agent("auto")
+    first = agent.ask("one")
+    await anext(first)
+    await first.aclose()
+    await asyncio.sleep(0)
+    agent.client.finish.set()
+    assert len(await anext_all(agent)) == 1

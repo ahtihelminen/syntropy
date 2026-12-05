@@ -62,27 +62,28 @@ class ClaudeAgent:
         if not self.connected:
             await self.client.connect()
             self.connected = True
+        events = self.events = asyncio.Queue()
         await self.client.query(prompt)
-        reading = asyncio.create_task(self.read_response())
+        reading = asyncio.create_task(self.read_response(events))
         try:
-            while (event := await self.events.get()) is not None:
+            while (event := await events.get()) is not None:
                 yield event
             await reading
         finally:
             reading.cancel()
 
-    async def read_response(self):
+    async def read_response(self, events):
         """Feed the reply's events to `ask`, which the permission callback also feeds."""
         try:
             async for message in self.client.receive_response():
                 if isinstance(message, AssistantMessage):
                     for block in message.content:
                         if isinstance(block, TextBlock):
-                            await self.events.put(Say(block.text))
+                            await events.put(Say(block.text))
                         elif isinstance(block, ToolUseBlock):
-                            await self.events.put(UseTool(block.name, summarize(block.input)))
+                            await events.put(UseTool(block.name, summarize(block.input)))
         finally:
-            await self.events.put(None)
+            await events.put(None)
 
     async def can_use_tool(self, tool, tool_input, context):
         if self.mode == "auto":
