@@ -5,7 +5,7 @@ from pathlib import Path
 from textual.widgets import Markdown, Static
 
 import syntropy
-from syntropy.agent import Say, UseTool
+from syntropy.agent import Approval, Say, UseTool
 from syntropy.app import SyntropyApp
 
 
@@ -17,11 +17,14 @@ class ScriptedAgent:
         self.gate = gate
         self.prompts = []
         self.mode = "manual"
+        self.answers = []
 
     async def ask(self, prompt):
         self.prompts.append(prompt)
         for event in self.events:
             yield event
+            if isinstance(event, Approval):
+                self.answers.append(await event.answer)
             if self.gate:
                 await self.gate.wait()
 
@@ -171,6 +174,12 @@ def test_python_holds_no_style_literals():
 
 
 def test_the_style_literal_check_catches_each_kind():
-    for sample in ('"#1a2b3c"', "rgb(1, 2, 3)", "hsl(1, 2%, 3%)", 'x.styles.border = "solid"',
-                   'x.styles.padding = 1', 'x.styles.color = "red"'):
+    for sample in (
+        '"#1a2b3c"',
+        "rgb(1, 2, 3)",
+        "hsl(1, 2%, 3%)",
+        'x.styles.border = "solid"',
+        "x.styles.padding = 1",
+        'x.styles.color = "red"',
+    ):
         assert STYLE_LITERALS.search(sample), sample

@@ -1,0 +1,82 @@
+import asyncio
+
+from claude_agent_sdk import (
+    AssistantMessage,
+    PermissionResultAllow,
+    PermissionResultDeny,
+    ToolUseBlock,
+)
+from test_chat import ScriptedAgent
+
+from syntropy.agent import Approval, ClaudeAgent, Say
+
+
+class StubClient:
+    """Stands in for the SDK client: its reply to a prompt ends when `finish` is set."""
+
+    def __init__(self):
+        self.finish = asyncio.Event()
+
+    async def connect(self):
+        pass
+
+    async def query(self, prompt):
+        pass
+
+    async def receive_response(self):
+        yield AssistantMessage([ToolUseBlock("1", "Bash", {"command": "ls"})], "model")
+        await self.finish.wait()
+
+
+def stubbed_agent(mode):
+    agent = ClaudeAgent("/project")
+    agent.client = StubClient()
+    agent.mode = mode
+    return agent
+
+
+async def first_approval(agent):
+    async for event in agent.ask("go"):
+        if isinstance(event, Approval):
+            return event
+
+
+async def test_a_manual_mode_tool_call_yields_an_approval_and_waits_for_the_answer():
+    agent = stubbed_agent("manual")
+    asking = asyncio.create_task(agent.can_use_tool("Bash", {"command": "rm -rf x"}, None))
+    approval = await first_approval(agent)
+    assert (approval.tool, approval.summary) == ("Bash", "rm -rf x")
+    await asyncio.sleep(0)
+    assert not asking.done()
+    approval.allow()
+    assert isinstance(await asking, PermissionResultAllow)
+
+
+async def test_a_denied_approval_returns_the_reason_to_the_agent():
+    agent = stubbed_agent("manual")
+    asking = asyncio.create_task(agent.can_use_tool("Bash", {"command": "rm -rf x"}, None))
+    (await first_approval(agent)).deny("too risky")
+    result = await asking
+    assert isinstance(result, PermissionResultDeny)
+    assert result.message == "too risky"
+
+
+async def test_auto_mode_never_asks_for_approval():
+    agent = stubbed_agent("auto")
+    result = await agent.can_use_tool("Bash", {"command": "ls"}, None)
+    assert isinstance(result, PermissionResultAllow)
+    assert agent.events.empty()
+
+
+async def test_the_scripted_agent_records_the_approval_answer():
+    approval = Approval("Bash", "ls")
+    agent = ScriptedAgent(Say("hi"), approval)
+    reading = asyncio.create_task(anext_all(agent))
+    await asyncio.sleep(0)
+    approval.deny("no")
+    await reading
+    assert agent.answers == [(False, "no")]
+
+
+async def anext_all(agent):
+    return [event async for event in agent.ask("go")]
