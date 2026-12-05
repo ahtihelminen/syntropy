@@ -51,6 +51,9 @@ class SyntropyApp(App):
         log.scroll_end()
 
     def on_mount(self):
+        if self.agent.continues_conversation:
+            notice = "continuing the last conversation (start fresh with --new)"
+            self.show(chat_line("notice", notice))
         self.run_worker(self.answer_prompts())
 
     async def answer_prompts(self):
