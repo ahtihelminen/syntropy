@@ -56,6 +56,7 @@ class SyntropyApp(App):
     async def answer_prompts(self):
         while True:
             prompt = await self.prompts.get()
+            self.show(chat_line("user", f"> {prompt}"))
             self.set_class(True, "busy")
             try:
                 async for event in self.agent.ask(prompt):
@@ -108,7 +109,6 @@ class SyntropyApp(App):
         submitted.input.clear()
         if prompt.startswith("/") and run_command(self, prompt):
             return
-        self.show(chat_line("user", f"> {prompt}"))
         self.prompts.put_nowait(prompt)
 
     def deny_pending_approvals(self):
@@ -128,8 +128,13 @@ class SyntropyApp(App):
         if not self.has_class("busy"):
             return
         self.deny_pending_approvals()
+        dropped = 0
+        while not self.prompts.empty():
+            self.prompts.get_nowait()
+            dropped += 1
         await self.agent.interrupt()
-        self.show(chat_line("stopped", "stopped"))
+        note = f", {dropped} queued prompt{'s' * (dropped != 1)} dropped" if dropped else ""
+        self.show(chat_line("stopped", f"stopped{note}"))
 
     async def action_toggle_mode(self):
         self.mode = NEXT_MODE[self.mode]

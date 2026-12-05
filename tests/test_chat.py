@@ -264,3 +264,31 @@ async def test_a_tool_line_with_brackets_is_shown_literally():
         await pilot.pause()
         assert app.is_running
         assert transcript(app) == ["> go", "· Bash echo [/x]"]
+
+
+async def test_a_queued_prompt_is_shown_only_when_it_starts():
+    gate = asyncio.Event()
+    app = SyntropyApp(ScriptedAgent(Say("answer"), gate=gate))
+    async with app.run_test() as pilot:
+        await pilot.press(*"one", "enter")
+        await pilot.pause()
+        await pilot.press(*"two", "enter")
+        await pilot.pause()
+        assert transcript(app) == ["> one", "answer"]
+        gate.set()
+        await pilot.pause()
+        assert transcript(app) == ["> one", "answer", "> two", "answer"]
+
+
+async def test_escape_drops_the_queued_prompts_and_says_how_many():
+    agent = ScriptedAgent(Say("first"), gate=asyncio.Event())
+    app = SyntropyApp(agent)
+    async with app.run_test() as pilot:
+        for prompt in ("one", "two", "three"):
+            await pilot.press(*prompt, "enter")
+            await pilot.pause()
+        await pilot.press("escape")
+        agent.gate.set()
+        await pilot.pause()
+        assert agent.prompts == ["one"]
+        assert transcript(app) == ["> one", "first", "stopped, 2 queued prompts dropped"]
