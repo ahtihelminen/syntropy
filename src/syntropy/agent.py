@@ -46,11 +46,12 @@ class Approval:
 
 
 class ClaudeAgent:
-    def __init__(self, project_dir, plugin_dir=None):
+    def __init__(self, project_dir, plugin_dir=None, new_conversation=False):
         plugins = [{"type": "local", "path": str(plugin_dir)}] if plugin_dir else []
         options = ClaudeAgentOptions(
             cwd=project_dir,
             plugins=plugins,
+            continue_conversation=not new_conversation,
             setting_sources=["user", "project"],
             can_use_tool=self.can_use_tool,
         )

@@ -1,10 +1,19 @@
+import argparse
 import os
+import sys
 from pathlib import Path
 
 from syntropy.agent import ClaudeAgent
 from syntropy.app import SyntropyApp
 
 
+def read_arguments(arguments):
+    parser = argparse.ArgumentParser(prog="syntropy")
+    parser.add_argument("--new", action="store_true", help="start a fresh conversation")
+    return parser.parse_args(arguments)
+
+
 def main():
+    arguments = read_arguments(sys.argv[1:])
     plugin_dir = os.environ.get("SYNTROPY_PLUGIN_DIR")
-    SyntropyApp(ClaudeAgent(Path.cwd(), plugin_dir)).run()
+    SyntropyApp(ClaudeAgent(Path.cwd(), plugin_dir, arguments.new)).run()
