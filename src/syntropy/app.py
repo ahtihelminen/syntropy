@@ -18,6 +18,7 @@ NEXT_MODE = {"manual": "auto", "auto": "manual"}
 
 class SyntropyApp(App):
     CSS_PATH = "app.tcss"
+    TITLE = "syntropy"
     AUTO_FOCUS = "Input"
     BINDINGS = [
         Binding("shift+tab", "toggle_mode", "manual/auto", priority=True),
@@ -67,10 +68,9 @@ class SyntropyApp(App):
         suggestions = self.query_one("#suggestions", OptionList)
         line = changed.value
         names = [name for name in commands.COMMANDS if f"/{name}".startswith(line)]
+        rows = commands.command_rows()
         suggestions.clear_options()
-        suggestions.add_options(
-            Option(f"/{name}  {commands.COMMANDS[name].summary}", id=name) for name in names
-        )
+        suggestions.add_options(Option(rows[name], id=name) for name in names)
         suggestions.display = line.startswith("/") and bool(names)
 
     def check_action(self, action, parameters):
