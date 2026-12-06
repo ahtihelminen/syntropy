@@ -17,11 +17,16 @@ def line(text, classes):
 
 
 class BoardScreen(Screen):
-    BINDINGS = [Binding("escape", "app.pop_screen", "back")]
+    BINDINGS = [
+        Binding("escape", "app.pop_screen", "back"),
+        Binding("down,j", "next", "next", show=False),
+        Binding("up,k", "previous", "previous", show=False),
+    ]
 
     def __init__(self, client):
         super().__init__()
         self.client = client
+        self.cursor = 0
 
     def compose(self):
         yield VerticalScroll(id="board")
@@ -50,3 +55,28 @@ class BoardScreen(Screen):
                         text += f"  ⊘ blocked by {blockers}"
                     widgets.append(line(text, f"board-row {status_class}"))
         await self.query_one("#board").mount_all(widgets)
+        self.cursor = 0
+        self.show_cursor()
+
+    def rows(self):
+        return list(self.query(".board-row"))
+
+    def show_cursor(self):
+        rows = self.rows()
+        for position, row in enumerate(rows):
+            row.set_class(position == self.cursor, "highlighted")
+        if rows:
+            rows[self.cursor].scroll_visible()
+
+    def move(self, step):
+        rows = self.rows()
+        if not rows:
+            return
+        self.cursor = max(0, min(len(rows) - 1, self.cursor + step))
+        self.show_cursor()
+
+    def action_next(self):
+        self.move(1)
+
+    def action_previous(self):
+        self.move(-1)
