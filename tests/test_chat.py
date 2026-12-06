@@ -7,6 +7,7 @@ from textual.widgets import Markdown, Static
 import syntropy
 from syntropy.agent import Approval, Say, UseTool
 from syntropy.app import SyntropyApp
+from syntropy.lines import WORKING_FRAMES, working_text
 
 
 class ScriptedAgent:
@@ -123,6 +124,47 @@ async def test_the_working_indicator_shows_only_while_the_agent_answers():
         await pilot.press(*"hi", "enter")
         await pilot.pause()
         assert app.query_one("#working").display
+        gate.set()
+        await pilot.pause()
+        assert not app.query_one("#working").display
+
+
+def test_the_working_frame_changes_every_tick_and_wraps_after_the_last_frame():
+    frames = [working_text(tick, 0) for tick in range(len(WORKING_FRAMES))]
+    assert len(set(frames)) == len(WORKING_FRAMES)
+    assert working_text(len(WORKING_FRAMES), 0) == frames[0]
+
+
+def test_the_working_text_shows_the_elapsed_seconds():
+    assert working_text(0, 12).endswith(" 12s")
+    assert "working" in working_text(0, 12)
+
+
+async def test_the_spinner_ticks_while_the_agent_answers_and_hides_when_it_ends():
+    gate = asyncio.Event()
+    app = SyntropyApp(ScriptedAgent(Say("first"), gate=gate))
+    async with app.run_test() as pilot:
+        working = app.query_one("#working", Static)
+        assert not working.display
+        await pilot.press(*"hi", "enter")
+        await pilot.pause()
+        assert working.display
+        before = str(working.render())
+        app.tick_working()
+        assert str(working.render()) != before
+        gate.set()
+        await pilot.pause()
+        assert not working.display
+
+
+async def test_the_spinner_is_hidden_after_escape_during_a_waiting_turn():
+    gate = asyncio.Event()
+    app = SyntropyApp(ScriptedAgent(Say("first"), Say("second"), gate=gate))
+    async with app.run_test() as pilot:
+        await pilot.press(*"hi", "enter")
+        await pilot.pause()
+        assert app.query_one("#working").display
+        await pilot.press("escape")
         gate.set()
         await pilot.pause()
         assert not app.query_one("#working").display

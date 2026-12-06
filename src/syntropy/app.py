@@ -1,6 +1,7 @@
 """The chat screen."""
 
 import asyncio
+import time
 
 from rich.text import Text
 from textual.app import App
@@ -13,7 +14,7 @@ from syntropy import commands
 from syntropy.agent import Approval, Say, UseTool
 from syntropy.approval import ApprovalCard
 from syntropy.commands import run_command
-from syntropy.lines import chat_line
+from syntropy.lines import chat_line, working_text
 
 NEXT_MODE = {"manual": "auto", "auto": "manual"}
 
@@ -37,10 +38,12 @@ class SyntropyApp(App):
         self.mode = "manual"
         self.focus_mode = True
         self.prompts = asyncio.Queue()
+        self.ticks = 0
+        self.turn_started = time.monotonic()
 
     def compose(self):
         yield VerticalScroll(id="log")
-        yield Static("working…", id="working")
+        yield Static(working_text(0, 0), id="working", markup=False)
         yield OptionList(id="suggestions")
         yield Input(placeholder="Ask, or type / for commands")
         with Horizontal(id="status-bar"):
@@ -61,13 +64,22 @@ class SyntropyApp(App):
         if self.agent.continues_conversation:
             notice = "continuing the last conversation (start fresh with --new)"
             self.show(chat_line("notice", notice))
+        self.spinner = self.set_interval(0.1, self.tick_working, pause=True)
         self.run_worker(self.answer_prompts())
+
+    def tick_working(self):
+        self.ticks += 1
+        seconds = int(time.monotonic() - self.turn_started)
+        self.query_one("#working", Static).update(working_text(self.ticks, seconds))
 
     async def answer_prompts(self):
         while True:
             prompt = await self.prompts.get()
             self.show(chat_line("user", f"> {prompt}"))
             self.set_class(True, "busy")
+            self.ticks = 0
+            self.turn_started = time.monotonic()
+            self.spinner.resume()
             try:
                 async for event in self.agent.ask(prompt):
                     match event:
@@ -81,6 +93,7 @@ class SyntropyApp(App):
                 self.show(chat_line("error", f"! {error}"))
             self.deny_pending_approvals()
             self.set_class(False, "busy")
+            self.spinner.pause()
 
     def on_input_changed(self, changed):
         suggestions = self.query_one("#suggestions", OptionList)
