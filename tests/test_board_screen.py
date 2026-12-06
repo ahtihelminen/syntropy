@@ -1,0 +1,126 @@
+import json
+import re
+from pathlib import Path
+
+from test_chat import ScriptedAgent, transcript
+
+import syntropy
+from syntropy.app import SyntropyApp
+from syntropy.board_screen import BoardScreen
+from syntropy.client import ClientError, FakeClient
+
+FIXTURE = (Path(__file__).parent / "fixtures" / "items.json").read_text()
+
+SCRAMBLED = json.dumps(
+    [
+        {"key": "ZZ-1", "title": "One", "status": "Zeta", "group": "G", "blocked_by": []},
+        {"key": "ZZ-2", "title": "Two", "status": "Alpha", "group": "G", "blocked_by": []},
+        {"key": "ZZ-3", "title": "Three", "status": "Open", "group": "G", "blocked_by": []},
+        {"key": "ZZ-4", "title": "Four", "status": "Done?", "group": "G", "blocked_by": []},
+    ]
+)
+
+
+class FailingClient:
+    async def items(self):
+        raise ClientError("`conveyor` exited with 2: no tracker")
+
+
+async def open_board(pilot):
+    await pilot.press(*"/issues", "enter")
+    await pilot.pause()
+    await pilot.pause()
+
+
+def board_texts(app, selector):
+    return [str(widget.render()) for widget in app.screen.query(selector)]
+
+
+async def test_issues_opens_the_board_with_the_fake_clients_items():
+    app = SyntropyApp(ScriptedAgent(), client=FakeClient(FIXTURE))
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        assert isinstance(app.screen, BoardScreen)
+        assert board_texts(app, ".board-heading") == ["Open", "Active", "Waiting"]
+        rows_under = {}
+        heading = None
+        for widget in app.screen.query(".board-heading, .board-row"):
+            if widget.has_class("board-heading"):
+                heading = str(widget.render())
+            else:
+                rows_under.setdefault(heading, []).append(str(widget.render()))
+        expected = {
+            "Open": ["AB-1", "AB-2", "AB-6"],
+            "Active": ["AB-3", "AB-4"],
+            "Waiting": ["AB-5"],
+        }
+        for status, keys in expected.items():
+            for key in keys:
+                assert any(key in row for row in rows_under[status])
+            assert len(rows_under[status]) == len(keys)
+
+
+async def test_blocked_items_show_the_blocked_marker_and_blocker_keys():
+    app = SyntropyApp(ScriptedAgent(), client=FakeClient(FIXTURE))
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        rows = {text.split()[0]: text for text in board_texts(app, ".board-row")}
+        assert "blocked" in rows["AB-2"] and "AB-1" in rows["AB-2"]
+        assert "blocked" not in rows["AB-4"] and "AB-0" not in rows["AB-4"]
+        assert "blocked" not in rows["AB-1"]
+        assert "blocked" not in rows["AB-5"]
+
+
+async def test_each_status_heading_gets_a_status_class_by_position():
+    for text, names in ((FIXTURE, ["Open", "Active", "Waiting"]), (SCRAMBLED, None)):
+        app = SyntropyApp(ScriptedAgent(), client=FakeClient(text))
+        async with app.run_test() as pilot:
+            await open_board(pilot)
+            headings = list(app.screen.query(".board-heading"))
+            if names:
+                assert [str(h.render()) for h in headings] == names
+            for position, heading in enumerate(headings):
+                assert heading.has_class(f"status-{position}")
+            assert len(headings) == (3 if names else 4)
+            for row in app.screen.query(".board-row"):
+                assert any(row.has_class(f"status-{p}") for p in range(len(headings)))
+
+
+async def test_an_empty_board_shows_one_plain_sentence():
+    app = SyntropyApp(ScriptedAgent(), client=FakeClient("[]"))
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        assert board_texts(app, ".board-message") == ["Nothing is open."]
+        assert not app.screen.query(".board-heading")
+
+
+async def test_a_client_error_shows_one_line_instead_of_a_crash():
+    app = SyntropyApp(ScriptedAgent(), client=FailingClient())
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        assert app.is_running
+        [message] = board_texts(app, ".board-message")
+        assert "no tracker" in message
+        assert "\n" not in message
+
+
+async def test_escape_returns_to_the_chat_with_the_log_intact():
+    app = SyntropyApp(ScriptedAgent(), client=FakeClient(FIXTURE))
+    async with app.run_test() as pilot:
+        await pilot.press(*"hi", "enter")
+        await pilot.pause()
+        before = transcript(app)
+        assert before
+        await open_board(pilot)
+        assert isinstance(app.screen, BoardScreen)
+        await pilot.press("escape")
+        await pilot.pause()
+        assert not isinstance(app.screen, BoardScreen)
+        assert transcript(app) == before
+
+
+def test_the_board_screen_holds_no_style_literals():
+    source = (Path(syntropy.__file__).parent / "board_screen.py").read_text()
+    assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:red|green|yellow|blue|magenta|cyan)\b", source)
+    assert "styles." not in source
+    assert "[bold" not in source and "[/" not in source
