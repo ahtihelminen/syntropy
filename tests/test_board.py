@@ -1,0 +1,94 @@
+import json
+import re
+import tokenize
+from pathlib import Path
+
+from syntropy.board import group_items, parse_items
+
+FIXTURE = Path(__file__).parent / "fixtures" / "items.json"
+SOURCE = Path(__file__).parent.parent / "src" / "syntropy"
+
+FORBIDDEN_WORDS = [
+    "linear", "github", "gitlab", "jira", "asana", "trello", "notion", "clickup",
+    "todo", "backlog", "in progress", "done", "review", "canceled", "cancelled",
+]  # fmt: skip
+
+
+def find_forbidden_words(source_dir):
+    """Return (file, word) for every forbidden word in a string, comment or bare name."""
+    pattern = re.compile(r"\b(" + "|".join(FORBIDDEN_WORDS) + r")\b", re.IGNORECASE)
+    found = []
+    for path in Path(source_dir).rglob("*.py"):
+        with path.open("rb") as source:
+            tokens = list(tokenize.tokenize(source.readline))
+        for before, token in zip([None, *tokens], tokens, strict=False):
+            is_attribute = before is not None and before.string == "."
+            if token.type in (tokenize.STRING, tokenize.COMMENT) or (
+                token.type == tokenize.NAME and not is_attribute
+            ):
+                found += [(path.name, word) for word in pattern.findall(token.string)]
+    return found
+
+
+def test_the_fixture_parses_into_items():
+    items = parse_items(FIXTURE.read_text())
+
+    assert len(items) >= 4
+    assert len({item.status for item in items}) >= 3
+    assert len({item.group for item in items}) >= 2
+    assert any(item.blocked_by for item in items)
+    assert items[0].key == "AB-1"
+    assert items[0].title == "Draw the outline"
+    assert items[1].blocked_by == ("AB-1",)
+
+
+def test_items_group_by_status_then_group_in_first_seen_order():
+    items = parse_items(FIXTURE.read_text())
+
+    board = group_items(items)
+
+    shape = [
+        (status, [(group, [item.key for item in members]) for group, members in groups])
+        for status, groups in board
+    ]
+    assert shape == [
+        ("Open", [("Layout", ["AB-1", "AB-2"]), ("Data", ["AB-6"])]),
+        ("Active", [("Data", ["AB-3"]), ("Layout", ["AB-4"])]),
+        ("Waiting", [("Data", ["AB-5"])]),
+    ]
+
+
+def test_an_item_is_blocked_when_a_blocker_is_still_open():
+    items = {item.key: item for item in parse_items(FIXTURE.read_text())}
+
+    assert items["AB-2"].blocked  # AB-1 is on the list
+    assert not items["AB-1"].blocked  # nothing blocks it
+    assert not items["AB-4"].blocked  # AB-0 is absent, so finished
+
+
+def test_a_scrambled_vocabulary_fixture_groups_the_same():
+    statuses = {"Open": "zx", "Active": "qq", "Waiting": "mm"}
+    groups = {"Layout": "g9", "Data": "g1"}
+    scrambled = [
+        {**raw, "status": statuses[raw["status"]], "group": groups[raw["group"]]}
+        for raw in json.loads(FIXTURE.read_text())
+    ]
+
+    original = group_items(parse_items(FIXTURE.read_text()))
+    renamed = group_items(parse_items(json.dumps(scrambled)))
+
+    def keys(board):
+        return [[[i.key for i in members] for _, members in groups] for _, groups in board]
+
+    assert keys(renamed) == keys(original)
+    assert [status for status, _ in renamed] == ["zx", "qq", "mm"]
+
+
+def test_the_source_names_no_provider_and_no_status(tmp_path):
+    assert find_forbidden_words(SOURCE) == []
+
+    (tmp_path / "leak.py").write_text('STATUS = "In Progress"\n')
+    assert find_forbidden_words(tmp_path) == [("leak.py", "In Progress")]
+
+    (tmp_path / "leak.py").write_text("# synced from Linear\n")
+    assert find_forbidden_words(tmp_path) == [("leak.py", "Linear")]

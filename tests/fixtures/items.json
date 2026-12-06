@@ -1,0 +1,8 @@
+[
+  {"key": "AB-1", "title": "Draw the outline", "status": "Open", "group": "Layout", "blocked_by": []},
+  {"key": "AB-2", "title": "Fill the outline", "status": "Open", "group": "Layout", "blocked_by": ["AB-1"]},
+  {"key": "AB-3", "title": "Load the data", "status": "Active", "group": "Data", "blocked_by": []},
+  {"key": "AB-4", "title": "Check the data", "status": "Active", "group": "Layout", "blocked_by": ["AB-0"]},
+  {"key": "AB-5", "title": "Ship it", "status": "Waiting", "group": "Data", "blocked_by": []},
+  {"key": "AB-6", "title": "Tidy the data", "status": "Open", "group": "Data", "blocked_by": []}
+]
