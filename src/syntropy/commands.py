@@ -2,6 +2,7 @@
 
 from collections import namedtuple
 
+from syntropy.board_screen import BoardScreen
 from syntropy.lines import chat_line
 
 Command = namedtuple("Command", "summary run")
@@ -46,7 +47,12 @@ def toggle_focus(app):
     app.focus_mode = not app.focus_mode
 
 
-register("help", "List the commands.", show_help)
+def open_board(app):
+    app.push_screen(BoardScreen(app.client))
+
+
+register("help","List the commands.", show_help)
 register("clear", "Clear the conversation on screen.", clear_log)
 register("quit", "Leave Syntropy.", lambda app: app.exit())
 register("focus", "Switch between the answer only and every step.", toggle_focus)
+register("issues", "Show the open work as a board.", open_board)

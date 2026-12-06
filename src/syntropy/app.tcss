@@ -123,6 +123,35 @@ ApprovalCard:focus {
     color: $error;
 }
 
+#board {
+    padding: 1 2;
+}
+
+.board-heading {
+    text-style: bold;
+    margin-top: 1;
+}
+
+.board-group {
+    color: $text-muted;
+    margin-left: 2;
+}
+
+.board-row {
+    margin-left: 4;
+}
+
+.board-message {
+    color: $text-muted;
+}
+
+.board-heading.status-0 { color: $success; }
+.board-heading.status-1 { color: $warning; }
+.board-heading.status-2 { color: $primary; }
+.board-heading.status-3 { color: $secondary; }
+.board-heading.status-4 { color: $accent; }
+.board-heading.status-5 { color: $error; }
+
 IntroScreen {
     align: center middle;
 }

@@ -13,6 +13,7 @@ from textual.widgets.option_list import Option
 from syntropy import commands
 from syntropy.agent import Approval, Say, UseTool
 from syntropy.approval import ApprovalCard
+from syntropy.client import Client
 from syntropy.commands import run_command
 from syntropy.intro import IntroScreen
 from syntropy.lines import chat_line, working_text
@@ -32,8 +33,9 @@ class SyntropyApp(App):
         Binding("escape", "interrupt"),
     ]
 
-    def __init__(self, agent, intro=False):
+    def __init__(self, agent, intro=False, client=None):
         super().__init__(ansi_color=True)
+        self.client = client or Client()
         self.intro = intro
         self.theme = "ansi-dark"
         self.agent = agent
