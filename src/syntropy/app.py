@@ -31,7 +31,8 @@ class SyntropyApp(App):
     ]
 
     def __init__(self, agent):
-        super().__init__()
+        super().__init__(ansi_color=True)
+        self.theme = "ansi-dark"
         self.agent = agent
         self.mode = "manual"
         self.focus_mode = True
