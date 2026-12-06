@@ -14,6 +14,7 @@ from syntropy import commands
 from syntropy.agent import Approval, Say, UseTool
 from syntropy.approval import ApprovalCard
 from syntropy.commands import run_command
+from syntropy.intro import IntroScreen
 from syntropy.lines import chat_line, working_text
 
 NEXT_MODE = {"manual": "auto", "auto": "manual"}
@@ -31,8 +32,9 @@ class SyntropyApp(App):
         Binding("escape", "interrupt"),
     ]
 
-    def __init__(self, agent):
+    def __init__(self, agent, intro=False):
         super().__init__(ansi_color=True)
+        self.intro = intro
         self.theme = "ansi-dark"
         self.agent = agent
         self.mode = "manual"
@@ -66,6 +68,8 @@ class SyntropyApp(App):
             self.show(chat_line("notice", notice))
         self.spinner = self.set_interval(0.1, self.tick_working, pause=True)
         self.run_worker(self.answer_prompts())
+        if self.intro:
+            self.push_screen(IntroScreen())
 
     def tick_working(self):
         self.ticks += 1
