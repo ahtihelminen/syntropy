@@ -1,0 +1,96 @@
+import ast
+import shlex
+import sys
+from pathlib import Path
+
+import pytest
+
+from syntropy.board import parse_items
+from syntropy.client import DEFAULT_COMMAND, ENV_VAR, Client, ClientError, FakeClient
+
+FIXTURE = Path(__file__).parent / "fixtures" / "items.json"
+SOURCE = Path(__file__).parent.parent / "src" / "syntropy"
+
+
+class RecordingRunner:
+    """A runner that records the argument lists it is given and replies with a fixed result."""
+
+    def __init__(self, exit_code=0, stdout="", stderr=""):
+        self.calls = []
+        self.result = (exit_code, stdout, stderr)
+
+    async def __call__(self, args):
+        self.calls.append(args)
+        return self.result
+
+
+async def test_items_runs_the_configured_command_and_parses_its_output():
+    runner = RecordingRunner(stdout=FIXTURE.read_text())
+    client = Client(runner=runner, environ={})
+
+    items = await client.items()
+
+    assert runner.calls == [DEFAULT_COMMAND]
+    assert items == parse_items(FIXTURE.read_text())
+
+
+async def test_the_environment_variable_replaces_the_default_command():
+    runner = RecordingRunner(stdout="[]")
+    client = Client(runner=runner, environ={ENV_VAR: "my-tool 'two words' --json"})
+
+    await client.items()
+
+    assert runner.calls == [["my-tool", "two words", "--json"]]
+
+
+@pytest.mark.parametrize(
+    "runner",
+    [
+        RecordingRunner(exit_code=2, stdout="[]", stderr="the tracker said no"),
+        RecordingRunner(exit_code=0, stdout="not json", stderr="the tracker said no"),
+    ],
+)
+async def test_a_failing_command_raises_one_readable_error(runner):
+    client = Client(runner=runner, environ={})
+
+    with pytest.raises(ClientError) as error:
+        await client.items()
+
+    assert "the tracker said no" in str(error.value)
+    assert "linear" not in str(error.value).lower()
+
+
+async def test_a_command_that_cannot_start_raises_the_same_readable_error():
+    async def missing(args):
+        raise FileNotFoundError(args[0])
+
+    with pytest.raises(ClientError, match="no-such-tool"):
+        await Client(runner=missing, environ={ENV_VAR: "no-such-tool"}).items()
+
+
+async def test_the_fake_client_and_the_real_client_return_the_same_items():
+    text = FIXTURE.read_text()
+    real = Client(runner=RecordingRunner(stdout=text), environ={})
+
+    assert await FakeClient(text).items() == await real.items()
+
+
+async def test_the_real_runner_reads_the_fixture_through_the_python_interpreter():
+    program = "import sys; print(open(sys.argv[1]).read())"
+    command = shlex.join([sys.executable, "-c", program, str(FIXTURE)])
+
+    items = await Client(environ={ENV_VAR: command}).items()
+
+    assert items == parse_items(FIXTURE.read_text())
+
+
+def test_no_source_file_opens_a_database_or_imports_conveyor():
+    imported = set()
+    for path in SOURCE.rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.Import):
+                imported |= {alias.name.split(".")[0] for alias in node.names}
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                imported.add(node.module.split(".")[0])
+
+    assert not imported & {"conveyor", "sqlite3", "sqlalchemy", "psycopg", "psycopg2"}
