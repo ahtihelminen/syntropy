@@ -49,7 +49,9 @@ def test_a_command_preview_is_the_command_itself():
 async def asking_app():
     approval = Approval("Edit", "a.py", EDIT)
     agent = ScriptedAgent(Say("before"), approval, Say("after"))
-    return approval, agent, SyntropyApp(agent)
+    app = SyntropyApp(agent)
+    app.focus_mode = False
+    return approval, agent, app
 
 
 async def ask(pilot):

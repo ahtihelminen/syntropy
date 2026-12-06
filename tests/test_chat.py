@@ -77,6 +77,7 @@ async def test_a_fresh_agent_gets_no_notice():
 async def test_a_prompt_is_sent_to_the_agent_and_the_answer_is_shown():
     agent = ScriptedAgent(Say("hello"), UseTool("Read", "src/a.py"))
     app = SyntropyApp(agent)
+    app.focus_mode = False
     async with app.run_test() as pilot:
         await pilot.press(*"hi there", "enter")
         await pilot.pause()
@@ -180,6 +181,7 @@ async def test_the_status_bar_shows_the_mode_and_follows_shift_tab():
 
 async def test_each_kind_of_line_gets_its_own_class():
     app = SyntropyApp(ScriptedAgent(Say("hello"), UseTool("Read", "src/a.py")))
+    app.focus_mode = False
     async with app.run_test() as pilot:
         await pilot.press(*"hi", "enter")
         await pilot.pause()
@@ -260,6 +262,7 @@ async def test_a_prompt_with_brackets_is_shown_literally_and_does_not_crash():
 
 async def test_a_tool_line_with_brackets_is_shown_literally():
     app = SyntropyApp(ScriptedAgent(UseTool("Bash", "echo [/x]")))
+    app.focus_mode = False
     async with app.run_test() as pilot:
         await pilot.press(*"go", "enter")
         await pilot.pause()

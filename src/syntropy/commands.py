@@ -42,6 +42,11 @@ def clear_log(app):
     app.query_one("#log").remove_children()
 
 
+def toggle_focus(app):
+    app.focus_mode = not app.focus_mode
+
+
 register("help", "List the commands.", show_help)
 register("clear", "Clear the conversation on screen.", clear_log)
 register("quit", "Leave Syntropy.", lambda app: app.exit())
+register("focus", "Switch between the answer only and every step.", toggle_focus)

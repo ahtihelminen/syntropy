@@ -34,6 +34,7 @@ class SyntropyApp(App):
         super().__init__()
         self.agent = agent
         self.mode = "manual"
+        self.focus_mode = True
         self.prompts = asyncio.Queue()
 
     def compose(self):
@@ -49,6 +50,11 @@ class SyntropyApp(App):
         log = self.query_one("#log")
         log.mount(line)
         log.scroll_end()
+
+    def show_step(self, line):
+        """Show a line that is only a step on the way to the answer, unless focus hides it."""
+        if not self.focus_mode:
+            self.show(line)
 
     def on_mount(self):
         if self.agent.continues_conversation:
@@ -67,7 +73,7 @@ class SyntropyApp(App):
                         case Say(text):
                             self.show(Markdown(text, classes="line agent"))
                         case UseTool(name, summary):
-                            self.show(chat_line("tool", f"· {name} {summary}"))
+                            self.show_step(chat_line("tool", f"· {name} {summary}"))
                         case Approval():
                             self.show(ApprovalCard(event))
             except Exception as error:
