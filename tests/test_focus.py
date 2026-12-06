@@ -1,0 +1,78 @@
+from test_chat import ScriptedAgent, transcript
+from test_commands import send
+
+from syntropy.agent import Approval, Say, UseTool
+from syntropy.app import SyntropyApp
+from syntropy.approval import ApprovalCard
+
+TURN = (UseTool("Read", "src/a.py"), Say("the answer"))
+
+
+async def test_focus_is_on_at_start_and_the_log_holds_the_answer_and_no_tool_line():
+    app = SyntropyApp(ScriptedAgent(*TURN))
+    async with app.run_test() as pilot:
+        assert app.focus_mode
+        await send(pilot, "hi")
+        assert transcript(app) == ["> hi", "the answer"]
+        assert not app.query(".line.tool")
+
+
+async def test_focus_toggles_the_tool_line_back_and_forth():
+    app = SyntropyApp(ScriptedAgent(*TURN))
+    async with app.run_test() as pilot:
+        await send(pilot, "/focus")
+        assert not app.focus_mode
+        await send(pilot, "one")
+        assert transcript(app) == ["> one", "· Read src/a.py", "the answer"]
+        await send(pilot, "/focus")
+        await send(pilot, "two")
+        assert transcript(app)[3:] == ["> two", "the answer"]
+
+
+async def test_say_user_and_error_lines_are_shown_while_focus_is_on():
+    class Fails(ScriptedAgent):
+        async def ask(self, prompt):
+            yield Say("partial")
+            raise RuntimeError("boom")
+
+    app = SyntropyApp(Fails())
+    async with app.run_test() as pilot:
+        await send(pilot, "hi")
+        lines = transcript(app)
+        assert lines[:2] == ["> hi", "partial"]
+        assert "boom" in lines[2]
+
+
+async def test_an_approval_card_appears_with_focus_on_and_its_result_line_is_hidden():
+    approval = Approval("Edit", "a.py", {"file_path": "a.py", "new_string": "x"})
+    agent = ScriptedAgent(approval, Say("after"))
+    app = SyntropyApp(agent)
+    async with app.run_test() as pilot:
+        assert app.focus_mode
+        await send(pilot, "go")
+        assert len(app.query(ApprovalCard)) == 1
+        await pilot.press("y")
+        await pilot.pause()
+        assert agent.answers == [(True, "")]
+        assert transcript(app) == ["> go", "after"]
+
+
+async def test_the_approval_result_line_is_shown_with_focus_off():
+    approval = Approval("Edit", "a.py", {"file_path": "a.py", "new_string": "x"})
+    app = SyntropyApp(ScriptedAgent(approval, Say("after")))
+    async with app.run_test() as pilot:
+        await send(pilot, "/focus")
+        await send(pilot, "go")
+        await pilot.press("y")
+        await pilot.pause()
+        assert transcript(app) == ["> go", "✓ allowed Edit a.py", "after"]
+
+
+async def test_focus_is_in_help_and_in_the_suggestions():
+    async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
+        await send(pilot, "/help")
+        assert "/focus" in transcript(pilot.app)[0]
+        await pilot.press("/", "f")
+        suggestions = pilot.app.query_one("#suggestions")
+        ids = [suggestions.get_option_at_index(i).id for i in range(suggestions.option_count)]
+        assert "focus" in ids

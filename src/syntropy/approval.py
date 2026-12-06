@@ -60,6 +60,6 @@ class ApprovalCard(Widget, can_focus=True):
             self.approval.deny("The person denied this change.")
         verdict = "✓ allowed" if allowed else "✗ denied"
         record = f"{verdict} {self.approval.tool} {self.approval.summary}"
-        self.app.show(chat_line("decision", record))
+        self.app.show_step(chat_line("decision", record))
         self.remove()
         self.app.query_one(Input).focus()
