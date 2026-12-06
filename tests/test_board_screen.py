@@ -119,6 +119,64 @@ async def test_escape_returns_to_the_chat_with_the_log_intact():
         assert transcript(app) == before
 
 
+def highlighted_key(app):
+    marked = list(app.screen.query(".board-row.highlighted"))
+    assert len(marked) == 1
+    return str(marked[0].render()).split()[0]
+
+
+def row_keys(app):
+    return [text.split()[0] for text in board_texts(app, ".board-row")]
+
+
+async def test_the_highlight_starts_on_the_first_item():
+    app = SyntropyApp(ScriptedAgent(), client=FakeClient(FIXTURE))
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        assert highlighted_key(app) == row_keys(app)[0]
+        assert not app.screen.query(".board-heading.highlighted, .board-group.highlighted")
+
+
+async def test_down_and_j_move_to_the_next_item_and_skip_headings():
+    app = SyntropyApp(ScriptedAgent(), client=FakeClient(FIXTURE))
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        keys = row_keys(app)
+        await pilot.press("down")
+        assert highlighted_key(app) == keys[1]
+        await pilot.press("j")
+        assert highlighted_key(app) == keys[2]
+        await pilot.press("j")
+        assert highlighted_key(app) == keys[3]
+        assert not app.screen.query(".board-heading.highlighted, .board-group.highlighted")
+
+
+async def test_up_and_k_move_to_the_previous_item():
+    app = SyntropyApp(ScriptedAgent(), client=FakeClient(FIXTURE))
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        keys = row_keys(app)
+        await pilot.press("down", "down", "down")
+        assert highlighted_key(app) == keys[3]
+        await pilot.press("up")
+        assert highlighted_key(app) == keys[2]
+        await pilot.press("k")
+        assert highlighted_key(app) == keys[1]
+
+
+async def test_movement_stops_at_the_first_and_last_item():
+    app = SyntropyApp(ScriptedAgent(), client=FakeClient(FIXTURE))
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        keys = row_keys(app)
+        await pilot.press("up", "k")
+        assert highlighted_key(app) == keys[0]
+        await pilot.press(*["j"] * (len(keys) + 3))
+        assert highlighted_key(app) == keys[-1]
+        await pilot.press("down")
+        assert highlighted_key(app) == keys[-1]
+
+
 def test_the_board_screen_holds_no_style_literals():
     source = (Path(syntropy.__file__).parent / "board_screen.py").read_text()
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:red|green|yellow|blue|magenta|cyan)\b", source)

@@ -141,6 +141,11 @@ ApprovalCard:focus {
     margin-left: 4;
 }
 
+.board-row.highlighted {
+    background: $primary 30%;
+    text-style: bold;
+}
+
 .board-message {
     color: $text-muted;
 }
