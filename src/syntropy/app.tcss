@@ -122,3 +122,13 @@ ApprovalCard:focus {
 .error {
     color: $error;
 }
+
+IntroScreen {
+    align: center middle;
+}
+
+#swarm {
+    width: 100%;
+    height: 100%;
+    color: $primary;
+}
