@@ -14,6 +14,7 @@ class IntroScreen(Screen):
     def __init__(self):
         super().__init__()
         self.number = 0
+        self.done = False
 
     def compose(self):
         yield Static(id="swarm", markup=False)
@@ -21,7 +22,7 @@ class IntroScreen(Screen):
     def on_mount(self):
         width, height = self.size
         if width < MIN_WIDTH or height < MIN_HEIGHT:
-            self.app.pop_screen()
+            self.finish()
             return
         self.draw()
         self.set_interval(FRAME_SECONDS, self.tick)
@@ -31,13 +32,21 @@ class IntroScreen(Screen):
         lines = swarm.frame(width, height, self.number)
         self.query_one("#swarm", Static).update("\n".join(lines))
 
+    def finish(self):
+        if self.done:
+            return
+        self.done = True
+        self.app.pop_screen()
+
     def tick(self):
+        if self.done:
+            return
         if self.number >= swarm.LAST_FRAME:
-            self.app.pop_screen()
+            self.finish()
             return
         self.number += 1
         self.draw()
 
     def on_key(self, event):
         event.stop()
-        self.app.pop_screen()
+        self.finish()

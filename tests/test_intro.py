@@ -47,6 +47,20 @@ async def test_the_chat_input_is_focused_after_the_intro_is_skipped():
         assert app.focused is app.query_one("Input")
 
 
+async def test_a_second_tick_or_key_after_the_intro_is_done_does_not_pop_the_chat():
+    app = SyntropyApp(ScriptedAgent(), intro=True)
+    async with app.run_test() as pilot:
+        intro = app.screen
+        assert isinstance(intro, IntroScreen)
+        for _ in range(swarm.LAST_FRAME + 1):
+            intro.tick()
+        intro.tick()
+        intro.on_key(type("Key", (), {"stop": lambda self: None})())
+        await pilot.pause()
+        assert len(app.screen_stack) == 1
+        assert not isinstance(app.screen, IntroScreen)
+
+
 async def test_the_intro_is_skipped_when_the_area_is_too_small_for_the_word():
     app = SyntropyApp(ScriptedAgent(), intro=True)
     async with app.run_test(size=(20, 4)) as pilot:
