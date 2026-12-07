@@ -1,0 +1,8 @@
+[
+  {"project": "syntropy", "key": "CON-10", "title": "Epic of the board", "status": "Open",
+   "group": "", "epic": true, "agent": "", "held": false},
+  {"project": "syntropy", "key": "CON-11", "title": "Draw rows", "status": "Open",
+   "group": "CON-10", "epic": false, "agent": "claude", "held": false},
+  {"project": "syntropy", "key": "CON-12", "title": "Colour rows", "status": "Active",
+   "group": "CON-10", "epic": false, "agent": "", "held": true}
+]

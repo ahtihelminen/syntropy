@@ -2,17 +2,22 @@
 
 The input is a JSON list with one object per open issue:
 
-    {"key": "AB-1", "title": "Draw the outline", "status": "Open",
-     "group": "Layout", "blocked_by": ["AB-0"]}
+    {"project": "syn", "key": "AB-1", "title": "Draw the outline",
+     "status": "Open", "group": "AB-9", "epic": false, "agent": "",
+     "held": false, "blocked_by": ["AB-0"]}
 
-- key, title, status and group are strings. Statuses and groups are whatever
+- Required: key, title, status and group, all strings. Statuses are whatever
   the data carries; nothing here knows their names.
-- blocked_by is a list of keys. Only open issues are listed, so a key that is
-  not in the list is finished and does not block.
+- group is the parent's key. An empty group is listed under "no group".
+- Optional: blocked_by, a list of keys, empty when missing. Only open issues
+  are listed, so a key that is not in the list is finished and does not block.
+- project, epic, agent and held are accepted and ignored, as is any other field.
 """
 
 import json
 from dataclasses import dataclass
+
+NO_GROUP = "no group"
 
 
 @dataclass(frozen=True)
@@ -34,9 +39,9 @@ def parse_items(text):
             key=entry["key"],
             title=entry["title"],
             status=entry["status"],
-            group=entry["group"],
-            blocked_by=tuple(entry["blocked_by"]),
-            blocked=any(key in open_keys for key in entry["blocked_by"]),
+            group=entry["group"] or NO_GROUP,
+            blocked_by=tuple(entry.get("blocked_by", ())),
+            blocked=any(key in open_keys for key in entry.get("blocked_by", ())),
         )
         for entry in entries
     ]

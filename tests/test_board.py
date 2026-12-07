@@ -84,6 +84,42 @@ def test_a_scrambled_vocabulary_fixture_groups_the_same():
     assert [status for status, _ in renamed] == ["zx", "qq", "mm"]
 
 
+REAL_FIXTURE = Path(__file__).parent / "fixtures" / "conveyor_issues.json"
+
+
+def test_real_output_without_blocked_by_parses():
+    items = parse_items(REAL_FIXTURE.read_text())
+
+    assert [item.key for item in items] == ["CON-10", "CON-11", "CON-12"]
+    assert all(item.blocked_by == () and not item.blocked for item in items)
+
+
+def test_empty_group_is_no_group_and_same_parent_shares_a_group():
+    items = parse_items(REAL_FIXTURE.read_text())
+
+    assert items[0].group == "no group"
+    board = group_items(items)
+    shape = [
+        (status, [(group, [i.key for i in members]) for group, members in groups])
+        for status, groups in board
+    ]
+    assert shape == [
+        ("Open", [("no group", ["CON-10"]), ("CON-10", ["CON-11"])]),
+        ("Active", [("CON-10", ["CON-12"])]),
+    ]
+    same = parse_items(
+        json.dumps(
+            [
+                {"key": "A-1", "title": "t", "status": "Open", "group": "A-0"},
+                {"key": "A-2", "title": "t", "status": "Open", "group": "A-0"},
+            ]
+        )
+    )
+    assert [(g, [i.key for i in m]) for g, m in group_items(same)[0][1]] == [
+        ("A-0", ["A-1", "A-2"])
+    ]
+
+
 def test_the_source_names_no_provider_and_no_status(tmp_path):
     assert find_forbidden_words(SOURCE) == []
 
