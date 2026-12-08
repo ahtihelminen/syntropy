@@ -1,11 +1,29 @@
 import asyncio
 import json
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 from test_chat import ScriptedAgent
 from textual.widgets import Static
 
 from syntropy.app import SyntropyApp
-from syntropy.watch import DEFAULT_COMMAND, ENV_VAR, Watch, belt_text
+from syntropy.watch import (
+    DEFAULT_COMMAND,
+    DOWN_NOTICE,
+    ENV_VAR,
+    START,
+    UP_NOTICE,
+    Result,
+    State,
+    Watch,
+    belt_text,
+    next_state,
+)
+
+FAILED = Result("belt ?", "failed")
+FRESH = Result("belt free", "ok")
+NO_FIELD = Result("belt free", "unfielded")
+UNREADABLE = Result("belt ?", "unreadable")
 
 
 def lane(number, subject=None, stage=None, phase=None):
@@ -88,6 +106,141 @@ async def test_watch_text_is_a_question_mark_when_the_runner_fails_or_prints_jun
         assert await Watch(runner, environ={}).text() == "belt ?"
 
 
+NOW = datetime(2026, 12, 8, 12, 0, tzinfo=UTC)
+
+
+def clock():
+    return NOW
+
+
+def test_two_failed_polls_in_a_row_are_needed_to_go_down():
+    state = START
+    state, transition = next_state(state, FAILED)
+    assert (state.name, transition) == ("unknown", None)
+    state, transition = next_state(state, FAILED)
+    assert (state.name, transition) == ("down", "down")
+    state, transition = next_state(state, FAILED)
+    assert (state.name, transition) == ("down", None)
+
+
+def test_one_failure_then_a_success_gives_no_notice():
+    state, transition = next_state(State("up", 0), FAILED)
+    assert (state.name, transition) == ("up", None)
+    state, transition = next_state(state, FRESH)
+    assert (state.name, transition) == ("up", None)
+    state, transition = next_state(state, FAILED)
+    assert transition is None
+
+
+def test_down_to_up_gives_one_notice():
+    state, transition = next_state(State("down", 2), FRESH)
+    assert (state.name, transition) == ("up", "up")
+    state, transition = next_state(state, FRESH)
+    assert transition is None
+
+
+def test_unknown_without_last_poll_never_gives_a_down_notice_by_itself():
+    state = START
+    for _ in range(5):
+        state, transition = next_state(state, NO_FIELD)
+        assert (state.name, transition) == ("unknown", None)
+
+
+def test_a_success_without_last_poll_ends_a_down_state():
+    state, transition = next_state(State("down", 2), NO_FIELD)
+    assert transition == "up"
+    assert state.name == "unknown"
+
+
+def test_unreadable_output_changes_nothing():
+    state, transition = next_state(State("up", 1), UNREADABLE)
+    assert (state, transition) == (State("up", 0), None)
+
+
+async def test_a_last_poll_older_than_three_minutes_counts_as_down():
+    def poll(age):
+        stamp = (NOW - age).isoformat()
+        return Watch(Runner(dict(BUSY, last_poll=stamp)), environ={}, clock=clock).poll()
+
+    old = await poll(timedelta(minutes=3, seconds=1))
+    assert old.kind == "stale"
+    assert next_state(START, old) == (State("down", 0), "down")
+    assert (await poll(timedelta(minutes=2))).kind == "ok"
+    zulu = NOW.strftime("%Y-%m-%dT%H:%M:%SZ")
+    runner = Runner(dict(BUSY, last_poll=zulu))
+    assert (await Watch(runner, environ={}, clock=clock).poll()).kind == "ok"
+
+
+async def test_a_missing_or_unparseable_last_poll_is_unknown_not_down():
+    for extra in ({}, {"last_poll": None}, {"last_poll": "soon"}):
+        runner = Runner(dict(BUSY, **extra))
+        result = await Watch(runner, environ={}, clock=clock).poll()
+        assert result.kind == "unfielded"
+        assert result.text == "belt CON-150 review · 1 free"
+
+
+async def test_poll_tells_a_failed_command_from_junk():
+    assert (await Watch(Runner(BUSY, exit_code=1), environ={}).poll()).kind == "failed"
+    assert (await Watch(Runner(error=OSError("x")), environ={}).poll()).kind == "failed"
+    assert (await Watch(Runner("not json"), environ={}).poll()).kind == "unreadable"
+    assert (await Watch(Runner("[]"), environ={}).poll()).text == "belt ?"
+
+
+def notices(app):
+    return [str(w.render()) for w in app.query(".line") if "belt" in str(w.render())]
+
+
+async def test_the_down_notice_appears_once_and_the_back_notice_once():
+    runner = Runner(BUSY, exit_code=1)
+    app = SyntropyApp(ScriptedAgent(), belt=Watch(runner, environ={}), belt_interval=3600)
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        assert len(runner.calls) == 1  # the poll at mount: one failure is not yet down
+        assert notices(app) == []
+        assert segment(app) == "belt ?"
+        for _ in range(4):
+            await app.tick_belt()
+        await pilot.pause()
+        assert notices(app) == [DOWN_NOTICE]
+        assert segment(app) == "belt DOWN"
+        assert app.query_one("#belt").has_class("down")
+        runner.exit_code = 0
+        for _ in range(3):
+            await app.tick_belt()
+        await pilot.pause()
+        assert notices(app) == [DOWN_NOTICE, UP_NOTICE]
+        assert segment(app) == "belt CON-150 review · 1 free"
+        assert not app.query_one("#belt").has_class("down")
+
+
+async def test_a_stale_last_poll_shows_down_at_once_in_the_app():
+    stale = dict(BUSY, last_poll=(NOW - timedelta(minutes=4)).isoformat())
+    watch = Watch(Runner(stale), environ={}, clock=clock)
+    app = SyntropyApp(ScriptedAgent(), belt=watch, belt_interval=3600)
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        await app.tick_belt()
+        await pilot.pause()
+        assert notices(app) == [DOWN_NOTICE]
+        assert segment(app) == "belt DOWN"
+
+
+async def test_notices_are_shown_literally_and_colours_live_in_the_stylesheet():
+    runner = Runner(BUSY, exit_code=1)
+    app = SyntropyApp(ScriptedAgent(), belt=Watch(runner, environ={}), belt_interval=3600)
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        for _ in range(2):
+            await app.tick_belt()
+        await pilot.pause()
+        widgets = [w for w in app.query(".line") if str(w.render()) == DOWN_NOTICE]
+        assert len(widgets) == 1 and widgets[0].has_class("error")
+    sheet = (Path(__file__).parent.parent / "src/syntropy/app.tcss").read_text()
+    assert "#belt.down" in sheet
+    source = (Path(__file__).parent.parent / "src/syntropy/app.py").read_text()
+    assert "[red" not in source and "style=" not in source
+
+
 def segment(app):
     return str(app.query_one("#belt", Static).render())
 
@@ -109,7 +262,7 @@ async def test_a_failing_runner_shows_belt_question_mark_and_the_chat_keeps_work
     app = SyntropyApp(ScriptedAgent(), belt=Watch(runner, environ={}), belt_interval=3600)
     async with app.run_test() as pilot:
         await pilot.pause()
-        await app.tick_belt()
+        assert len(runner.calls) == 1
         assert segment(app) == "belt ?"
         runner.output, runner.error = "oops", None
         await app.tick_belt()
