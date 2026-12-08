@@ -3,6 +3,8 @@ from test_chat import ScriptedAgent, transcript
 
 from syntropy import commands
 from syntropy.app import SyntropyApp
+from syntropy.board_screen import BoardScreen
+from syntropy.client import FakeClient
 
 
 @pytest.fixture(autouse=True)
@@ -81,10 +83,38 @@ async def test_arrows_move_the_highlight_and_enter_runs_the_highlighted_command(
     ran = []
     commands.register("ping", "Ping.", lambda app: ran.append("ping"))
     async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
-        await pilot.press("/", *["down"] * 6, "enter")
+        await pilot.press("/", *["down"] * 5, "enter")
         assert ran == ["ping"]
-        await pilot.press("/", *["down"] * 6, "up", "up", "up", "enter")
+        await pilot.press("/", *["down"] * 5, "up", "up", "up", "enter")
         assert not pilot.app.is_running
+
+
+async def test_enter_on_a_partial_command_opens_the_board_and_sends_nothing():
+    agent = ScriptedAgent()
+    async with SyntropyApp(agent, client=FakeClient("[]")).run_test() as pilot:
+        await send(pilot, "/iss")
+        assert isinstance(pilot.app.screen, BoardScreen)
+        assert agent.prompts == []
+
+
+async def test_enter_after_one_down_runs_the_second_suggestion():
+    ran = []
+    commands.COMMANDS.clear()
+    commands.register("one", "One.", lambda app: ran.append("one"))
+    commands.register("two", "Two.", lambda app: ran.append("two"))
+    agent = ScriptedAgent()
+    async with SyntropyApp(agent).run_test() as pilot:
+        await pilot.press("/", "down", "enter")
+        await pilot.pause()
+        assert ran == ["two"]
+        assert agent.prompts == []
+
+
+async def test_a_partial_line_with_no_match_is_sent_to_the_agent_unchanged():
+    agent = ScriptedAgent()
+    async with SyntropyApp(agent).run_test() as pilot:
+        await send(pilot, "/zzz")
+        assert agent.prompts == ["/zzz"]
 
 
 async def test_tab_completes_the_highlighted_command():

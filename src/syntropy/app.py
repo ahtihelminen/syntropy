@@ -114,6 +114,7 @@ class SyntropyApp(App):
         suggestions.clear_options()
         suggestions.add_options(Option(Text(rows[name]), id=name) for name in names)
         suggestions.display = line.startswith("/") and bool(names)
+        suggestions.highlighted = 0 if names else None
 
     def check_action(self, action, parameters):
         if action in ("move_highlight", "complete"):
@@ -138,7 +139,8 @@ class SyntropyApp(App):
 
     def on_input_submitted(self, submitted):
         prompt = submitted.value
-        if self.query_one("#suggestions").highlighted is not None:
+        one_word = prompt.startswith("/") and " " not in prompt
+        if one_word and self.query_one("#suggestions").display:
             prompt = self.highlighted_command()
         submitted.input.clear()
         if prompt.startswith("/") and run_command(self, prompt):
