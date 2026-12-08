@@ -1,0 +1,91 @@
+"""One conversation: an agent, its log, its prompt queue, its mode and its approvals."""
+
+import asyncio
+import time
+
+from textual.containers import VerticalScroll
+from textual.widgets import Markdown
+
+from syntropy.agent import Approval, Say, UseTool
+from syntropy.approval import ApprovalCard
+from syntropy.header import Header
+from syntropy.lines import chat_line
+
+
+class Session:
+    def __init__(self, app, agent, name, folder, log_id):
+        self.app = app
+        self.agent = agent
+        self.name = name
+        self.mode = "manual"
+        self.prompts = asyncio.Queue()
+        self.busy = False
+        self.attention = False
+        self.ticks = 0
+        self.turn_started = time.monotonic()
+        self.log = VerticalScroll(Header(folder, self.mode), id=log_id, classes="log")
+
+    @property
+    def active(self):
+        return self.app.active is self
+
+    def show(self, line):
+        self.log.mount(line)
+        self.log.scroll_end()
+
+    def mark_attention(self):
+        if not self.active:
+            self.attention = True
+            self.app.refresh_tabs()
+
+    def waiting_for_approval(self):
+        return any(not card.approval.answer.done() for card in self.log.query(ApprovalCard))
+
+    def deny_pending_approvals(self):
+        for card in self.log.query(ApprovalCard):
+            if not card.approval.answer.done():
+                card.action_decide(False)
+
+    def set_busy(self, busy):
+        self.busy = busy
+        self.app.sync_busy()
+
+    async def answer_prompts(self):
+        while True:
+            prompt = await self.prompts.get()
+            self.show(chat_line("user", f"> {prompt}"))
+            self.ticks = 0
+            self.turn_started = time.monotonic()
+            self.set_busy(True)
+            try:
+                async for event in self.agent.ask(prompt):
+                    match event:
+                        case Say(text):
+                            self.show(Markdown(text, classes="line agent"))
+                        case UseTool(name, summary):
+                            self.show_step(chat_line("tool", f"· {name} {summary}"))
+                        case Approval():
+                            self.show(ApprovalCard(event, self))
+                            self.mark_attention()
+            except Exception as error:
+                self.show(chat_line("error", f"! {error}"))
+            self.deny_pending_approvals()
+            self.set_busy(False)
+            self.mark_attention()
+
+    def show_step(self, line):
+        """Show a line that is only a step on the way to the answer, unless focus hides it."""
+        if not self.app.focus_mode:
+            self.show(line)
+
+    async def interrupt(self):
+        if not self.busy:
+            return
+        self.deny_pending_approvals()
+        dropped = 0
+        while not self.prompts.empty():
+            self.prompts.get_nowait()
+            dropped += 1
+        await self.agent.interrupt()
+        note = f", {dropped} queued prompt{'s' * (dropped != 1)} dropped" if dropped else ""
+        self.show(chat_line("stopped", f"stopped{note}"))
