@@ -74,7 +74,7 @@ def suggested(app):
 async def test_typing_a_slash_lists_the_commands_and_filters_by_prefix():
     async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
         await pilot.press("/")
-        assert suggested(pilot.app) == ["help", "clear", "quit", "focus", "issues"]
+        assert suggested(pilot.app) == ["help", "clear", "quit", "focus", "issues", "sessions"]
         await pilot.press("c")
         assert suggested(pilot.app) == ["clear"]
 
@@ -83,9 +83,11 @@ async def test_arrows_move_the_highlight_and_enter_runs_the_highlighted_command(
     ran = []
     commands.register("ping", "Ping.", lambda app: ran.append("ping"))
     async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
-        await pilot.press("/", *["down"] * 5, "enter")
+        last = len(commands.COMMANDS) - 1
+        await pilot.press("/", *["down"] * last, "enter")
         assert ran == ["ping"]
-        await pilot.press("/", *["down"] * 5, "up", "up", "up", "enter")
+        quit_row = list(commands.COMMANDS).index("quit")
+        await pilot.press("/", *["down"] * last, *["up"] * (last - quit_row), "enter")
         assert not pilot.app.is_running
 
 
@@ -137,9 +139,11 @@ async def test_suggestion_summaries_start_in_one_column():
     async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
         await pilot.press("/")
         suggestions = pilot.app.query_one("#suggestions")
-        rows = [str(suggestions.get_option_at_index(i).prompt) for i in range(5)]
+        shown = range(len(commands.COMMANDS))
+        rows = [str(suggestions.get_option_at_index(i).prompt) for i in shown]
         summaries = [command.summary for command in commands.COMMANDS.values()]
-        assert len({row.index(summary) for row, summary in zip(rows, summaries, strict=True)}) == 1
+        columns = {row.index(summary) for row, summary in zip(rows, summaries, strict=True)}
+        assert len(columns) == 1
 
 
 async def test_a_notice_with_brackets_is_shown_literally():

@@ -38,9 +38,10 @@ class ApprovalCard(Widget, can_focus=True):
         Binding("n", "decide(False)", "deny"),
     ]
 
-    def __init__(self, approval: Approval):
+    def __init__(self, approval: Approval, session):
         super().__init__()
         self.approval = approval
+        self.session = session
 
     def compose(self):
         yield Static(self.approval.tool, markup=False, classes="card-title")
@@ -60,6 +61,6 @@ class ApprovalCard(Widget, can_focus=True):
             self.approval.deny("The person denied this change.")
         verdict = "✓ allowed" if allowed else "✗ denied"
         record = f"{verdict} {self.approval.tool} {self.approval.summary}"
-        self.app.show_step(chat_line("decision", record))
+        self.session.show_step(chat_line("decision", record))
         self.remove()
         self.app.query_one(Input).focus()

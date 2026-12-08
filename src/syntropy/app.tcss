@@ -1,4 +1,4 @@
-#log {
+.log {
     width: 100%;
     padding: 1 2;
 }
@@ -31,6 +31,22 @@ Input {
     color: $text-muted;
     text-style: italic;
     margin: 0 2;
+}
+
+#tabs {
+    height: 1;
+    display: none;
+}
+
+#tabs .tab {
+    width: auto;
+    padding: 0 2 0 1;
+    color: $text-muted;
+}
+
+#tabs .tab.active {
+    color: $text;
+    text-style: bold;
 }
 
 .busy #working {
