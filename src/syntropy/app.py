@@ -1,5 +1,6 @@
 """The chat screen."""
 
+import itertools
 import time
 from pathlib import Path
 
@@ -57,6 +58,7 @@ class SyntropyApp(App):
         self.operator = Session(self, agent, "operator", self.folder, "log")
         self.sessions = [self.operator]
         self.active = self.operator
+        self.log_numbers = itertools.count(2)
 
     @property
     def agent(self):
@@ -90,9 +92,8 @@ class SyntropyApp(App):
     def refresh_tabs(self):
         tabs = self.query_one("#tabs")
         tabs.display = len(self.sessions) > 1
-        for tab, session in zip(tabs.children, self.sessions, strict=True):
-            mark = " ●" * session.attention
-            tab.update(f"{self.sessions.index(session) + 1} {session.name}{mark}")
+        for number, (tab, session) in enumerate(zip(tabs.children, self.sessions, strict=True), 1):
+            tab.update(f"{number} {session.name}{' ●' * session.attention}")
             tab.set_class(session is self.active, "active")
 
     def sync_busy(self):
@@ -105,12 +106,12 @@ class SyntropyApp(App):
 
     async def add_session(self, agent, name, folder=None):
         """Open a tab with its own conversation and start answering its prompts."""
-        session = Session(self, agent, name, folder or name, f"log-{len(self.sessions) + 1}")
+        session = Session(self, agent, name, folder or name, f"log-{next(self.log_numbers)}")
         session.log.display = False
         self.sessions.append(session)
         await self.query_one("#tabs").mount(Static("", classes="tab", markup=False))
         await self.mount(session.log, before=self.query_one("#working"))
-        self.run_worker(session.answer_prompts())
+        session.worker = self.run_worker(session.answer_prompts())
         self.refresh_tabs()
         return session
 
@@ -144,6 +145,7 @@ class SyntropyApp(App):
         if session is self.active:
             self.switch_to(0)
         session.deny_pending_approvals()
+        session.worker.cancel()
         self.sessions.remove(session)
         await session.agent.disconnect()
         for tab in list(self.query_one("#tabs").children)[len(self.sessions):]:
@@ -158,7 +160,7 @@ class SyntropyApp(App):
             self.show(chat_line("notice", notice))
         self.spinner = self.set_interval(0.1, self.tick_working, pause=True)
         self.refresh_tabs()
-        self.run_worker(self.operator.answer_prompts())
+        self.operator.worker = self.run_worker(self.operator.answer_prompts())
         if self.belt:
             self.belt_timer = self.set_interval(self.belt_interval, self.tick_belt)
             self.run_worker(self.tick_belt())

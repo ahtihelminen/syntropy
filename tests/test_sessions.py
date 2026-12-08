@@ -143,3 +143,29 @@ async def test_mode_and_the_status_bar_belong_to_the_active_session():
         await pilot.press("alt+1")
         assert str(app.query_one("#mode").render()) == "manual"
         assert app.query_one(Input).has_focus
+
+
+async def test_a_session_added_after_a_close_does_not_reuse_a_log_id():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test():
+        await app.add_session(ScriptedAgent(), "CON-1")
+        second = await app.add_session(ScriptedAgent(), "CON-2")
+        await app.close_session(app.sessions[1])
+        again = await app.add_session(ScriptedAgent(), "CON-3")
+        assert again.log.id != second.log.id
+        assert len({session.log.id for session in app.sessions}) == len(app.sessions)
+
+
+async def test_closing_a_busy_session_stops_its_worker_and_it_writes_nothing_more():
+    gate = asyncio.Event()
+    issue = ScriptedAgent(Say("late"), gate=gate)
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        session = await app.add_session(issue, "CON-140")
+        await pilot.press("alt+2")
+        await type_line(pilot, "work")
+        await app.close_session(session)
+        assert session.worker.is_cancelled or session.worker.is_finished
+        gate.set()
+        await pilot.pause()
+        assert not session.log.is_attached
