@@ -2,6 +2,7 @@
 
 import asyncio
 import time
+from pathlib import Path
 
 from rich.text import Text
 from textual.app import App
@@ -15,7 +16,7 @@ from syntropy.agent import Approval, Say, UseTool
 from syntropy.approval import ApprovalCard
 from syntropy.client import Client
 from syntropy.commands import run_command
-from syntropy.intro import IntroScreen
+from syntropy.header import Header
 from syntropy.lines import chat_line, working_text
 
 NEXT_MODE = {"manual": "auto", "auto": "manual"}
@@ -33,10 +34,10 @@ class SyntropyApp(App):
         Binding("escape", "interrupt"),
     ]
 
-    def __init__(self, agent, intro=False, client=None):
+    def __init__(self, agent, folder=None, client=None):
         super().__init__(ansi_color=True)
         self.client = client or Client()
-        self.intro = intro
+        self.folder = folder or Path.cwd().name
         self.theme = "ansi-dark"
         self.agent = agent
         self.mode = "manual"
@@ -46,7 +47,8 @@ class SyntropyApp(App):
         self.turn_started = time.monotonic()
 
     def compose(self):
-        yield VerticalScroll(id="log")
+        with VerticalScroll(id="log"):
+            yield Header(self.folder, self.mode)
         yield Static(working_text(0, 0), id="working", markup=False)
         yield OptionList(id="suggestions")
         yield Input(placeholder="Ask, or type / for commands")
@@ -70,8 +72,6 @@ class SyntropyApp(App):
             self.show(chat_line("notice", notice))
         self.spinner = self.set_interval(0.1, self.tick_working, pause=True)
         self.run_worker(self.answer_prompts())
-        if self.intro:
-            self.push_screen(IntroScreen())
 
     def tick_working(self):
         self.ticks += 1

@@ -157,12 +157,17 @@ ApprovalCard:focus {
 .board-heading.status-4 { color: $accent; }
 .board-heading.status-5 { color: $error; }
 
-IntroScreen {
-    align: center middle;
+#header {
+    height: auto;
+    margin-bottom: 1;
 }
 
-#swarm {
-    width: 100%;
-    height: 100%;
+#header .logo {
     color: $primary;
+    text-style: bold;
+}
+
+#header .header-info {
+    color: $text-muted;
+    text-style: dim;
 }
