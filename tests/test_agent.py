@@ -131,7 +131,7 @@ async def test_leaving_the_app_disconnects_the_client():
     agent = stubbed_agent("auto")
     await anext(agent.ask("go"))
     async with SyntropyApp(agent).run_test() as pilot:
-        await pilot.press("ctrl+q")
+        await pilot.press("ctrl+c", "ctrl+c")
     assert agent.client.disconnected
 
 

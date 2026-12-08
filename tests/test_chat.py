@@ -293,6 +293,83 @@ async def test_escape_when_idle_does_nothing():
         assert transcript(app) == []
 
 
+async def test_ctrl_c_while_busy_interrupts_the_agent_and_the_app_keeps_running():
+    agent = ScriptedAgent(Say("first"), Say("second"), gate=asyncio.Event())
+    app = SyntropyApp(agent)
+    async with app.run_test() as pilot:
+        await pilot.press(*"go", "enter")
+        await pilot.pause()
+        await pilot.press("ctrl+c")
+        agent.gate.set()
+        await pilot.pause()
+        assert agent.interrupts == 1
+        assert transcript(app) == ["> go", "first", "stopped"]
+        assert app.is_running
+        assert not app._notifications
+
+
+async def test_ctrl_c_once_when_idle_shows_the_hint_and_twice_quits():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        await pilot.press("ctrl+c")
+        await pilot.pause()
+        assert transcript(app) == ["press ctrl+c again to quit"]
+        assert app.is_running
+        assert not app._notifications
+        await pilot.press("ctrl+c")
+        await pilot.pause()
+        assert not app.is_running
+
+
+async def test_a_ctrl_c_after_the_window_shows_the_hint_again_and_does_not_quit():
+    now = [100.0]
+    app = SyntropyApp(ScriptedAgent())
+    app.clock = lambda: now[0]
+    async with app.run_test() as pilot:
+        await pilot.press("ctrl+c")
+        now[0] += 2.5
+        await pilot.press("ctrl+c")
+        await pilot.pause()
+        assert app.is_running
+        assert transcript(app) == ["press ctrl+c again to quit"] * 2
+
+
+async def test_ctrl_c_that_stopped_a_turn_counts_towards_quitting():
+    agent = ScriptedAgent(Say("first"), gate=asyncio.Event())
+    app = SyntropyApp(agent)
+    async with app.run_test() as pilot:
+        await pilot.press(*"go", "enter")
+        await pilot.pause()
+        await pilot.press("ctrl+c")
+        await pilot.press("ctrl+c")
+        await pilot.pause()
+        assert agent.interrupts == 1
+        assert not app.is_running
+
+
+async def test_ctrl_q_does_nothing_and_shows_no_notification():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        await pilot.press("ctrl+q")
+        await pilot.pause()
+        assert app.is_running
+        assert not app._notifications
+        assert transcript(app) == []
+
+
+async def test_the_status_bar_and_help_mention_ctrl_c_not_ctrl_q():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        hint = str(app.query_one("#mode-hint").render())
+        assert "ctrl+c" in hint
+        assert "ctrl+q" not in hint
+        await pilot.press(*"/help", "enter")
+        await pilot.pause()
+        (help_text,) = transcript(app)
+        assert "ctrl+c" in help_text
+        assert "ctrl+q" not in help_text
+
+
 async def test_a_prompt_with_brackets_is_shown_literally_and_does_not_crash():
     app = SyntropyApp(ScriptedAgent())
     async with app.run_test() as pilot:
