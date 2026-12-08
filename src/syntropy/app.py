@@ -19,7 +19,8 @@ from syntropy.commands import run_command
 from syntropy.header import Header
 from syntropy.lines import chat_line, working_text
 
-NEXT_MODE = {"manual": "auto", "auto": "manual"}
+QUIT_WINDOW = 2.0
+NEXT_MODE ={"manual": "auto", "auto": "manual"}
 
 
 class SyntropyApp(App):
@@ -32,9 +33,11 @@ class SyntropyApp(App):
         Binding("up", "move_highlight(-1)", priority=True),
         Binding("tab", "complete", priority=True),
         Binding("escape", "interrupt"),
+        Binding("ctrl+c", "stop_or_quit", priority=True),
+        Binding("ctrl+q", "null", show=False),
     ]
 
-    def __init__(self, agent, folder=None, client=None):
+    def __init__(self, agent, folder=None, client=None, clock=time.monotonic):
         super().__init__(ansi_color=True)
         self.client = client or Client()
         self.folder = folder or Path.cwd().name
@@ -45,6 +48,8 @@ class SyntropyApp(App):
         self.prompts = asyncio.Queue()
         self.ticks = 0
         self.turn_started = time.monotonic()
+        self.clock = clock
+        self.last_ctrl_c = None
 
     def compose(self):
         with VerticalScroll(id="log"):
@@ -54,7 +59,7 @@ class SyntropyApp(App):
         yield Input(placeholder="Ask, or type / for commands")
         with Horizontal(id="status-bar"):
             yield Static("manual", id="mode", classes="mode-manual")
-            yield Static("shift+tab to switch", id="mode-hint")
+            yield Static("shift+tab to switch · ctrl+c to stop, twice to quit", id="mode-hint")
 
     def show(self, line):
         log = self.query_one("#log")
@@ -164,6 +169,18 @@ class SyntropyApp(App):
         await self.agent.interrupt()
         note = f", {dropped} queued prompt{'s' * (dropped != 1)} dropped" if dropped else ""
         self.show(chat_line("stopped", f"stopped{note}"))
+
+    async def action_stop_or_quit(self):
+        """Like Claude Code: ctrl+c stops a running turn, and two presses within the window quit."""
+        now = self.clock()
+        pair = self.last_ctrl_c is not None and now - self.last_ctrl_c <= QUIT_WINDOW
+        self.last_ctrl_c = now
+        if pair:
+            self.exit()
+        elif self.has_class("busy"):
+            await self.action_interrupt()
+        else:
+            self.show(chat_line("notice", "press ctrl+c again to quit"))
 
     async def action_toggle_mode(self):
         self.mode = NEXT_MODE[self.mode]

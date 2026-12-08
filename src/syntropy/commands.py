@@ -53,6 +53,6 @@ def open_board(app):
 
 register("help","List the commands.", show_help)
 register("clear", "Clear the conversation on screen.", clear_log)
-register("quit", "Leave Syntropy.", lambda app: app.exit())
+register("quit", "Leave Syntropy (or press ctrl+c twice).", lambda app: app.exit())
 register("focus", "Switch between the answer only and every step.", toggle_focus)
 register("issues", "Show the open work as a board.", open_board)
