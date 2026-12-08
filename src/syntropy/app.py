@@ -18,6 +18,7 @@ from syntropy.client import Client
 from syntropy.commands import run_command
 from syntropy.header import Header
 from syntropy.lines import chat_line, working_text
+from syntropy.watch import DOWN_NOTICE, DOWN_TEXT, START, UP_NOTICE, next_state
 
 QUIT_WINDOW = 2.0
 NEXT_MODE ={"manual": "auto", "auto": "manual"}
@@ -45,6 +46,7 @@ class SyntropyApp(App):
         self.belt_interval = belt_interval
         self.belt_timer = None
         self.belt_segment = None
+        self.belt_state = START
         self.client = client or Client()
         self.folder = folder or Path.cwd().name
         self.theme = "ansi-dark"
@@ -91,8 +93,15 @@ class SyntropyApp(App):
             self.run_worker(self.tick_belt())
 
     async def tick_belt(self):
-        text = await self.belt.text()
-        self.belt_segment.update(text)
+        result = await self.belt.poll()
+        self.belt_state, transition = next_state(self.belt_state, result)
+        down = self.belt_state.name == "down"
+        self.belt_segment.update(DOWN_TEXT if down else result.text)
+        self.belt_segment.set_class(down, "down")
+        if transition == "down":
+            self.show(chat_line("error", DOWN_NOTICE))
+        elif transition == "up":
+            self.show(chat_line("notice", UP_NOTICE))
 
     def tick_working(self):
         self.ticks += 1

@@ -3,6 +3,8 @@
 import json
 import os
 import shlex
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 
 from syntropy.client import run_command
 
@@ -27,22 +29,95 @@ def belt_text(status):
     return " · ".join(parts)
 
 
+DOWN_NOTICE = "the belt stopped: its status command fails or its daemon has not polled lately"
+UP_NOTICE = "the belt is back"
+DOWN_TEXT = "belt DOWN"
+FAILURES_TO_DOWN = 2
+STALE_AFTER = timedelta(minutes=3)
+
+
+@dataclass(frozen=True)
+class Result:
+    """One poll: the text to show and its kind.
+
+    Kinds: ok (fresh last_poll), unfielded (no usable last_poll), stale (last_poll too old),
+    failed (the command failed), unreadable (the command ran but printed something unusable).
+    """
+
+    text: str
+    kind: str
+
+
+@dataclass(frozen=True)
+class State:
+    name: str  # up, down or unknown
+    failures: int  # failed polls in a row
+
+
+START = State("unknown", 0)
+
+
+def next_state(previous, result):
+    """The state after a poll, and the transition ("down" or "up") when the belt changed."""
+    if result.kind == "failed":
+        failures = previous.failures + 1
+        if failures < FAILURES_TO_DOWN and previous.name != "down":
+            return State(previous.name, failures), None
+        return State("down", failures), None if previous.name == "down" else "down"
+    if result.kind == "stale":
+        return State("down", 0), None if previous.name == "down" else "down"
+    if result.kind == "unreadable":
+        return State(previous.name, 0), None
+    name = "up" if result.kind == "ok" else "unknown"
+    return State(name, 0), "up" if previous.name == "down" else None
+
+
+def parse_time(value):
+    """A timezone-aware datetime from an ISO string, or None."""
+    if not isinstance(value, str):
+        return None
+    try:
+        moment = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+
+
+def utc_now():
+    return datetime.now(UTC)
+
+
 class Watch:
-    def __init__(self, runner=run_command, environ=os.environ):
+    def __init__(self, runner=run_command, environ=os.environ, clock=utc_now):
         self.runner = runner
         self.environ = environ
+        self.clock = clock
 
     def command(self):
         """The one place the command is chosen: the environment variable, else the default."""
         override = self.environ.get(ENV_VAR)
         return shlex.split(override) if override else list(DEFAULT_COMMAND)
 
-    async def text(self):
-        """The belt text, or `belt ?` when the command fails or prints something unreadable."""
+    async def poll(self):
+        """Run the command once and say what came of it."""
         try:
             exit_code, stdout, _ = await self.runner(self.command())
-            if exit_code != 0:
-                return UNKNOWN
-            return belt_text(json.loads(stdout))
-        except (OSError, ValueError, KeyError, TypeError, AttributeError):
-            return UNKNOWN
+        except OSError:
+            return Result(UNKNOWN, "failed")
+        if exit_code != 0:
+            return Result(UNKNOWN, "failed")
+        try:
+            status = json.loads(stdout)
+            text = belt_text(status)
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return Result(UNKNOWN, "unreadable")
+        last_poll = parse_time(status.get("last_poll"))
+        if last_poll is None:
+            return Result(text, "unfielded")
+        if self.clock() - last_poll > STALE_AFTER:
+            return Result(text, "stale")
+        return Result(text, "ok")
+
+    async def text(self):
+        """The belt text, or `belt ?` when the command fails or prints something unreadable."""
+        return (await self.poll()).text

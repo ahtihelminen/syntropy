@@ -88,6 +88,11 @@ Input {
     color: $accent;
 }
 
+#belt.down {
+    color: $error;
+    text-style: bold;
+}
+
 ApprovalCard {
     height: auto;
     margin: 0 4 1 0;
