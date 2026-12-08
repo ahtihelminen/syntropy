@@ -82,6 +82,12 @@ Input {
     color: $text-muted;
 }
 
+#belt {
+    width: auto;
+    margin-left: 2;
+    color: $accent;
+}
+
 ApprovalCard {
     height: auto;
     margin: 0 4 1 0;

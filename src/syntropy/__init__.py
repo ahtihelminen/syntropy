@@ -5,6 +5,7 @@ from pathlib import Path
 
 from syntropy.agent import ClaudeAgent
 from syntropy.app import SyntropyApp
+from syntropy.watch import Watch
 
 
 def read_arguments(arguments):
@@ -17,4 +18,4 @@ def main():
     arguments = read_arguments(sys.argv[1:])
     plugin_dir = os.environ.get("SYNTROPY_PLUGIN_DIR")
     agent = ClaudeAgent(Path.cwd(), plugin_dir, arguments.new)
-    SyntropyApp(agent).run()
+    SyntropyApp(agent, belt=Watch()).run()
