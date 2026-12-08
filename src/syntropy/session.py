@@ -21,6 +21,7 @@ class Session:
         self.prompts = asyncio.Queue()
         self.busy = False
         self.attention = False
+        self.worker = None
         self.ticks = 0
         self.turn_started = time.monotonic()
         self.log = VerticalScroll(Header(folder, self.mode), id=log_id, classes="log")
