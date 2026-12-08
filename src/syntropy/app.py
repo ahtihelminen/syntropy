@@ -37,8 +37,14 @@ class SyntropyApp(App):
         Binding("ctrl+q", "null", show=False),
     ]
 
-    def __init__(self, agent, folder=None, client=None, clock=time.monotonic):
+    def __init__(
+        self, agent, folder=None, client=None, clock=time.monotonic, belt=None, belt_interval=15
+    ):
         super().__init__(ansi_color=True)
+        self.belt = belt
+        self.belt_interval = belt_interval
+        self.belt_timer = None
+        self.belt_segment = None
         self.client = client or Client()
         self.folder = folder or Path.cwd().name
         self.theme = "ansi-dark"
@@ -60,6 +66,9 @@ class SyntropyApp(App):
         with Horizontal(id="status-bar"):
             yield Static("manual", id="mode", classes="mode-manual")
             yield Static("shift+tab to switch · ctrl+c to stop, twice to quit", id="mode-hint")
+            if self.belt:
+                self.belt_segment = Static("belt …", id="belt", markup=False)
+                yield self.belt_segment
 
     def show(self, line):
         log = self.query_one("#log")
@@ -77,6 +86,13 @@ class SyntropyApp(App):
             self.show(chat_line("notice", notice))
         self.spinner = self.set_interval(0.1, self.tick_working, pause=True)
         self.run_worker(self.answer_prompts())
+        if self.belt:
+            self.belt_timer = self.set_interval(self.belt_interval, self.tick_belt)
+            self.run_worker(self.tick_belt())
+
+    async def tick_belt(self):
+        text = await self.belt.text()
+        self.belt_segment.update(text)
 
     def tick_working(self):
         self.ticks += 1
@@ -158,6 +174,8 @@ class SyntropyApp(App):
         super().exit(*args, **kwargs)
 
     async def on_unmount(self):
+        if self.belt_timer:
+            self.belt_timer.stop()
         await self.agent.disconnect()
 
     async def action_interrupt(self):
