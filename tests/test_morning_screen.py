@@ -109,4 +109,14 @@ async def test_morning_says_there_is_no_night_report_when_no_night_is_given():
     app = SyntropyApp(ScriptedAgent())
     async with app.run_test() as pilot:
         await open_morning(pilot)
-        assert screen_text(app) == "No night report to show."
+        assert screen_text(app) == "No night report to show.\nesc back"
+
+
+@pytest.mark.parametrize("night", [None, {**NIGHT, "waiting": []}])
+async def test_only_the_back_key_is_named_when_there_is_no_card(night):
+    app = SyntropyApp(ScriptedAgent(), night=night)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        hint = app.screen.query_one(".key-hint")
+        assert str(hint.render()) == "esc back"
+        assert app.screen.region.contains_region(hint.region) and hint.region.area
