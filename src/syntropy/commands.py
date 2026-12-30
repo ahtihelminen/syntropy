@@ -52,8 +52,8 @@ def list_sessions(app):
 
 def toggle_focus(app):
     app.focus_mode = not app.focus_mode
-    if not app.focus_mode:
-        notice(app, "focus off: every step is shown")
+    state = "on: only answers are" if app.focus_mode else "off: every step is"
+    notice(app, f"focus {state} shown")
 
 
 def open_board(app):
