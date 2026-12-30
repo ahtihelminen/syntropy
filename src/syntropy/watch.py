@@ -13,13 +13,16 @@ ENV_VAR = "SYNTROPY_STATUS_COMMAND"
 UNKNOWN = "belt ?"
 
 
-def belt_text(status):
-    """One short text for the parsed status: busy lanes, the free count, and a tripped breaker."""
+def belt_text(status, short=False):
+    """One short text for the parsed status: busy lanes, the free count, and a tripped breaker.
+
+    The short form counts the busy lanes instead of listing them.
+    """
     lanes = [lane for project in status["belt"] for lane in project["lanes"]]
     busy = [f"{lane['subject']} {lane['stage']}" for lane in lanes if lane["subject"]]
     free = len(lanes) - len(busy)
     if busy:
-        parts = ["belt " + ", ".join(busy)]
+        parts = [f"belt {len(busy)} busy" if short else "belt " + ", ".join(busy)]
         if free:
             parts.append(f"{free} free")
     else:
@@ -46,6 +49,7 @@ class Result:
 
     text: str
     kind: str
+    short: str | None = None  # for a screen too narrow for the text
 
 
 @dataclass(frozen=True)
@@ -108,15 +112,15 @@ class Watch:
             return Result(UNKNOWN, "failed")
         try:
             status = json.loads(stdout)
-            text = belt_text(status)
+            text, short = belt_text(status), belt_text(status, short=True)
         except (ValueError, KeyError, TypeError, AttributeError):
             return Result(UNKNOWN, "unreadable")
         last_poll = parse_time(status.get("last_poll"))
         if last_poll is None:
-            return Result(text, "unfielded")
+            return Result(text, "unfielded", short)
         if self.clock() - last_poll > STALE_AFTER:
-            return Result(text, "stale")
-        return Result(text, "ok")
+            return Result(text, "stale", short)
+        return Result(text, "ok", short)
 
     async def text(self):
         """The belt text, or `belt ?` when the command fails or prints something unreadable."""

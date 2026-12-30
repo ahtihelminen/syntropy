@@ -18,6 +18,7 @@ from syntropy.commands import run_command
 from syntropy.header import Header
 from syntropy.lines import chat_line, working_text
 from syntropy.session import Session
+from syntropy.status_bar import StatusBar
 from syntropy.watch import DOWN_NOTICE, DOWN_TEXT, START, UP_NOTICE, next_state
 
 QUIT_WINDOW = 2.0
@@ -57,6 +58,7 @@ class SyntropyApp(App):
         self.belt_interval = belt_interval
         self.belt_timer = None
         self.belt_segment = None
+        self.status_bar = StatusBar(id="status-bar")
         self.belt_state = START
         self.client = client or Client()
         self.folder = folder or Path.cwd().name
@@ -87,7 +89,7 @@ class SyntropyApp(App):
         yield Static(working_text(0, 0), id="working", markup=False)
         yield OptionList(id="suggestions")
         yield Input(placeholder="Ask, or type / for commands")
-        with Horizontal(id="status-bar"):
+        with self.status_bar:
             yield Static("manual", id="mode", classes="mode-manual")
             yield Static("shift+tab to switch · ctrl+c to stop, twice to quit", id="mode-hint")
             if self.belt:
@@ -177,7 +179,8 @@ class SyntropyApp(App):
         result = await self.belt.poll()
         self.belt_state, transition = next_state(self.belt_state, result)
         down = self.belt_state.name == "down"
-        self.belt_segment.update(DOWN_TEXT if down else result.text)
+        text = DOWN_TEXT if down else result.text
+        self.status_bar.show_belt(text, text if down else result.short or text)
         self.belt_segment.set_class(down, "down")
         if transition == "down":
             self.operator.show(chat_line("error", DOWN_NOTICE))
