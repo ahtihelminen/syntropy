@@ -5,7 +5,8 @@ from textual.screen import Screen
 from textual.widgets import Static
 
 NO_NIGHT = "No night report to show."
-CARD_KEYS = "enter accept · s skip · d defer · n/p move · esc back"
+BACK_KEY = "esc back"
+CARD_KEYS = f"enter accept · s skip · d defer · n/p move · {BACK_KEY}"
 
 
 def line(name, text=""):
@@ -32,16 +33,15 @@ class MorningScreen(Screen):
     def compose(self):
         if self.night is None:
             yield line("no-night", NO_NIGHT)
-            return
-        yield line("headline", f"{self.night['runs']} runs · ${self.night['cost_usd']:.2f}")
-        yield line("card-position")
-        yield line("card-name")
-        yield line("card-why")
-        yield line("card-proposed")
-        yield line("still-to-decide")
-        yield line("merged", f"{self.night['merged']} merged")
-        if self.waiting:
-            yield Static(CARD_KEYS, classes="key-hint", markup=False)
+        else:
+            yield line("headline", f"{self.night['runs']} runs · ${self.night['cost_usd']:.2f}")
+            yield line("card-position")
+            yield line("card-name")
+            yield line("card-why")
+            yield line("card-proposed")
+            yield line("still-to-decide")
+            yield line("merged", f"{self.night['merged']} merged")
+        yield Static(CARD_KEYS if self.waiting else BACK_KEY, classes="key-hint", markup=False)
 
     def on_mount(self):
         if self.night:
