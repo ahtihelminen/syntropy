@@ -194,6 +194,9 @@ async def test_closing_a_session_while_its_mode_is_switching_raises_nothing():
         await app.close_session(session)
         issue.released.set()
         await switching
+        badge = app.query_one("#mode")
+        assert str(badge.render()) == "manual"
+        assert badge.has_class("mode-manual") and not badge.has_class("mode-auto")
 
 
 async def test_another_tab_can_be_opened_while_a_session_is_still_closing():
