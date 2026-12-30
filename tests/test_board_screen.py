@@ -94,6 +94,25 @@ async def test_blocked_items_show_the_blocked_marker_and_blocker_keys():
         assert "blocked" not in rows["AB-5"]
 
 
+async def test_rows_say_whether_the_belt_holds_them_or_they_are_for_it():
+    entry = {"title": "t", "status": "Open", "group": ""}
+    items = [
+        {**entry, "key": "AB-1", "held": True},
+        {**entry, "key": "AB-2", "held": True, "agent": True},
+        {**entry, "key": "AB-3", "agent": True},
+        {**entry, "key": "AB-4"},
+    ]
+    app = SyntropyApp(ScriptedAgent(), client=FakeClient(json.dumps(items)))
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        assert board_texts(app, ".board-row") == [
+            "AB-1 t  on the belt",
+            "AB-2 t  on the belt",
+            "AB-3 t  for the belt",
+            "AB-4 t",
+        ]
+
+
 async def test_each_status_heading_gets_a_status_class_by_position():
     for text, names in ((FIXTURE, ["Open", "Active", "Waiting"]), (SCRAMBLED, None)):
         app = SyntropyApp(ScriptedAgent(), client=FakeClient(text))
