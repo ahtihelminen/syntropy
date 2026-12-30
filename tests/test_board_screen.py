@@ -2,12 +2,13 @@ import json
 import re
 from pathlib import Path
 
+import pytest
 from test_chat import ScriptedAgent, transcript
 
 import syntropy
 from syntropy.app import SyntropyApp
 from syntropy.board_screen import BoardScreen
-from syntropy.client import ClientError, FakeClient
+from syntropy.client import Client, ClientError, FakeClient
 
 FIXTURE = (Path(__file__).parent / "fixtures" / "items.json").read_text()
 
@@ -101,6 +102,29 @@ async def test_a_client_error_shows_one_line_instead_of_a_crash():
         assert app.is_running
         [message] = board_texts(app, ".board-message")
         assert "no tracker" in message
+        assert "\n" not in message
+
+
+async def missing_conveyor(args):
+    raise FileNotFoundError(f"No such file or directory: {args[0]!r}")
+
+
+async def failing_conveyor(args):
+    return 1, "", "Traceback:\n  no tracker\n"
+
+
+@pytest.mark.parametrize(
+    ("runner", "reason"),
+    [(missing_conveyor, "No such file"), (failing_conveyor, "no tracker")],
+)
+async def test_a_missing_or_failing_conveyor_shows_one_line_on_the_board(runner, reason):
+    app = SyntropyApp(ScriptedAgent(), client=Client(runner=runner, environ={}))
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        assert app.is_running
+        [message] = board_texts(app, ".board-message")
+        assert "`conveyor issues`" in message
+        assert reason in message
         assert "\n" not in message
 
 

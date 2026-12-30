@@ -25,7 +25,7 @@ async def run_command(args):
         *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
     )
     stdout, stderr = await process.communicate()
-    return process.returncode, stdout.decode(), stderr.decode()
+    return process.returncode, stdout.decode(errors="replace"), stderr.decode(errors="replace")
 
 
 class Client:
