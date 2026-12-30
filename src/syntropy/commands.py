@@ -50,6 +50,13 @@ def list_sessions(app):
     notice(app, "\n".join(rows))
 
 
+def close_tab(app):
+    if app.active is app.operator:
+        notice(app, "the operator tab stays: it cannot be closed")
+    else:
+        app.run_worker(app.close_session(app.active))
+
+
 def toggle_focus(app):
     app.focus_mode = not app.focus_mode
     state = "on: only answers are" if app.focus_mode else "off: every step is"
@@ -71,3 +78,4 @@ register("focus", "Switch between the answer only and every step.", toggle_focus
 register("issues", "Show the open work as a board.", open_board)
 register("sessions", "List the open sessions (alt+1..9 to switch).", list_sessions)
 register("morning", "Decide what the night left for you.", open_morning)
+register("close", "Close this tab and return to the operator.", close_tab)
