@@ -120,6 +120,25 @@ def test_empty_group_is_no_group_and_same_parent_shares_a_group():
     ]
 
 
+def test_held_and_agent_are_read_and_false_when_missing():
+    entry = {"title": "t", "status": "Open", "group": ""}
+    items = parse_items(
+        json.dumps(
+            [
+                {**entry, "key": "A-1", "held": True},
+                {**entry, "key": "A-2", "agent": True},
+                {**entry, "key": "A-3"},
+            ]
+        )
+    )
+
+    assert [(item.held, item.agent) for item in items] == [
+        (True, False),
+        (False, True),
+        (False, False),
+    ]
+
+
 def test_the_source_names_no_provider_and_no_status(tmp_path):
     assert find_forbidden_words(SOURCE) == []
 

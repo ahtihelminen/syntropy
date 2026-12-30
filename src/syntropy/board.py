@@ -11,7 +11,9 @@ The input is a JSON list with one object per open issue:
 - group is the parent's key. An empty group is listed under "no group".
 - Optional: blocked_by, a list of keys, empty when missing. Only open issues
   are listed, so a key that is not in the list is finished and does not block.
-- project, epic, agent and held are accepted and ignored, as is any other field.
+- Optional: held (the belt has an open job on it) and agent (it carries the
+  hand-over label), both booleans, false when missing.
+- project and epic are accepted and ignored, as is any other field.
 """
 
 import json
@@ -28,6 +30,8 @@ class Item:
     group: str
     blocked_by: tuple[str, ...]
     blocked: bool
+    held: bool
+    agent: bool
 
 
 def parse_items(text):
@@ -42,6 +46,8 @@ def parse_items(text):
             group=entry["group"] or NO_GROUP,
             blocked_by=tuple(entry.get("blocked_by", ())),
             blocked=any(key in open_keys for key in entry.get("blocked_by", ())),
+            held=entry.get("held", False),
+            agent=entry.get("agent", False),
         )
         for entry in entries
     ]
