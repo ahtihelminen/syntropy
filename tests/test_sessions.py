@@ -171,6 +171,31 @@ async def test_closing_a_busy_session_stops_its_worker_and_it_writes_nothing_mor
         assert not session.log.is_attached
 
 
+class SlowToSwitch(ScriptedAgent):
+    """Keeps a mode switch pending until the test releases it."""
+
+    def __init__(self):
+        super().__init__()
+        self.released = asyncio.Event()
+
+    async def set_mode(self, mode):
+        await self.released.wait()
+        await super().set_mode(mode)
+
+
+async def test_closing_a_session_while_its_mode_is_switching_raises_nothing():
+    issue = SlowToSwitch()
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        session = await app.add_session(issue, "CON-140")
+        await pilot.press("alt+2")
+        switching = asyncio.create_task(app.action_toggle_mode())
+        await pilot.pause()
+        await app.close_session(session)
+        issue.released.set()
+        await switching
+
+
 async def test_another_tab_can_be_opened_while_a_session_is_still_closing():
     released = asyncio.Event()
 
