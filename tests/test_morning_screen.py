@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+import pytest
 from test_chat import ScriptedAgent
 
 from syntropy.app import SyntropyApp
@@ -73,6 +74,25 @@ async def test_escape_goes_back_from_the_morning_to_the_chat():
         await pilot.press("escape")
         await pilot.pause()
         assert not isinstance(app.screen, MorningScreen)
+
+
+@pytest.mark.parametrize("night", [None, {**NIGHT, "waiting": []}])
+async def test_the_card_keys_do_nothing_when_there_is_no_card(night):
+    app = SyntropyApp(ScriptedAgent(), night=night)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        before = screen_text(app)
+        await pilot.press("enter", "s", "d", "n", "right", "p", "left")
+        assert app.is_running
+        assert screen_text(app) == before
+
+
+async def test_a_night_with_nothing_waiting_shows_a_clear_queue():
+    app = SyntropyApp(ScriptedAgent(), night={**NIGHT, "waiting": []})
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        assert shown(app, "still-to-decide") == "Queue clear."
+        assert shown(app, "merged") == "4 merged"
 
 
 async def test_morning_says_there_is_no_night_report_when_no_night_is_given():

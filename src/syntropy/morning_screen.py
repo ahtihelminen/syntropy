@@ -24,6 +24,7 @@ class MorningScreen(Screen):
     def __init__(self, night):
         super().__init__()
         self.night = night
+        self.waiting = night["waiting"] if night else []
         self.position = 0
         self.choices = {}
 
@@ -43,32 +44,37 @@ class MorningScreen(Screen):
         if self.night:
             self.show_card()
 
+    def check_action(self, action, parameters):
+        return bool(self.waiting) or action not in ("choose", "move")
+
     def show_card(self):
-        waiting = self.night["waiting"]
-        card = waiting[self.position]
-        heading = [f"{self.position + 1} of {len(waiting)}", card["kind"].replace("_", " ")]
+        undecided = len(self.waiting) - len(self.choices)
+        status = f"{undecided} still to decide" if undecided else "Queue clear."
+        self.query_one("#still-to-decide", Static).update(status)
+        if not self.waiting:
+            return
+        card = self.waiting[self.position]
+        heading = [f"{self.position + 1} of {len(self.waiting)}", card["kind"].replace("_", " ")]
         if self.position in self.choices:
             heading.append(self.choices[self.position])
-        undecided = len(waiting) - len(self.choices)
         texts = {
             "card-position": " · ".join(heading),
             "card-name": f"{card['key']}  {card['title']}",
             "card-why": f"Why you: {card['reason']}",
             "card-proposed": f"Proposed: {card['proposed_step']}",
-            "still-to-decide": f"{undecided} still to decide" if undecided else "Queue clear.",
         }
         for name, text in texts.items():
             self.query_one(f"#{name}", Static).update(text)
 
     def action_move(self, step):
-        last = len(self.night["waiting"]) - 1
+        last = len(self.waiting) - 1
         self.position = max(0, min(last, self.position + step))
         self.show_card()
 
     def action_choose(self, choice):
         """Mark the card and move to the next one still to decide, wrapping at the end."""
         self.choices[self.position] = choice
-        count = len(self.night["waiting"])
+        count = len(self.waiting)
         after = ((self.position + step) % count for step in range(1, count))
         self.position = next((i for i in after if i not in self.choices), self.position)
         self.show_card()
