@@ -76,6 +76,14 @@ async def test_a_command_that_cannot_start_raises_the_same_readable_error():
         await Client(runner=missing, environ={ENV_VAR: "no-such-tool"}).items()
 
 
+async def test_a_failing_command_that_prints_broken_text_raises_the_same_readable_error():
+    program = "import sys; sys.stderr.buffer.write(b'no tracker \\xff'); sys.exit(1)"
+    command = shlex.join([sys.executable, "-c", program])
+
+    with pytest.raises(ClientError, match="no tracker"):
+        await Client(environ={ENV_VAR: command}).items()
+
+
 async def test_the_fake_client_and_the_real_client_return_the_same_items():
     text = FIXTURE.read_text()
     real = Client(runner=RecordingRunner(stdout=text), environ={})
