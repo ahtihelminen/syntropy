@@ -92,7 +92,7 @@ class SyntropyApp(App):
     def refresh_tabs(self):
         tabs = self.query_one("#tabs")
         tabs.display = len(self.sessions) > 1
-        for number, (tab, session) in enumerate(zip(tabs.children, self.sessions, strict=True), 1):
+        for number, (tab, session) in enumerate(zip(tabs.children, self.sessions, strict=False), 1):
             tab.update(f"{number} {session.name}{' ●' * session.attention}")
             tab.set_class(session is self.active, "active")
 
@@ -147,11 +147,10 @@ class SyntropyApp(App):
         session.deny_pending_approvals()
         session.worker.cancel()
         self.sessions.remove(session)
-        await session.agent.disconnect()
-        for tab in list(self.query_one("#tabs").children)[len(self.sessions):]:
-            await tab.remove()
+        await self.query_one("#tabs").children[-1].remove()
         await session.log.remove()
         self.refresh_tabs()
+        await session.agent.disconnect()
         return True
 
     def on_mount(self):

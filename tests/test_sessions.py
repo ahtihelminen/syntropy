@@ -169,3 +169,24 @@ async def test_closing_a_busy_session_stops_its_worker_and_it_writes_nothing_mor
         gate.set()
         await pilot.pause()
         assert not session.log.is_attached
+
+
+async def test_another_tab_can_be_opened_while_a_session_is_still_closing():
+    released = asyncio.Event()
+
+    class SlowToLeave(ScriptedAgent):
+        async def disconnect(self):
+            await released.wait()
+
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        session = await app.add_session(SlowToLeave(), "CON-1")
+        await app.add_session(ScriptedAgent(), "CON-2")
+        closing = asyncio.create_task(app.close_session(session))
+        await pilot.pause()
+        await pilot.press("alt+2")
+        assert app.active.name == "CON-2"
+        assert [tab_text(app, 0), tab_text(app, 1)] == ["1 operator", "2 CON-2"]
+        assert len(app.query_one("#tabs").children) == 2
+        released.set()
+        await closing
