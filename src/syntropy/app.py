@@ -267,7 +267,7 @@ class SyntropyApp(App):
         session.mode = NEXT_MODE[session.mode]
         await session.agent.set_mode(session.mode)
         badge = self.query_one("#mode", Static)
-        badge.update(session.mode)
-        badge.set_classes(f"mode-{session.mode}")
+        badge.update(self.mode)
+        badge.set_classes(f"mode-{self.mode}")
         if session in self.sessions:
             session.log.query_one(Header).show_mode(session.mode)
