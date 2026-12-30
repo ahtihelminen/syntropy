@@ -1,4 +1,5 @@
 import ast
+import json
 import shlex
 import sys
 from pathlib import Path
@@ -9,6 +10,7 @@ from syntropy.board import parse_items
 from syntropy.client import DEFAULT_COMMAND, ENV_VAR, Client, ClientError, FakeClient
 
 FIXTURE = Path(__file__).parent / "fixtures" / "items.json"
+NIGHT = Path(__file__).parent / "fixtures" / "night.json"
 SOURCE = Path(__file__).parent.parent / "src" / "syntropy"
 
 
@@ -82,6 +84,38 @@ async def test_a_failing_command_that_prints_broken_text_raises_the_same_readabl
 
     with pytest.raises(ClientError, match="no tracker"):
         await Client(environ={ENV_VAR: command}).items()
+
+
+async def test_report_runs_conveyor_report_for_the_last_day_and_parses_its_output():
+    runner = RecordingRunner(stdout=NIGHT.read_text())
+
+    night = await Client(runner=runner, environ={}).report()
+
+    assert runner.calls == [["conveyor", "report", "--since", "24h", "--json"]]
+    assert night == json.loads(NIGHT.read_text())
+
+
+async def test_the_environment_variable_replaces_the_report_command():
+    runner = RecordingRunner(stdout=NIGHT.read_text())
+    client = Client(runner=runner, environ={"SYNTROPY_REPORT_COMMAND": "my-tool 'two words'"})
+
+    await client.report()
+
+    assert runner.calls == [["my-tool", "two words"]]
+
+
+@pytest.mark.parametrize(
+    "runner",
+    [
+        RecordingRunner(exit_code=2, stdout=NIGHT.read_text(), stderr="the report said no"),
+        RecordingRunner(stdout="not json", stderr="the report said no"),
+        RecordingRunner(stdout='{"merged": 1}', stderr="the report said no"),
+        RecordingRunner(stdout="[]", stderr="the report said no"),
+    ],
+)
+async def test_a_failing_report_raises_the_client_error(runner):
+    with pytest.raises(ClientError, match="the report said no"):
+        await Client(runner=runner, environ={}).report()
 
 
 async def test_the_fake_client_and_the_real_client_return_the_same_items():
