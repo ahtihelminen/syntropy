@@ -1,5 +1,6 @@
 """The morning screen: the night's waiting work as a queue of cards."""
 
+from textual.binding import Binding
 from textual.screen import Screen
 from textual.widgets import Static
 
@@ -11,10 +12,17 @@ def line(name, text=""):
 
 
 class MorningScreen(Screen):
+    BINDINGS = [
+        Binding("enter", "choose('accepted')", "accept"),
+        Binding("s", "choose('skipped')", "skip"),
+        Binding("d", "choose('deferred')", "defer"),
+    ]
+
     def __init__(self, night):
         super().__init__()
         self.night = night
         self.position = 0
+        self.choices = {}
 
     def compose(self):
         if self.night is None:
@@ -35,13 +43,24 @@ class MorningScreen(Screen):
     def show_card(self):
         waiting = self.night["waiting"]
         card = waiting[self.position]
-        kind = card["kind"].replace("_", " ")
+        heading = [f"{self.position + 1} of {len(waiting)}", card["kind"].replace("_", " ")]
+        if self.position in self.choices:
+            heading.append(self.choices[self.position])
+        undecided = len(waiting) - len(self.choices)
         texts = {
-            "card-position": f"{self.position + 1} of {len(waiting)} · {kind}",
+            "card-position": " · ".join(heading),
             "card-name": f"{card['key']}  {card['title']}",
             "card-why": f"Why you: {card['reason']}",
             "card-proposed": f"Proposed: {card['proposed_step']}",
-            "still-to-decide": f"{len(waiting)} still to decide",
+            "still-to-decide": f"{undecided} still to decide" if undecided else "Queue clear.",
         }
         for name, text in texts.items():
             self.query_one(f"#{name}", Static).update(text)
+
+    def action_choose(self, choice):
+        """Mark the card and move to the next one still to decide, wrapping at the end."""
+        self.choices[self.position] = choice
+        count = len(self.night["waiting"])
+        after = ((self.position + step) % count for step in range(1, count))
+        self.position = next((i for i in after if i not in self.choices), self.position)
+        self.show_card()

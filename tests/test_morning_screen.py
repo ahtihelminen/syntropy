@@ -32,6 +32,25 @@ async def test_morning_shows_the_first_card_of_the_night():
         ]
 
 
+def shown(app, name):
+    return str(app.screen.query_one(f"#{name}").render())
+
+
+async def test_enter_s_and_d_mark_each_card_and_clear_the_queue():
+    app = SyntropyApp(ScriptedAgent(), night=NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("enter")
+        assert shown(app, "card-position") == "2 of 3 · awaiting merge"
+        assert shown(app, "still-to-decide") == "2 still to decide"
+        await pilot.press("s")
+        assert shown(app, "card-position") == "3 of 3 · parked"
+        assert shown(app, "still-to-decide") == "1 still to decide"
+        await pilot.press("d")
+        assert shown(app, "card-position") == "3 of 3 · parked · deferred"
+        assert shown(app, "still-to-decide") == "Queue clear."
+
+
 async def test_morning_says_there_is_no_night_report_when_no_night_is_given():
     app = SyntropyApp(ScriptedAgent())
     async with app.run_test() as pilot:
