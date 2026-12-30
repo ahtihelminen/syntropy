@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 from test_chat import ScriptedAgent
-from test_watch import BUSY, TWO, Runner
+from test_watch import BUSY, TWO, Runner, lane, status
 
 import syntropy
 from syntropy.app import SyntropyApp
@@ -56,6 +56,31 @@ async def test_a_long_belt_text_stays_inside_an_80_column_screen():
         belt = app.query_one("#belt")
         assert str(belt.render()) == "belt CON-150 review, OTH-7 build · 3 free"
         assert belt.region.width == len("belt CON-150 review, OTH-7 build · 3 free")
+        assert app.screen.region.contains_region(belt.region)
+
+
+FOUR = status(("syntropy", [lane(n, f"CON-15{n}", "implement", "running") for n in range(1, 5)]))
+FOUR_FULL = (
+    "belt CON-151 implement, CON-152 implement, CON-153 implement, CON-154 implement"
+)
+
+
+@pytest.mark.parametrize(
+    ("belt_status", "size", "text"),
+    [
+        (FOUR, (80, 24), "belt 4 busy"),
+        (dict(FOUR, breaker="BREAKER TRIPPED"), (80, 24), "belt 4 busy · breaker"),
+        (FOUR, (140, 40), FOUR_FULL),
+    ],
+)
+async def test_the_belt_shows_the_longest_text_that_fits(belt_status, size, text):
+    watch = Watch(Runner(belt_status), environ={})
+    app = SyntropyApp(ScriptedAgent(), belt=watch, belt_interval=3600)
+    async with app.run_test(size=size) as pilot:
+        await pilot.pause()
+        belt = app.query_one("#belt")
+        assert str(belt.render()) == text
+        assert belt.region.width == len(text)
         assert app.screen.region.contains_region(belt.region)
 
 
