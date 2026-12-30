@@ -201,6 +201,24 @@ async def test_movement_stops_at_the_first_and_last_item():
         assert highlighted_key(app) == keys[-1]
 
 
+async def test_the_board_names_the_move_and_back_keys_also_at_the_last_row():
+    app = SyntropyApp(ScriptedAgent(), client=FakeClient(FIXTURE))
+    async with app.run_test(size=(80, 10)) as pilot:
+        await open_board(pilot)
+
+        def assert_keys_named():
+            hint = app.screen.query_one(".key-hint")
+            assert str(hint.render()) == "↑/↓ move · esc back"
+            assert app.screen.region.contains_region(hint.region) and hint.region.area
+
+        assert_keys_named()
+        await pilot.press(*["down"] * len(row_keys(app)))
+        await pilot.pause()
+        assert highlighted_key(app) == row_keys(app)[-1]
+        assert app.screen.query_one("#board").scroll_y > 0
+        assert_keys_named()
+
+
 def test_the_board_screen_holds_no_style_literals():
     source = (Path(syntropy.__file__).parent / "board_screen.py").read_text()
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:red|green|yellow|blue|magenta|cyan)\b", source)

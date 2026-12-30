@@ -10,6 +10,7 @@ from syntropy.client import ClientError
 
 STATUS_CLASSES = 6
 EMPTY_BOARD = "Nothing is open."
+KEYS = "↑/↓ move · esc back"
 
 
 def line(text, classes):
@@ -30,6 +31,7 @@ class BoardScreen(Screen):
 
     def compose(self):
         yield VerticalScroll(id="board")
+        yield Static(KEYS, classes="key-hint", markup=False)
 
     async def on_mount(self):
         try:
