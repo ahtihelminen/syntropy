@@ -74,7 +74,8 @@ def suggested(app):
 async def test_typing_a_slash_lists_the_commands_and_filters_by_prefix():
     async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
         await pilot.press("/")
-        assert suggested(pilot.app) == ["help", "clear", "quit", "focus", "issues", "sessions"]
+        names = ["help", "clear", "quit", "focus", "issues", "sessions", "morning"]
+        assert suggested(pilot.app) == names
         await pilot.press("c")
         assert suggested(pilot.app) == ["clear"]
 

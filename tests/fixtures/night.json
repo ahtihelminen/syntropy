@@ -1,0 +1,37 @@
+{
+  "merged": 4,
+  "runs": 37,
+  "cost_usd": 18.4,
+  "waiting": [
+    {
+      "job": 231,
+      "key": "CON-380",
+      "title": "Keep the log open across restarts",
+      "kind": "handed_back",
+      "cause": "gate_failed",
+      "reason": "The gate failed twice on [/test_log].",
+      "change": null,
+      "proposed_step": "Narrow the item to the [bold] writer and queue it again."
+    },
+    {
+      "job": 232,
+      "key": "CON-381",
+      "title": "Show the runner's version",
+      "kind": "awaiting_merge",
+      "cause": "protected_path",
+      "reason": "The change touches a protected path.",
+      "change": null,
+      "proposed_step": "Read the change and merge it."
+    },
+    {
+      "job": 233,
+      "key": "CON-382",
+      "title": "Pick a packaging format",
+      "kind": "parked",
+      "cause": "question",
+      "reason": "The item asks which format to use.",
+      "change": null,
+      "proposed_step": "Answer the question on the item."
+    }
+  ]
+}

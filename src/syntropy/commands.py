@@ -4,6 +4,7 @@ from collections import namedtuple
 
 from syntropy.board_screen import BoardScreen
 from syntropy.lines import chat_line
+from syntropy.morning_screen import MorningScreen
 
 Command = namedtuple("Command", "summary run")
 
@@ -57,9 +58,14 @@ def open_board(app):
     app.push_screen(BoardScreen(app.client))
 
 
+def open_morning(app):
+    app.push_screen(MorningScreen(app.night))
+
+
 register("help","List the commands.", show_help)
 register("clear", "Clear the conversation on screen.", clear_log)
 register("quit", "Leave Syntropy (or press ctrl+c twice).", lambda app: app.exit())
 register("focus", "Switch between the answer only and every step.", toggle_focus)
 register("issues", "Show the open work as a board.", open_board)
 register("sessions", "List the open sessions (alt+1..9 to switch).", list_sessions)
+register("morning", "Decide what the night left for you.", open_morning)
