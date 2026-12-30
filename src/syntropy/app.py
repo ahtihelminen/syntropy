@@ -120,7 +120,7 @@ class SyntropyApp(App):
         self.sessions.append(session)
         await self.query_one("#tabs").mount(Static("", classes="tab", markup=False))
         await self.mount(session.log, before=self.query_one("#working"))
-        session.worker = self.run_worker(session.answer_prompts())
+        session.worker = self.run_worker(session.answer_prompts)
         self.refresh_tabs()
         return session
 
