@@ -123,7 +123,7 @@ async def test_a_missing_or_failing_conveyor_shows_one_line_on_the_board(runner,
         await open_board(pilot)
         assert app.is_running
         [message] = board_texts(app, ".board-message")
-        assert "`conveyor issues`" in message
+        assert "`conveyor issues --json`" in message
         assert reason in message
         assert "\n" not in message
 

@@ -11,7 +11,7 @@ import shlex
 from syntropy.board import parse_items
 
 # Set the environment variable below to replace it.
-DEFAULT_COMMAND = ["conveyor", "issues"]
+DEFAULT_COMMAND = ["conveyor", "issues", "--json"]
 ENV_VAR = "SYNTROPY_ITEMS_COMMAND"
 
 

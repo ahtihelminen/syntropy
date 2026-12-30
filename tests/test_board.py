@@ -87,11 +87,11 @@ def test_a_scrambled_vocabulary_fixture_groups_the_same():
 REAL_FIXTURE = Path(__file__).parent / "fixtures" / "conveyor_issues.json"
 
 
-def test_real_output_without_blocked_by_parses():
+def test_output_in_the_real_shape_parses():
     items = parse_items(REAL_FIXTURE.read_text())
 
-    assert [item.key for item in items] == ["CON-10", "CON-11", "CON-12"]
-    assert all(item.blocked_by == () and not item.blocked for item in items)
+    assert [item.key for item in items] == ["AB-10", "AB-11", "AB-12"]
+    assert [item.blocked for item in items] == [False, False, True]
 
 
 def test_empty_group_is_no_group_and_same_parent_shares_a_group():
@@ -104,8 +104,8 @@ def test_empty_group_is_no_group_and_same_parent_shares_a_group():
         for status, groups in board
     ]
     assert shape == [
-        ("Open", [("no group", ["CON-10"]), ("CON-10", ["CON-11"])]),
-        ("Active", [("CON-10", ["CON-12"])]),
+        ("Open", [("no group", ["AB-10"]), ("AB-10", ["AB-11"])]),
+        ("Active", [("AB-10", ["AB-12"])]),
     ]
     same = parse_items(
         json.dumps(

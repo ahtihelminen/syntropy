@@ -3,7 +3,7 @@
 The input is a JSON list with one object per open issue:
 
     {"project": "syn", "key": "AB-1", "title": "Draw the outline",
-     "status": "Open", "group": "AB-9", "epic": false, "agent": "",
+     "status": "Open", "group": "AB-9", "epic": false, "agent": false,
      "held": false, "blocked_by": ["AB-0"]}
 
 - Required: key, title, status and group, all strings. Statuses are whatever
