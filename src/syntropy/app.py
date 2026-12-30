@@ -100,6 +100,12 @@ class SyntropyApp(App):
         """Show a line in the session on screen."""
         self.active.show(line)
 
+    def show_mode_badge(self):
+        badge = self.query_one("#mode", Static)
+        badge.update(self.mode)
+        badge.set_classes(f"mode-{self.mode}")
+        self.status_bar.fit_belt()
+
     def refresh_tabs(self):
         tabs = self.query_one("#tabs")
         tabs.display = len(self.sessions) > 1
@@ -135,8 +141,7 @@ class SyntropyApp(App):
         self.active = self.sessions[index]
         self.active.log.display = True
         self.active.attention = False
-        self.query_one("#mode", Static).update(self.active.mode)
-        self.query_one("#mode", Static).set_classes(f"mode-{self.active.mode}")
+        self.show_mode_badge()
         self.sync_busy()
         self.refresh_tabs()
         cards = [card for card in self.active.log.query(ApprovalCard)
@@ -269,8 +274,6 @@ class SyntropyApp(App):
         session = self.active
         session.mode = NEXT_MODE[session.mode]
         await session.agent.set_mode(session.mode)
-        badge = self.query_one("#mode", Static)
-        badge.update(self.mode)
-        badge.set_classes(f"mode-{self.mode}")
+        self.show_mode_badge()
         if session in self.sessions:
             session.log.query_one(Header).show_mode(session.mode)
