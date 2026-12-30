@@ -16,6 +16,9 @@ class MorningScreen(Screen):
         Binding("enter", "choose('accepted')", "accept"),
         Binding("s", "choose('skipped')", "skip"),
         Binding("d", "choose('deferred')", "defer"),
+        Binding("n,right", "move(1)", "next"),
+        Binding("p,left", "move(-1)", "previous"),
+        Binding("escape", "app.pop_screen", "back"),
     ]
 
     def __init__(self, night):
@@ -56,6 +59,11 @@ class MorningScreen(Screen):
         }
         for name, text in texts.items():
             self.query_one(f"#{name}", Static).update(text)
+
+    def action_move(self, step):
+        last = len(self.night["waiting"]) - 1
+        self.position = max(0, min(last, self.position + step))
+        self.show_card()
 
     def action_choose(self, choice):
         """Mark the card and move to the next one still to decide, wrapping at the end."""

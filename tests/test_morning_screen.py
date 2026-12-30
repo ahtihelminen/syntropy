@@ -4,6 +4,7 @@ from pathlib import Path
 from test_chat import ScriptedAgent
 
 from syntropy.app import SyntropyApp
+from syntropy.morning_screen import MorningScreen
 
 NIGHT = json.loads((Path(__file__).parent / "fixtures" / "night.json").read_text())
 
@@ -49,6 +50,29 @@ async def test_enter_s_and_d_mark_each_card_and_clear_the_queue():
         await pilot.press("d")
         assert shown(app, "card-position") == "3 of 3 · parked · deferred"
         assert shown(app, "still-to-decide") == "Queue clear."
+
+
+async def test_n_p_and_the_arrows_move_between_cards_and_stop_at_the_ends():
+    app = SyntropyApp(ScriptedAgent(), night=NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        for key, position in [
+            ("p", 1), ("left", 1), ("n", 2), ("right", 3),
+            ("n", 3), ("right", 3), ("p", 2), ("left", 1),
+        ]:
+            await pilot.press(key)
+            assert shown(app, "card-position").startswith(f"{position} of 3")
+        assert shown(app, "still-to-decide") == "3 still to decide"
+
+
+async def test_escape_goes_back_from_the_morning_to_the_chat():
+    app = SyntropyApp(ScriptedAgent(), night=NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        assert isinstance(app.screen, MorningScreen)
+        await pilot.press("escape")
+        await pilot.pause()
+        assert not isinstance(app.screen, MorningScreen)
 
 
 async def test_morning_says_there_is_no_night_report_when_no_night_is_given():
