@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 from test_chat import ScriptedAgent
 from test_watch import BUSY, TWO, Runner, lane, status
+from textual.screen import Screen
 
 import syntropy
 from syntropy.app import SyntropyApp
@@ -96,6 +97,34 @@ async def test_the_belt_text_follows_the_terminal_width_after_a_resize():
             assert str(belt.render()) == text
             assert belt.region.width == len(text)
             assert app.screen.region.contains_region(belt.region)
+
+
+async def test_the_belt_text_is_chosen_again_when_the_mode_badge_changes_width():
+    watch = Watch(Runner(FOUR), environ={})
+    app = SyntropyApp(ScriptedAgent(), belt=watch, belt_interval=3600)
+    # At 94 columns the full text fits beside "auto" and not beside "manual".
+    async with app.run_test(size=(94, 24)) as pilot:
+        await pilot.pause()
+        belt = app.query_one("#belt")
+        for text in ["belt 4 busy", FOUR_FULL, "belt 4 busy"]:
+            assert str(belt.render()) == text
+            assert app.screen.region.contains_region(belt.region)
+            await pilot.press("shift+tab")
+            await pilot.pause()
+
+
+async def test_a_poll_behind_another_screen_still_picks_a_text_that_fits():
+    watch = Watch(Runner(FOUR), environ={})
+    app = SyntropyApp(ScriptedAgent(), belt=watch, belt_interval=3600)
+    # At 93 columns the full text is one cell too wide beside "manual".
+    async with app.run_test(size=(93, 24)) as pilot:
+        await pilot.pause()
+        belt = app.query_one("#belt")
+        await app.push_screen(Screen())
+        await app.tick_belt()
+        await app.pop_screen()
+        await pilot.pause()
+        assert str(belt.render()) == "belt 4 busy"
 
 
 def test_the_stylesheet_holds_no_hex_colours():
