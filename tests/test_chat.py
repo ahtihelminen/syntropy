@@ -2,6 +2,7 @@ import asyncio
 import re
 from pathlib import Path
 
+from textual.screen import Screen
 from textual.widgets import Markdown, Static
 
 import syntropy
@@ -155,6 +156,15 @@ async def test_the_spinner_ticks_while_the_agent_answers_and_hides_when_it_ends(
         gate.set()
         await pilot.pause()
         assert not working.display
+
+
+async def test_a_tick_without_a_working_line_does_nothing():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test():
+        # As at shutdown: the chat screen loses its widgets while the timer can still fire.
+        await app.query_one("#working").remove()
+        await app.push_screen(Screen())
+        app.tick_working()
 
 
 async def test_the_spinner_is_hidden_after_escape_during_a_waiting_turn():
