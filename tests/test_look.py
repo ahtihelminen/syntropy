@@ -84,6 +84,20 @@ async def test_the_belt_shows_the_longest_text_that_fits(belt_status, size, text
         assert app.screen.region.contains_region(belt.region)
 
 
+async def test_the_belt_text_follows_the_terminal_width_after_a_resize():
+    watch = Watch(Runner(FOUR), environ={})
+    app = SyntropyApp(ScriptedAgent(), belt=watch, belt_interval=3600)
+    async with app.run_test(size=(140, 40)) as pilot:
+        await pilot.pause()
+        belt = app.query_one("#belt")
+        for width, text in [(80, "belt 4 busy"), (140, FOUR_FULL)]:
+            await pilot.resize_terminal(width, 24)
+            await pilot.pause()
+            assert str(belt.render()) == text
+            assert belt.region.width == len(text)
+            assert app.screen.region.contains_region(belt.region)
+
+
 def test_the_stylesheet_holds_no_hex_colours():
     stylesheet = Path(syntropy.__file__).parent / "app.tcss"
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b\s*[;%]", stylesheet.read_text())
