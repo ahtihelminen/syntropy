@@ -284,6 +284,13 @@ async def test_the_poller_stops_when_the_app_exits():
     assert len(runner.calls) == seen
 
 
+async def test_a_poll_that_ends_after_the_app_closed_is_harmless():
+    app = SyntropyApp(ScriptedAgent(), belt=Watch(Runner(BUSY), environ={}), belt_interval=3600)
+    async with app.run_test() as pilot:
+        await pilot.pause()
+    await app.tick_belt()
+
+
 async def test_without_a_watch_nothing_polls_and_no_segment_is_shown():
     app = SyntropyApp(ScriptedAgent())
     async with app.run_test() as pilot:
