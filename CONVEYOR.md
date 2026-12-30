@@ -14,18 +14,20 @@ agent in one terminal and the tracker in a browser. Each switch breaks their con
 ## Objectives
 
 1. **One window for the day's work.** The person chats with the agent and sees the open issues
-   without leaving the terminal.
+   without leaving the terminal. (R1)
 2. **The issue board is one command away.** `/issues` shows the open items by status, group and
-   blocking relation, and it is easy to read at a glance.
+   blocking relation, and it is easy to read at a glance. (R2)
 3. **Working an issue starts from the board.** The person picks an item and the agent carries it
-   with the conveyor skills, with no copying of keys or text.
+   with the conveyor skills, with no copying of keys or text. (R3)
 4. **The agent is the only editor.** An item changes only through the agent, so there are no edit
-   forms or settings menus to build and learn.
+   forms or settings menus to build and learn. (R4)
 5. **Manual and auto modes.** In manual mode the person approves each change. In auto mode the agent
-   goes on, so human involvement outside pair sessions is as small as possible.
+   goes on, so human involvement outside pair sessions is as small as possible. (R5)
 6. **It is a pleasure to use.** It looks good, answers at once, streams text smoothly and is
-   usable from the keyboard alone.
-7. **The belt is in view.** A footer shows what the belt is doing and what waits for the person.
+   usable from the keyboard alone. (R6)
+7. **The belt is in view.** A footer shows what the belt is doing and what waits for the person. (R7)
+8. **The morning review is a queue.** The person works through what waits for them one card at
+   a time, each with its reason and one proposed step. (R8)
 
 ## Scope
 
