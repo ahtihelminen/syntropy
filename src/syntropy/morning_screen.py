@@ -5,6 +5,7 @@ from textual.screen import Screen
 from textual.widgets import Static
 
 NO_NIGHT = "No night report to show."
+CARD_KEYS = "enter accept · s skip · d defer · n/p move · esc back"
 
 
 def line(name, text=""):
@@ -39,6 +40,8 @@ class MorningScreen(Screen):
         yield line("card-proposed")
         yield line("still-to-decide")
         yield line("merged", f"{self.night['merged']} merged")
+        if self.waiting:
+            yield Static(CARD_KEYS, classes="key-hint", markup=False)
 
     def on_mount(self):
         if self.night:
