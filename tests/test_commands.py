@@ -74,10 +74,43 @@ def suggested(app):
 async def test_typing_a_slash_lists_the_commands_and_filters_by_prefix():
     async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
         await pilot.press("/")
-        names = ["help", "clear", "quit", "focus", "issues", "sessions", "morning"]
+        names = ["help", "clear", "quit", "focus", "issues", "sessions", "morning", "close"]
         assert suggested(pilot.app) == names
         await pilot.press("c")
-        assert suggested(pilot.app) == ["clear"]
+        assert suggested(pilot.app) == ["clear", "close"]
+
+
+async def test_close_in_a_second_tab_removes_it_disconnects_its_agent_and_shows_the_operator():
+    class Leaves(ScriptedAgent):
+        left = False
+
+        async def disconnect(self):
+            self.left = True
+
+    issue = Leaves()
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        await app.add_session(issue, "CON-140")
+        await pilot.press("alt+2")
+        await send(pilot, "/close")
+        assert app.sessions == [app.operator]
+        assert issue.left
+        assert app.active is app.operator and app.operator.log.display
+
+
+async def test_close_on_the_operator_tab_keeps_it_and_says_why_in_one_line():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        await send(pilot, "/close")
+        assert app.sessions == [app.operator]
+        (line,) = transcript(app)
+        assert line == "the operator tab stays: it cannot be closed"
+
+
+async def test_help_lists_close():
+    async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
+        await send(pilot, "/help")
+        assert "/close" in transcript(pilot.app)[0]
 
 
 async def test_arrows_move_the_highlight_and_enter_runs_the_highlighted_command():
