@@ -33,6 +33,18 @@ async def test_the_header_logo_is_at_most_6_lines_and_40_columns_and_names_the_f
         assert "belt" not in other.query_one(Header).info_text
 
 
+async def test_switching_the_mode_updates_the_header_info_line_and_switching_back_restores_it():
+    app = SyntropyApp(ScriptedAgent(), folder="belt")
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        info = app.query_one("#header .header-info")
+        original = str(info.render())
+        await pilot.press("shift+tab")
+        assert str(info.render()) == "belt · auto"
+        await pilot.press("shift+tab")
+        assert str(info.render()) == original
+
+
 async def test_clear_empties_the_log_but_keeps_the_header():
     app = SyntropyApp(ScriptedAgent(), folder="belt")
     async with app.run_test() as pilot:
