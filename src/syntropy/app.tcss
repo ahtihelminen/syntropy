@@ -197,7 +197,7 @@ MorningScreen {
     padding: 1 2;
 }
 
-#headline, #merged, #no-night {
+#headline, #merged, #night-message {
     color: $text-muted;
 }
 

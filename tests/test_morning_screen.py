@@ -1,13 +1,29 @@
+import asyncio
 import json
 from pathlib import Path
 
 import pytest
 from test_chat import ScriptedAgent
+from test_client import RecordingRunner
 
 from syntropy.app import SyntropyApp
+from syntropy.client import Client
 from syntropy.morning_screen import MorningScreen
 
 NIGHT = json.loads((Path(__file__).parent / "fixtures" / "night.json").read_text())
+EMPTY_NIGHT = {**NIGHT, "waiting": []}
+
+
+def app_reading(runner):
+    return SyntropyApp(ScriptedAgent(), client=Client(runner=runner, environ={}))
+
+
+def app_with(night):
+    return app_reading(RecordingRunner(stdout=json.dumps(night)))
+
+
+def failing_app():
+    return app_reading(RecordingRunner(exit_code=1, stderr="the report\nsaid [/no]"))
 
 
 async def open_morning(pilot):
@@ -20,9 +36,11 @@ def screen_text(app):
 
 
 async def test_morning_shows_the_first_card_of_the_night():
-    app = SyntropyApp(ScriptedAgent(), night=NIGHT)
+    runner = RecordingRunner(stdout=json.dumps(NIGHT))
+    app = app_reading(runner)
     async with app.run_test() as pilot:
         await open_morning(pilot)
+        assert runner.calls == [["conveyor", "report", "--since", "24h", "--json"]]
         assert screen_text(app).splitlines() == [
             "37 runs · $18.40",
             "1 of 3 · handed back",
@@ -39,8 +57,46 @@ def shown(app, name):
     return str(app.screen.query_one(f"#{name}").render())
 
 
+async def test_morning_says_it_is_reading_until_the_report_arrives():
+    arrived = asyncio.Event()
+
+    async def slow(args):
+        await arrived.wait()
+        return 0, json.dumps(NIGHT), ""
+
+    app = app_reading(slow)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        assert screen_text(app) == "Reading the night…\nesc back"
+        arrived.set()
+        await pilot.pause()
+        assert shown(app, "card-position") == "1 of 3 · handed back"
+
+
+async def test_escape_leaves_while_the_night_is_still_being_read():
+    async def never(args):
+        await asyncio.Event().wait()
+
+    app = app_reading(never)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("escape")
+        await pilot.pause()
+        assert not isinstance(app.screen, MorningScreen)
+
+
+async def test_morning_shows_the_error_of_a_failing_report_command():
+    app = failing_app()
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        assert screen_text(app).splitlines() == [
+            "`conveyor report --since 24h --json` exited with 1: the report said [/no]",
+            "esc back",
+        ]
+
+
 async def test_the_screen_names_the_card_keys_when_a_card_is_shown():
-    app = SyntropyApp(ScriptedAgent(), night=NIGHT)
+    app = app_with(NIGHT)
     async with app.run_test() as pilot:
         await open_morning(pilot)
         hint = app.screen.query_one(".key-hint")
@@ -49,7 +105,7 @@ async def test_the_screen_names_the_card_keys_when_a_card_is_shown():
 
 
 async def test_enter_s_and_d_mark_each_card_and_clear_the_queue():
-    app = SyntropyApp(ScriptedAgent(), night=NIGHT)
+    app = app_with(NIGHT)
     async with app.run_test() as pilot:
         await open_morning(pilot)
         await pilot.press("enter")
@@ -64,7 +120,7 @@ async def test_enter_s_and_d_mark_each_card_and_clear_the_queue():
 
 
 async def test_n_p_and_the_arrows_move_between_cards_and_stop_at_the_ends():
-    app = SyntropyApp(ScriptedAgent(), night=NIGHT)
+    app = app_with(NIGHT)
     async with app.run_test() as pilot:
         await open_morning(pilot)
         for key, position in [
@@ -77,7 +133,7 @@ async def test_n_p_and_the_arrows_move_between_cards_and_stop_at_the_ends():
 
 
 async def test_escape_goes_back_from_the_morning_to_the_chat():
-    app = SyntropyApp(ScriptedAgent(), night=NIGHT)
+    app = app_with(NIGHT)
     async with app.run_test() as pilot:
         await open_morning(pilot)
         assert isinstance(app.screen, MorningScreen)
@@ -86,9 +142,9 @@ async def test_escape_goes_back_from_the_morning_to_the_chat():
         assert not isinstance(app.screen, MorningScreen)
 
 
-@pytest.mark.parametrize("night", [None, {**NIGHT, "waiting": []}])
-async def test_the_card_keys_do_nothing_when_there_is_no_card(night):
-    app = SyntropyApp(ScriptedAgent(), night=night)
+@pytest.mark.parametrize("make_app", [failing_app, lambda: app_with(EMPTY_NIGHT)])
+async def test_the_card_keys_do_nothing_when_there_is_no_card(make_app):
+    app = make_app()
     async with app.run_test() as pilot:
         await open_morning(pilot)
         before = screen_text(app)
@@ -98,23 +154,16 @@ async def test_the_card_keys_do_nothing_when_there_is_no_card(night):
 
 
 async def test_a_night_with_nothing_waiting_shows_a_clear_queue():
-    app = SyntropyApp(ScriptedAgent(), night={**NIGHT, "waiting": []})
+    app = app_with(EMPTY_NIGHT)
     async with app.run_test() as pilot:
         await open_morning(pilot)
         assert shown(app, "still-to-decide") == "Queue clear."
         assert shown(app, "merged") == "4 merged"
 
 
-async def test_morning_says_there_is_no_night_report_when_no_night_is_given():
-    app = SyntropyApp(ScriptedAgent())
-    async with app.run_test() as pilot:
-        await open_morning(pilot)
-        assert screen_text(app) == "No night report to show.\nesc back"
-
-
-@pytest.mark.parametrize("night", [None, {**NIGHT, "waiting": []}])
-async def test_only_the_back_key_is_named_when_there_is_no_card(night):
-    app = SyntropyApp(ScriptedAgent(), night=night)
+@pytest.mark.parametrize("make_app", [failing_app, lambda: app_with(EMPTY_NIGHT)])
+async def test_only_the_back_key_is_named_when_there_is_no_card(make_app):
+    app = make_app()
     async with app.run_test() as pilot:
         await open_morning(pilot)
         hint = app.screen.query_one(".key-hint")

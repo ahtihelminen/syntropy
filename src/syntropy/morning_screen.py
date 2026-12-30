@@ -4,7 +4,9 @@ from textual.binding import Binding
 from textual.screen import Screen
 from textual.widgets import Static
 
-NO_NIGHT = "No night report to show."
+from syntropy.client import ClientError
+
+READING = "Reading the night…"
 BACK_KEY = "esc back"
 CARD_KEYS = f"enter accept · s skip · d defer · n/p move · {BACK_KEY}"
 
@@ -23,16 +25,18 @@ class MorningScreen(Screen):
         Binding("escape", "app.pop_screen", "back"),
     ]
 
-    def __init__(self, night):
+    def __init__(self, client):
         super().__init__()
-        self.night = night
-        self.waiting = night["waiting"] if night else []
+        self.client = client
+        self.night = None
+        self.message = READING
+        self.waiting = []
         self.position = 0
         self.choices = {}
 
     def compose(self):
         if self.night is None:
-            yield line("no-night", NO_NIGHT)
+            yield line("night-message", self.message)
         else:
             yield line("headline", f"{self.night['runs']} runs · ${self.night['cost_usd']:.2f}")
             yield line("card-position")
@@ -44,6 +48,17 @@ class MorningScreen(Screen):
         yield Static(CARD_KEYS if self.waiting else BACK_KEY, classes="key-hint", markup=False)
 
     def on_mount(self):
+        # A worker, so that escape still works while the command runs.
+        self.run_worker(self.read_night())
+
+    async def read_night(self):
+        try:
+            self.night = await self.client.report()
+        except ClientError as error:
+            self.message = " ".join(str(error).split())
+        else:
+            self.waiting = self.night["waiting"]
+        await self.recompose()
         if self.night:
             self.show_card()
 

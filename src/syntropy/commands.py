@@ -61,7 +61,7 @@ def open_board(app):
 
 
 def open_morning(app):
-    app.push_screen(MorningScreen(app.night))
+    app.push_screen(MorningScreen(app.client))
 
 
 register("help","List the commands.", show_help)
