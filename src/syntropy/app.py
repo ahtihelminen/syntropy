@@ -15,6 +15,7 @@ from syntropy import commands
 from syntropy.approval import ApprovalCard
 from syntropy.client import Client
 from syntropy.commands import run_command
+from syntropy.header import Header
 from syntropy.lines import chat_line, working_text
 from syntropy.session import Session
 from syntropy.watch import DOWN_NOTICE, DOWN_TEXT, START, UP_NOTICE, next_state
@@ -260,3 +261,4 @@ class SyntropyApp(App):
         badge = self.query_one("#mode", Static)
         badge.update(session.mode)
         badge.set_classes(f"mode-{session.mode}")
+        session.log.query_one(Header).show_mode(session.mode)
