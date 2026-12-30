@@ -1,4 +1,6 @@
 import asyncio
+import gc
+import warnings
 
 from test_chat import ScriptedAgent, transcript
 from textual.widgets import Input
@@ -109,6 +111,19 @@ async def test_closing_a_session_disconnects_its_agent():
         session = await app.add_session(issue, "CON-140")
         await app.close_session(session)
         assert issue.left
+
+
+async def test_closing_a_session_at_once_leaves_no_coroutine_never_awaited():
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        app = SyntropyApp(ScriptedAgent())
+        async with app.run_test():
+            session = await app.add_session(ScriptedAgent(), "CON-140")
+            await app.close_session(session)
+        del app, session
+        gc.collect()
+    never_awaited = "coroutine 'Session.answer_prompts' was never awaited"
+    assert not [w for w in caught if never_awaited in str(w.message)]
 
 
 async def test_tabs_cycle_with_ctrl_page_keys_and_wrap_around():
