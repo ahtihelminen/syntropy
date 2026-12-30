@@ -1,10 +1,11 @@
-"""Read open items by running a command line and parsing what it prints.
+"""Read open items and the night report by running a command line and parsing what it prints.
 
 The command line is the contract. Nothing here opens a database or imports the
 tracker's own code.
 """
 
 import asyncio
+import json
 import os
 import shlex
 
@@ -13,10 +14,13 @@ from syntropy.board import parse_items
 # Set the environment variable below to replace it.
 DEFAULT_COMMAND = ["conveyor", "issues", "--json"]
 ENV_VAR = "SYNTROPY_ITEMS_COMMAND"
+REPORT_COMMAND = ["conveyor", "report", "--since", "24h", "--json"]
+REPORT_ENV_VAR = "SYNTROPY_REPORT_COMMAND"
+REPORT_KEYS = ("merged", "runs", "cost_usd", "waiting")
 
 
 class ClientError(Exception):
-    """The items could not be read. The message says why and carries the command's stderr."""
+    """A command's output could not be read. The message says why and carries its stderr."""
 
 
 async def run_command(args):
@@ -28,18 +32,29 @@ async def run_command(args):
     return process.returncode, stdout.decode(errors="replace"), stderr.decode(errors="replace")
 
 
+def parse_report(text):
+    report = json.loads(text)
+    return {key: report[key] for key in REPORT_KEYS}
+
+
 class Client:
     def __init__(self, runner=run_command, environ=os.environ):
         self.runner = runner
         self.environ = environ
 
-    def command(self):
-        """The one place the command is chosen: the environment variable, else the default."""
-        override = self.environ.get(ENV_VAR)
-        return shlex.split(override) if override else list(DEFAULT_COMMAND)
+    def command(self, env_var=ENV_VAR, default=DEFAULT_COMMAND):
+        """The one place a command is chosen: the environment variable, else the default."""
+        override = self.environ.get(env_var)
+        return shlex.split(override) if override else list(default)
 
     async def items(self):
-        args = self.command()
+        return await self.read(self.command(), parse_items, "items")
+
+    async def report(self):
+        args = self.command(REPORT_ENV_VAR, REPORT_COMMAND)
+        return await self.read(args, parse_report, "a report")
+
+    async def read(self, args, parse, what):
         shown = shlex.join(args)
         try:
             exit_code, stdout, stderr = await self.runner(args)
@@ -48,10 +63,10 @@ class Client:
         if exit_code != 0:
             raise ClientError(f"`{shown}` exited with {exit_code}: {stderr.strip()}")
         try:
-            return parse_items(stdout)
+            return parse(stdout)
         except (ValueError, KeyError, TypeError) as error:
             raise ClientError(
-                f"`{shown}` printed items that could not be read ({error!r}): {stderr.strip()}"
+                f"`{shown}` printed {what} that could not be read ({error!r}): {stderr.strip()}"
             ) from error
 
 
