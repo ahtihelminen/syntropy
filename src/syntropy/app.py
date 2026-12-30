@@ -179,7 +179,9 @@ class SyntropyApp(App):
         session = self.active
         session.ticks += 1
         seconds = int(time.monotonic() - session.turn_started)
-        self.query_one("#working", Static).update(working_text(session.ticks, seconds))
+        # A loop, not query_one: the timer can fire at shutdown, after the line is removed.
+        for working in self.query("#working"):
+            working.update(working_text(session.ticks, seconds))
 
     def on_input_changed(self, changed):
         suggestions = self.query_one("#suggestions", OptionList)
