@@ -14,7 +14,8 @@ class StatusBar(Horizontal):
         self.fit_belt()
 
     def fit_belt(self):
-        if not self.belt_texts:
+        # No children: a poll or a resize can arrive after the app has closed.
+        if not self.belt_texts or not self.children:
             return
         text, short = self.belt_texts
         mode, hint, belt = (self.query_one(name) for name in ("#mode", "#mode-hint", "#belt"))
