@@ -42,9 +42,17 @@ class SyntropyApp(App):
     ]
 
     def __init__(
-        self, agent, folder=None, client=None, clock=time.monotonic, belt=None, belt_interval=15
+        self,
+        agent,
+        folder=None,
+        client=None,
+        clock=time.monotonic,
+        belt=None,
+        belt_interval=15,
+        night=None,
     ):
         super().__init__(ansi_color=True)
+        self.night = night
         self.belt = belt
         self.belt_interval = belt_interval
         self.belt_timer = None

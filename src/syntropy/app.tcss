@@ -184,6 +184,28 @@ ApprovalCard:focus {
 .board-heading.status-4 { color: $accent; }
 .board-heading.status-5 { color: $error; }
 
+MorningScreen {
+    padding: 1 2;
+}
+
+#headline, #merged {
+    color: $text-muted;
+}
+
+#card-position {
+    color: $text-muted;
+    margin-top: 1;
+}
+
+#card-name {
+    text-style: bold;
+    margin-bottom: 1;
+}
+
+#still-to-decide {
+    margin: 1 0;
+}
+
 #header {
     height: auto;
     margin-bottom: 1;
