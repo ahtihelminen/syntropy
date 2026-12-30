@@ -23,10 +23,16 @@ async def test_focus_toggles_the_tool_line_back_and_forth():
         await send(pilot, "/focus")
         assert not app.focus_mode
         await send(pilot, "one")
-        assert transcript(app) == ["> one", "· Read src/a.py", "the answer"]
+        assert transcript(app)[1:] == ["> one", "· Read src/a.py", "the answer"]
         await send(pilot, "/focus")
         await send(pilot, "two")
-        assert transcript(app)[3:] == ["> two", "the answer"]
+        assert transcript(app)[4:] == ["> two", "the answer"]
+
+
+async def test_focus_says_every_step_is_shown():
+    async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
+        await send(pilot, "/focus")
+        assert transcript(pilot.app) == ["focus off: every step is shown"]
 
 
 async def test_say_user_and_error_lines_are_shown_while_focus_is_on():
@@ -65,7 +71,7 @@ async def test_the_approval_result_line_is_shown_with_focus_off():
         await send(pilot, "go")
         await pilot.press("y")
         await pilot.pause()
-        assert transcript(app) == ["> go", "✓ allowed Edit a.py", "after"]
+        assert transcript(app)[1:] == ["> go", "✓ allowed Edit a.py", "after"]
 
 
 async def test_focus_is_in_help_and_in_the_suggestions():
