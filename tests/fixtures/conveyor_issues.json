@@ -1,8 +1,5 @@
 [
-  {"project": "syntropy", "key": "CON-10", "title": "Epic of the board", "status": "Open",
-   "group": "", "epic": true, "agent": "", "held": false},
-  {"project": "syntropy", "key": "CON-11", "title": "Draw rows", "status": "Open",
-   "group": "CON-10", "epic": false, "agent": "claude", "held": false},
-  {"project": "syntropy", "key": "CON-12", "title": "Colour rows", "status": "Active",
-   "group": "CON-10", "epic": false, "agent": "", "held": true}
+  {"project": "demo", "key": "AB-10", "title": "Epic of the board", "status": "Open", "group": "", "epic": true, "agent": false, "held": false, "assignee": null, "labels": ["epic"], "blocked_by": [], "branch": "sam/ab-10"},
+  {"project": "demo", "key": "AB-11", "title": "Draw rows", "status": "Open", "group": "AB-10", "epic": false, "agent": true, "held": false, "assignee": "Sam Example", "labels": ["agent"], "blocked_by": [], "branch": "sam/ab-11"},
+  {"project": "demo", "key": "AB-12", "title": "Colour rows", "status": "Active", "group": "AB-10", "epic": false, "agent": false, "held": true, "assignee": null, "labels": ["needs-human"], "blocked_by": ["AB-11"], "branch": "sam/ab-12"}
 ]

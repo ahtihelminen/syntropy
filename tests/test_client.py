@@ -34,12 +34,12 @@ async def test_items_runs_the_configured_command_and_parses_its_output():
     assert items == parse_items(FIXTURE.read_text())
 
 
-async def test_the_default_command_is_conveyor_issues():
+async def test_the_default_command_is_conveyor_issues_as_json():
     runner = RecordingRunner(stdout="[]")
 
     await Client(runner=runner, environ={}).items()
 
-    assert runner.calls == [["conveyor", "issues"]]
+    assert runner.calls == [["conveyor", "issues", "--json"]]
 
 
 async def test_the_environment_variable_replaces_the_default_command():
