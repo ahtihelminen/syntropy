@@ -61,6 +61,28 @@ async def test_issues_opens_the_board_with_the_fake_clients_items():
             assert len(rows_under[status]) == len(keys)
 
 
+async def test_a_group_whose_parent_is_listed_is_headed_by_its_key_and_title():
+    items = [
+        {"key": "AB-9", "title": "Draw the map", "status": "Active", "group": ""},
+        {"key": "AB-1", "title": "Draw the outline", "status": "Open", "group": "AB-9"},
+    ]
+    app = SyntropyApp(ScriptedAgent(), client=FakeClient(json.dumps(items)))
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        assert board_texts(app, ".board-group") == ["no group", "AB-9 Draw the map"]
+
+
+async def test_a_group_whose_parent_is_not_listed_is_headed_by_its_key_alone():
+    items = [
+        {"key": "AB-1", "title": "Draw the outline", "status": "Open", "group": "AB-9"},
+        {"key": "AB-2", "title": "Fill the outline", "status": "Open", "group": ""},
+    ]
+    app = SyntropyApp(ScriptedAgent(), client=FakeClient(json.dumps(items)))
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        assert board_texts(app, ".board-group") == ["AB-9", "no group"]
+
+
 async def test_blocked_items_show_the_blocked_marker_and_blocker_keys():
     app = SyntropyApp(ScriptedAgent(), client=FakeClient(FIXTURE))
     async with app.run_test() as pilot:

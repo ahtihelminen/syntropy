@@ -44,12 +44,14 @@ class BoardScreen(Screen):
             await self.query_one("#board").mount(line(EMPTY_BOARD, "board-message"))
             return
         open_keys = {item.key for item in items}
+        titles = {item.key: item.title for item in items}
         widgets = []
         for position, (status, groups) in enumerate(board.group_items(items)):
             status_class = f"status-{position % STATUS_CLASSES}"
             widgets.append(line(status, f"board-heading {status_class}"))
             for group, group_rows in groups:
-                widgets.append(line(group, f"board-group {status_class}"))
+                heading = f"{group} {titles[group]}" if group in titles else group
+                widgets.append(line(heading, f"board-group {status_class}"))
                 for item in group_rows:
                     text = f"{item.key} {item.title}"
                     if item.blocked:
