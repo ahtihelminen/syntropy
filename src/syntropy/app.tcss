@@ -182,6 +182,10 @@ ApprovalCard:focus {
     color: $text-muted;
 }
 
+BoardScreen .key-hint {
+    padding: 0 2;
+}
+
 .board-heading.status-0 { color: $success; }
 .board-heading.status-1 { color: $warning; }
 .board-heading.status-2 { color: $primary; }
