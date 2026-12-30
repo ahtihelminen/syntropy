@@ -269,4 +269,5 @@ class SyntropyApp(App):
         badge = self.query_one("#mode", Static)
         badge.update(session.mode)
         badge.set_classes(f"mode-{session.mode}")
-        session.log.query_one(Header).show_mode(session.mode)
+        if session in self.sessions:
+            session.log.query_one(Header).show_mode(session.mode)
