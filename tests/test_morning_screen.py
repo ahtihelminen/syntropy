@@ -31,11 +31,21 @@ async def test_morning_shows_the_first_card_of_the_night():
             "Proposed: Narrow the item to the [bold] writer and queue it again.",
             "3 still to decide",
             "4 merged",
+            "enter accept · s skip · d defer · n/p move · esc back",
         ]
 
 
 def shown(app, name):
     return str(app.screen.query_one(f"#{name}").render())
+
+
+async def test_the_screen_names_the_card_keys_when_a_card_is_shown():
+    app = SyntropyApp(ScriptedAgent(), night=NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        hint = app.screen.query_one(".key-hint")
+        assert str(hint.render()) == "enter accept · s skip · d defer · n/p move · esc back"
+        assert app.screen.region.contains_region(hint.region) and hint.region.area
 
 
 async def test_enter_s_and_d_mark_each_card_and_clear_the_queue():

@@ -126,9 +126,13 @@ ApprovalCard:focus {
     text-style: bold;
 }
 
-.card-hint {
+.card-hint, .key-hint {
     color: $text-disabled;
     text-style: italic;
+}
+
+.key-hint {
+    dock: bottom;
 }
 
 .card-line {
