@@ -3,9 +3,11 @@ from pathlib import Path
 
 import pytest
 from test_chat import ScriptedAgent
+from test_watch import BUSY, TWO, Runner
 
 import syntropy
 from syntropy.app import SyntropyApp
+from syntropy.watch import Watch
 
 TERMINAL_DEFAULT = -1
 
@@ -32,6 +34,29 @@ async def test_the_chat_and_input_span_the_whole_terminal(size):
         assert (field.outer_size.width, field.region.x) == (width - 4, 2)
         assert status.region.bottom == height
         assert log.region.bottom <= field.region.y
+
+
+@pytest.mark.parametrize("size", [(80, 24), (140, 40)])
+async def test_the_belt_segment_lies_inside_the_screen(size):
+    watch = Watch(Runner(BUSY), environ={})
+    app = SyntropyApp(ScriptedAgent(), belt=watch, belt_interval=3600)
+    async with app.run_test(size=size) as pilot:
+        await pilot.pause()
+        belt = app.query_one("#belt")
+        assert str(belt.render()) == "belt CON-150 review · 1 free"
+        assert belt.region.width == len("belt CON-150 review · 1 free")
+        assert app.screen.region.contains_region(belt.region)
+
+
+async def test_a_long_belt_text_stays_inside_an_80_column_screen():
+    watch = Watch(Runner(TWO), environ={})
+    app = SyntropyApp(ScriptedAgent(), belt=watch, belt_interval=3600)
+    async with app.run_test(size=(80, 24)) as pilot:
+        await pilot.pause()
+        belt = app.query_one("#belt")
+        assert str(belt.render()) == "belt CON-150 review, OTH-7 build · 3 free"
+        assert belt.region.width == len("belt CON-150 review, OTH-7 build · 3 free")
+        assert app.screen.region.contains_region(belt.region)
 
 
 def test_the_stylesheet_holds_no_hex_colours():
