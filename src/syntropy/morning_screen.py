@@ -3,6 +3,8 @@
 from textual.screen import Screen
 from textual.widgets import Static
 
+NO_NIGHT = "No night report to show."
+
 
 def line(name, text=""):
     return Static(text, id=name, markup=False)
@@ -15,6 +17,9 @@ class MorningScreen(Screen):
         self.position = 0
 
     def compose(self):
+        if self.night is None:
+            yield line("no-night", NO_NIGHT)
+            return
         yield line("headline", f"{self.night['runs']} runs · ${self.night['cost_usd']:.2f}")
         yield line("card-position")
         yield line("card-name")
@@ -24,7 +29,8 @@ class MorningScreen(Screen):
         yield line("merged", f"{self.night['merged']} merged")
 
     def on_mount(self):
-        self.show_card()
+        if self.night:
+            self.show_card()
 
     def show_card(self):
         waiting = self.night["waiting"]

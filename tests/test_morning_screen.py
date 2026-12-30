@@ -30,3 +30,10 @@ async def test_morning_shows_the_first_card_of_the_night():
             "3 still to decide",
             "4 merged",
         ]
+
+
+async def test_morning_says_there_is_no_night_report_when_no_night_is_given():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        assert screen_text(app) == "No night report to show."
