@@ -10,8 +10,8 @@ import shlex
 
 from syntropy.board import parse_items
 
-# This command does not exist yet. Set the environment variable below to replace it.
-DEFAULT_COMMAND = ["conveyor", "issues", "--json"]
+# Set the environment variable below to replace it.
+DEFAULT_COMMAND = ["conveyor", "issues"]
 ENV_VAR = "SYNTROPY_ITEMS_COMMAND"
 
 
