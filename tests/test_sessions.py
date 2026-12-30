@@ -199,6 +199,23 @@ async def test_closing_a_session_while_its_mode_is_switching_raises_nothing():
         assert badge.has_class("mode-manual") and not badge.has_class("mode-auto")
 
 
+async def test_switching_tabs_while_the_mode_is_switching_keeps_each_tabs_mode():
+    issue = SlowToSwitch()
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        session = await app.add_session(issue, "CON-140")
+        await pilot.press("alt+2")
+        switching = asyncio.create_task(app.action_toggle_mode())
+        await pilot.pause()
+        await pilot.press("alt+1")
+        issue.released.set()
+        await switching
+        badge = app.query_one("#mode")
+        assert str(badge.render()) == "manual"
+        assert badge.has_class("mode-manual") and not badge.has_class("mode-auto")
+        assert str(session.log.query_one(".header-info").render()) == "CON-140 · auto"
+
+
 async def test_another_tab_can_be_opened_while_a_session_is_still_closing():
     released = asyncio.Event()
 
