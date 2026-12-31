@@ -6,7 +6,7 @@ import time
 from textual.containers import VerticalScroll
 from textual.widgets import Markdown
 
-from syntropy.agent import Approval, Say, UseTool
+from syntropy.agent import Approval, Say, SayPart, UseTool
 from syntropy.approval import ApprovalCard
 from syntropy.header import Header
 from syntropy.lines import chat_line
@@ -31,8 +31,9 @@ class Session:
         return self.app.active is self
 
     def show(self, line):
-        self.log.mount(line)
+        mounted = self.log.mount(line)
         self.log.scroll_end()
+        return mounted
 
     def mark_attention(self):
         if not self.active:
@@ -58,9 +59,16 @@ class Session:
             self.ticks = 0
             self.turn_started = time.monotonic()
             self.set_busy(True)
+            reply = None  # the line that the next part of the text grows
             try:
                 async for event in self.agent.ask(prompt):
                     match event:
+                        case SayPart(text):
+                            if reply is None:
+                                reply = Markdown(classes="line agent")
+                                await self.show(reply)
+                            await reply.append(text)
+                            self.log.scroll_end(animate=False)
                         case Say(text):
                             self.show(Markdown(text, classes="line agent"))
                         case UseTool(name, summary):

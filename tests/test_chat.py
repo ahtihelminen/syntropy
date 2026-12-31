@@ -6,7 +6,7 @@ from textual.screen import Screen
 from textual.widgets import Markdown, Static
 
 import syntropy
-from syntropy.agent import Approval, Say, UseTool
+from syntropy.agent import Approval, Say, SayPart, UseTool
 from syntropy.app import SyntropyApp
 from syntropy.lines import WORKING_FRAMES, working_text
 
@@ -115,6 +115,30 @@ async def test_the_first_event_is_shown_before_the_reply_ends():
         gate.set()
         await pilot.pause()
         assert transcript(app) == ["> hi", "first", "second"]
+
+
+async def test_text_deltas_grow_one_markdown_line_before_the_block_is_complete():
+    gate = asyncio.Event()
+    app = SyntropyApp(ScriptedAgent(SayPart("**Hel"), SayPart("lo**"), gate=gate))
+    async with app.run_test() as pilot:
+        await pilot.press(*"hi", "enter")
+        await pilot.pause()
+        assert transcript(app) == ["> hi", "**Hel"]
+        gate.set()
+        await pilot.pause()
+        assert transcript(app) == ["> hi", "**Hello**"]
+        assert app.query_one(".agent", Markdown).source == "**Hello**"
+
+
+async def test_the_log_follows_a_reply_that_grows_past_the_screen():
+    parts = [SayPart(f"paragraph {number}\n\n") for number in range(40)]
+    app = SyntropyApp(ScriptedAgent(*parts))
+    async with app.run_test() as pilot:
+        await pilot.press(*"hi", "enter")
+        await pilot.pause()
+        log = app.operator.log
+        assert log.max_scroll_y > 0
+        assert log.scroll_y == log.max_scroll_y
 
 
 async def test_the_working_indicator_shows_only_while_the_agent_answers():

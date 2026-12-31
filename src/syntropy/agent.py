@@ -26,6 +26,13 @@ class Say:
 
 
 @dataclass
+class SayPart:
+    """The next piece of a text block that is still being written."""
+
+    text: str
+
+
+@dataclass
 class UseTool:
     name: str
     summary: str
