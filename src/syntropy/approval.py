@@ -52,7 +52,8 @@ class ApprovalCard(Widget, can_focus=True):
         yield Static("y allow · n deny", classes="card-hint")
 
     def on_mount(self):
-        self.focus()
+        if not self.screen.query_one(Input).value:
+            self.focus()
 
     def action_decide(self, allowed):
         if allowed:

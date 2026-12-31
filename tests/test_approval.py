@@ -101,6 +101,23 @@ async def test_the_card_takes_focus_when_shown():
         assert isinstance(app.focused, ApprovalCard)
 
 
+async def ask_while_typing(pilot, app):
+    app.operator.prompts.put_nowait("go")
+    app.query_one(Input).value = "tr"
+    await pilot.pause()
+
+
+async def test_a_new_card_leaves_the_typed_text_and_its_focus_alone():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask_while_typing(pilot, app)
+        assert len(app.query(ApprovalCard)) == 1
+        assert app.focused is app.query_one(Input)
+        await pilot.press("y", "n")
+        assert app.query_one(Input).value == "tryn"
+        assert not approval.answer.done()
+
+
 async def test_the_input_regains_focus_after_the_answer():
     approval, agent, app = await asking_app()
     async with app.run_test() as pilot:
