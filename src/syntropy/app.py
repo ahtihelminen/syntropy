@@ -33,7 +33,7 @@ def tab_state(session):
         if session.waiting_card():
             return " waits for you"
         return f" {spinner_frame(session.ticks)} {session.seconds_running}s"
-    return ""
+    return " finished" * session.has_run
 
 
 class SyntropyApp(App):
