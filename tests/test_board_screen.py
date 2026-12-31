@@ -505,6 +505,73 @@ async def test_escape_leaves_while_the_items_are_still_being_read_and_they_arriv
         assert not isinstance(app.screen, BoardScreen)
 
 
+async def view_item(pilot):
+    await pilot.press("v")
+    await pilot.pause()
+    await pilot.pause()
+
+
+async def test_v_shows_the_highlighted_items_details():
+    title = "Draw the outline of every map " * 5 + "to the very end"
+    app = app_with_items(
+        {"key": "AB-9", "title": "Draw the map"},
+        {
+            "key": "AB-1",
+            "title": title,
+            "status": "Active",
+            "group": "AB-9",
+            "assignee": "Sam Example",
+            "labels": ["agent", "[ui]"],
+            "branch": "sam/ab-1",
+        },
+    )
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await pilot.press("down")
+        await view_item(pilot)
+        assert board_texts(app, ".item-title") == [f"AB-1 {title}"]
+        assert board_texts(app, ".item-line") == [
+            "Status: Active",
+            "Parent: AB-9 Draw the map",
+            "Assignee: Sam Example",
+            "Labels: agent, [ui]",
+            "Branch: sam/ab-1",
+        ]
+        shown = app.screen.query_one(".item-title").region
+        assert shown.height > 1 and shown.right <= app.screen.region.right
+
+
+async def test_v_says_none_for_what_an_item_lacks():
+    app = app_with_items({"key": "AB-1"})
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await view_item(pilot)
+        assert board_texts(app, ".item-line")[1:] == [
+            "Parent: none",
+            "Assignee: none",
+            "Labels: none",
+            "Branch: none",
+        ]
+
+
+async def test_v_names_a_parent_that_is_not_listed_by_its_key_alone():
+    app = app_with_items({"key": "AB-1", "group": "AB-9"})
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await view_item(pilot)
+        assert "Parent: AB-9" in board_texts(app, ".item-line")
+
+
+@pytest.mark.parametrize("client", [FakeClient("[]"), FailingClient()], ids=["empty", "failed"])
+async def test_v_on_an_empty_or_failed_board_does_nothing(client):
+    app = SyntropyApp(ScriptedAgent(), client=client)
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await view_item(pilot)
+        assert app.is_running
+        assert isinstance(app.screen, BoardScreen)
+
+
 def test_the_board_screen_holds_no_style_literals():
     source = (Path(syntropy.__file__).parent / "board_screen.py").read_text()
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:red|green|yellow|blue|magenta|cyan)\b", source)
