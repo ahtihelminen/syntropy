@@ -171,6 +171,19 @@ async def test_the_text_after_a_finished_block_starts_a_new_line():
         assert transcript(app) == ["> hi", "one", "two"]
 
 
+async def test_clearing_the_log_during_a_reply_shows_the_rest_on_a_new_line():
+    gate = asyncio.Event()
+    app = SyntropyApp(ScriptedAgent(SayPart("before"), SayPart("after"), gate=gate))
+    async with app.run_test() as pilot:
+        await pilot.press(*"hi", "enter")
+        await pilot.pause()
+        await pilot.press(*"/clear", "enter")
+        await pilot.pause()
+        gate.set()
+        await pilot.pause()
+        assert transcript(app) == ["after"]
+
+
 async def test_the_working_indicator_shows_only_while_the_agent_answers():
     gate = asyncio.Event()
     app = SyntropyApp(ScriptedAgent(Say("first"), gate=gate))

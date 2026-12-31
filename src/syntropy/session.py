@@ -64,7 +64,7 @@ class Session:
                 async for event in self.agent.ask(prompt):
                     match event:
                         case SayPart(text):
-                            if reply is None:
+                            if reply is None or not reply.is_attached:  # /clear removed it
                                 reply = Markdown(classes="line agent")
                                 await self.show(reply)
                             await reply.append(text)
