@@ -60,8 +60,8 @@ async def test_morning_shows_the_first_card_of_the_night():
             "37 runs · $18.40",
             "Handed back",
             "CON-380  Keep the log open across restarts",
-            "Why you: The gate failed twice on [/test_log].",
-            "Proposed: Narrow the item to the [bold] writer and queue it again.",
+            "The gate failed twice on [/test_log].",
+            "Narrow the item to the [bold] writer and queue it again.",
             "1 of 3",
             "3 still to decide",
             "4 merged · 0 in the inbox",
@@ -393,7 +393,7 @@ async def test_inbox_cards_follow_the_waiting_cards_and_other_roles_get_none():
             ("5 of 5", "CON-504  Show the [bold] cost"),
         ]
         assert shown(app, "card-why") == ""
-        assert shown(app, "card-proposed") == "Proposed: Accept it, or close it"
+        assert shown(app, "card-proposed") == "Accept it, or close it"
         assert shown(app, "still-to-decide") == "5 still to decide"
 
 
