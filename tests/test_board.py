@@ -184,6 +184,21 @@ def test_assignee_labels_and_branch_are_read_and_empty_when_missing_or_null():
     ]
 
 
+def test_excerpt_is_read_and_empty_when_missing_or_null():
+    entry = {"title": "t", "status": "Open", "group": ""}
+    items = parse_items(
+        json.dumps(
+            [
+                {**entry, "key": "A-1", "excerpt": "Draw it.\nThen fill it."},
+                {**entry, "key": "A-2"},
+                {**entry, "key": "A-3", "excerpt": None},
+            ]
+        )
+    )
+
+    assert [item.excerpt for item in items] == ["Draw it.\nThen fill it.", "", ""]
+
+
 def rows_of(*entries):
     base = {"title": "t", "status": "Open", "group": ""}
     return parse_items(json.dumps([{**base, **entry} for entry in entries]))
