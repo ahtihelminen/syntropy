@@ -27,6 +27,8 @@ class NightRunner(RecordingRunner):
 
     async def __call__(self, args):
         self.calls.append(args)
+        if args[1] not in self.outputs:
+            return 1, "", "no reply"
         return 0, self.outputs[args[1]], ""
 
 
@@ -55,6 +57,7 @@ async def test_morning_shows_the_first_card_of_the_night():
         assert runner.calls == [
             ["conveyor", "report", "--since", "24h", "--json"],
             ["conveyor", "issues", "--json"],
+            ["conveyor", "job", "231", "--json"],
         ]
         assert screen_text(app).splitlines() == [
             "37 runs · $18.40",
@@ -706,6 +709,60 @@ async def test_the_proposed_step_is_set_apart_by_a_gap_and_a_left_border():
         proposed = app.screen.query_one("#card-proposed")
         assert proposed.region.y - why.region.bottom == 1
         assert proposed.styles.border_left[0] == "thick"
+
+
+def job_view(*costs):
+    runs = [{"role": "implementer", "status": "failed", "cost_usd": cost} for cost in costs]
+    return {**JOB_VIEW, "runs": runs}
+
+
+@pytest.mark.parametrize(
+    "costs, headline",
+    [
+        ((1.5, 2.7, None), "Handed back after 3 runs, $4.20"),
+        ((0.5,), "Handed back after 1 run, $0.50"),
+        ((None, None), "Handed back after 2 runs, no cost"),
+    ],
+)
+async def test_the_headline_says_what_the_job_took(costs, headline):
+    runner = JobRunner(job_view(*costs))
+    app = app_reading(runner)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        assert runner.calls[-1] == ["conveyor", "job", "231", "--json"]
+        assert shown(app, "card-headline") == headline
+
+
+async def test_the_headline_says_the_kind_alone_while_the_job_is_read():
+    runner = JobRunner()
+
+    async def job_never_arrives(args):
+        if args[1] == "job":
+            await asyncio.Event().wait()
+        return await runner(args)
+
+    app = app_reading(job_never_arrives)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        assert shown(app, "card-headline") == "Handed back"
+
+
+async def test_the_headline_says_the_kind_alone_when_the_job_cannot_be_read():
+    runner = NightRunner(NIGHT)
+    app = app_reading(runner)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        assert runner.calls[-1] == ["conveyor", "job", "231", "--json"]
+        assert shown(app, "card-headline") == "Handed back"
+
+
+async def test_the_headline_of_a_card_without_a_job_says_the_kind_alone():
+    runner = JobRunner(night=EMPTY_NIGHT, issues=ISSUES)
+    app = app_reading(runner)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        assert shown(app, "card-headline") == "Inbox"
+        assert [call[1] for call in runner.calls] == ["report", "issues"]
 
 
 @pytest.mark.parametrize("make_app", [failing_app, lambda: app_with(EMPTY_NIGHT)])
