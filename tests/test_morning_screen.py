@@ -484,6 +484,7 @@ async def test_o_shows_the_job_behind_the_card():
             "Phase: handed_back",
             "Outcome: none",
             "Reason: none",
+            "Change: none",
             "Last error: The gate failed on [/test_log].",
             "History",
             "queued",
@@ -522,6 +523,23 @@ async def test_a_job_says_its_outcome_and_reason_under_the_phase(values, lines):
         await open_morning(pilot)
         await open_job(pilot)
         assert screen_text(app).splitlines()[2:5] == ["Phase: handed_back", *lines]
+
+
+@pytest.mark.parametrize(
+    ("values", "text"),
+    [
+        ({"change_ref": "owner/repo#12 [/no]"}, "Change: owner/repo#12 [/no]"),
+        ({"change_ref": None}, "Change: none"),
+        ({}, "Change: none"),
+    ],
+)
+async def test_a_job_says_its_change(values, text):
+    view = {**JOB_VIEW, "job": {**JOB_VIEW["job"], **values}}
+    app = app_reading(JobRunner(view))
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await open_job(pilot)
+        assert screen_text(app).splitlines()[5] == text
 
 
 async def test_the_arrows_scroll_a_job_with_a_long_history():
