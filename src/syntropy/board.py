@@ -15,7 +15,8 @@ The input is a JSON list with one object per open issue:
   hand-over label), both booleans, false when missing.
 - Optional: status_role, a string naming the part the status plays, empty when
   missing. The morning screen cards the items whose role is "inbox".
-- project and epic are accepted and ignored, as is any other field.
+- Optional: epic (the item is a parent of others), a boolean, false when missing.
+- project is accepted and ignored, as is any other field.
 """
 
 import json
@@ -37,6 +38,7 @@ class Item:
     held: bool
     agent: bool
     status_role: str
+    epic: bool
 
 
 def parse_items(text):
@@ -56,6 +58,7 @@ def parse_items(text):
             held=entry.get("held", False),
             agent=entry.get("agent", False),
             status_role=entry.get("status_role", ""),
+            epic=entry.get("epic", False),
         )
         for entry in entries
     ]
