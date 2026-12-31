@@ -13,6 +13,8 @@ The input is a JSON list with one object per open issue:
   are listed, so a key that is not in the list is finished and does not block.
 - Optional: held (the belt has an open job on it) and agent (it carries the
   hand-over label), both booleans, false when missing.
+- Optional: status_role, a string naming the part the status plays, empty when
+  missing. The morning screen cards the items whose role is "inbox".
 - project and epic are accepted and ignored, as is any other field.
 """
 
@@ -34,6 +36,7 @@ class Item:
     blocks: int
     held: bool
     agent: bool
+    status_role: str
 
 
 def parse_items(text):
@@ -52,6 +55,7 @@ def parse_items(text):
             blocks=blocks[entry["key"]],
             held=entry.get("held", False),
             agent=entry.get("agent", False),
+            status_role=entry.get("status_role", ""),
         )
         for entry in entries
     ]

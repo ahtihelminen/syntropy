@@ -18,8 +18,20 @@ def app_reading(runner):
     return SyntropyApp(ScriptedAgent(), client=Client(runner=runner, environ={}))
 
 
-def app_with(night):
-    return app_reading(RecordingRunner(stdout=json.dumps(night)))
+class NightRunner(RecordingRunner):
+    """Replies to the report command with the night and to the issues command with the issues."""
+
+    def __init__(self, night, issues=()):
+        super().__init__()
+        self.outputs = {"report": json.dumps(night), "issues": json.dumps(list(issues))}
+
+    async def __call__(self, args):
+        self.calls.append(args)
+        return 0, self.outputs[args[1]], ""
+
+
+def app_with(night, issues=()):
+    return app_reading(NightRunner(night, issues))
 
 
 def failing_app():
@@ -36,11 +48,14 @@ def screen_text(app):
 
 
 async def test_morning_shows_the_first_card_of_the_night():
-    runner = RecordingRunner(stdout=json.dumps(NIGHT))
+    runner = NightRunner(NIGHT)
     app = app_reading(runner)
     async with app.run_test() as pilot:
         await open_morning(pilot)
-        assert runner.calls == [["conveyor", "report", "--since", "24h", "--json"]]
+        assert runner.calls == [
+            ["conveyor", "report", "--since", "24h", "--json"],
+            ["conveyor", "issues", "--json"],
+        ]
         assert screen_text(app).splitlines() == [
             "37 runs · $18.40",
             "1 of 3 · handed back",
@@ -60,9 +75,11 @@ def shown(app, name):
 async def test_morning_says_it_is_reading_until_the_report_arrives():
     arrived = asyncio.Event()
 
+    runner = NightRunner(NIGHT)
+
     async def slow(args):
         await arrived.wait()
-        return 0, json.dumps(NIGHT), ""
+        return await runner(args)
 
     app = app_reading(slow)
     async with app.run_test() as pilot:
@@ -207,6 +224,65 @@ async def test_a_night_with_nothing_waiting_shows_a_clear_queue():
         await open_morning(pilot)
         assert shown(app, "still-to-decide") == "Queue clear."
         assert shown(app, "merged") == "4 merged"
+
+
+def issue(key, title, status_role):
+    entry = {"key": key, "title": title, "status": "Open", "group": ""}
+    return entry if status_role is None else {**entry, "status_role": status_role}
+
+
+ISSUES = [
+    issue("CON-501", "Name the tabs", "inbox"),
+    issue("CON-502", "Already queued", "ready"),
+    issue("CON-503", "Carries no role", None),
+    issue("CON-504", "Show the [bold] cost", "inbox"),
+]
+
+
+async def test_inbox_cards_follow_the_waiting_cards_and_other_roles_get_none():
+    app = app_with(NIGHT, ISSUES)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        cards = []
+        for _ in range(5):
+            cards.append((shown(app, "card-position"), shown(app, "card-name")))
+            await pilot.press("n")
+        assert cards == [
+            ("1 of 5 · handed back", "CON-380  Keep the log open across restarts"),
+            ("2 of 5 · awaiting merge", "CON-381  Show the runner's version"),
+            ("3 of 5 · parked", "CON-382  Pick a packaging format"),
+            ("4 of 5 · inbox", "CON-501  Name the tabs"),
+            ("5 of 5 · inbox", "CON-504  Show the [bold] cost"),
+        ]
+        assert shown(app, "card-why") == ""
+        assert shown(app, "card-proposed") == "Proposed: Accept it, or close it"
+        assert shown(app, "still-to-decide") == "5 still to decide"
+
+
+async def test_accepting_an_inbox_card_hands_its_step_to_the_agent_without_a_reason():
+    app = app_with(EMPTY_NIGHT, ISSUES)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("enter")
+        await pilot.pause()
+        assert app.agent.prompts == [
+            "Carry out the proposed step for CON-501. Proposed step: Accept it, or close it"
+        ]
+
+
+async def test_morning_shows_the_error_of_a_failing_issues_command():
+    async def issues_fail(args):
+        if args[1] == "issues":
+            return 1, "", "no issues today"
+        return 0, json.dumps(NIGHT), ""
+
+    app = app_reading(issues_fail)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        assert screen_text(app).splitlines() == [
+            "`conveyor issues --json` exited with 1: no issues today",
+            "esc back",
+        ]
 
 
 @pytest.mark.parametrize("make_app", [failing_app, lambda: app_with(EMPTY_NIGHT)])
