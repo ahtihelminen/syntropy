@@ -8,12 +8,14 @@ from claude_agent_sdk import (
     ResultMessage,
     StreamEvent,
     TextBlock,
+    ToolPermissionContext,
     ToolUseBlock,
 )
 from textual.widgets import Markdown
 
 from syntropy.agent import Approval, ClaudeAgent, Say, SayEnd, SayPart, session_file
 from syntropy.app import SyntropyApp
+from syntropy.approval import ApprovalCard
 
 
 class StubClient:
@@ -59,7 +61,8 @@ async def first_approval(agent):
 
 async def test_a_manual_mode_tool_call_yields_an_approval_and_waits_for_the_answer():
     agent = stubbed_agent("manual")
-    asking = asyncio.create_task(agent.can_use_tool("Bash", {"command": "rm -rf x"}, None))
+    context = ToolPermissionContext()
+    asking = asyncio.create_task(agent.can_use_tool("Bash", {"command": "rm -rf x"}, context))
     approval = await first_approval(agent)
     assert (approval.tool, approval.summary) == ("Bash", "rm -rf x")
     await asyncio.sleep(0)
@@ -70,7 +73,8 @@ async def test_a_manual_mode_tool_call_yields_an_approval_and_waits_for_the_answ
 
 async def test_a_denied_approval_returns_the_reason_to_the_agent():
     agent = stubbed_agent("manual")
-    asking = asyncio.create_task(agent.can_use_tool("Bash", {"command": "rm -rf x"}, None))
+    context = ToolPermissionContext()
+    asking = asyncio.create_task(agent.can_use_tool("Bash", {"command": "rm -rf x"}, context))
     (await first_approval(agent)).deny("too risky")
     result = await asking
     assert isinstance(result, PermissionResultDeny)
@@ -269,6 +273,40 @@ async def test_a_subagents_complete_text_does_not_end_the_streamed_reply():
     aside = from_subagent(TextBlock("found it"))
     agent = replying(text_delta("Hel"), aside, text_delta("lo"), complete)
     assert await anext_all(agent) == [SayPart("Hel"), Say("found it"), SayPart("lo"), SayEnd()]
+
+
+async def reply_lines_and_cards_with_an_approval_mid_stream(context):
+    """What the chat shows when the SDK asks for permission between 'Hel' and 'lo'."""
+
+    class AsksMidStream(StubClient):
+        async def receive_response(self):
+            yield text_delta("Hel")
+            asking = asyncio.create_task(agent.can_use_tool("Bash", {"command": "ls"}, context))
+            await asyncio.sleep(0)  # so that the approval is queued before the next delta
+            yield text_delta("lo")
+            yield AssistantMessage([TextBlock("Hello")], "model")
+            await asking
+
+    agent = stubbed_agent("manual")
+    agent.client = AsksMidStream()
+    app = SyntropyApp(agent)
+    async with app.run_test() as pilot:
+        await pilot.press(*"hi", "enter")
+        await pilot.pause()
+        replies = [reply.source for reply in app.query(Markdown)]
+        cards = len(app.query(ApprovalCard))
+        await pilot.press("y")  # so that the turn ends
+    return replies, cards
+
+
+async def test_a_subagents_approval_does_not_split_the_reply_in_the_chat():
+    context = ToolPermissionContext(agent_id="agent-1")
+    assert await reply_lines_and_cards_with_an_approval_mid_stream(context) == (["Hello"], 1)
+
+
+async def test_the_main_agents_approval_starts_a_new_reply_line():
+    context = ToolPermissionContext()
+    assert await reply_lines_and_cards_with_an_approval_mid_stream(context) == (["Hel", "lo"], 1)
 
 
 def test_the_agent_asks_the_sdk_for_partial_messages():

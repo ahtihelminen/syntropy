@@ -126,8 +126,9 @@ class Session:
                         self.step = " ".join(f"{name} {summary}".split())
                         self.app.show_working()
                         self.show_step(chat_line("tool", f"· {name} {summary}"))
-                    case Approval():
-                        reply = None
+                    case Approval(subagent=subagent):
+                        if not subagent:
+                            reply = None
                         self.show(ApprovalCard(event, self))
                         self.mark_attention()
                         if len(self.app.screen_stack) > 1:  # another screen hides the chat
