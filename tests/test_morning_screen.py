@@ -422,6 +422,76 @@ async def test_morning_shows_the_error_of_a_failing_issues_command():
         ]
 
 
+JOB_VIEW = {
+    "job": {
+        "stage": "implement",
+        "phase": "handed_back",
+        "last_error": "The gate failed on [/test_log].",
+        "history": ["queued", {"phase": "implementing", "note": "[bold] try", "by": None}],
+    },
+    "runs": [
+        {"role": "implementer", "status": "failed", "cost_usd": 0.42},
+        {"role": "reviewer", "status": "stopped", "cost_usd": None},
+    ],
+}
+
+
+class JobRunner(NightRunner):
+    """Also replies to the job command."""
+
+    def __init__(self, view=JOB_VIEW, night=NIGHT, issues=()):
+        super().__init__(night, issues)
+        self.outputs["job"] = json.dumps(view)
+
+
+async def open_job(pilot):
+    await pilot.press("o")
+    await pilot.pause()
+
+
+async def test_o_shows_the_job_behind_the_card():
+    runner = JobRunner()
+    app = app_reading(runner)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await open_job(pilot)
+        assert runner.calls[-1] == ["conveyor", "job", "231", "--json"]
+        assert screen_text(app).splitlines() == [
+            "Job 231 · CON-380",
+            "Stage: implement",
+            "Phase: handed_back",
+            "Last error: The gate failed on [/test_log].",
+            "History",
+            "queued",
+            "implementing · [bold] try",
+            "Runs",
+            "implementer · failed · $0.42",
+            "reviewer · stopped · no cost",
+            "esc back",
+        ]
+
+
+async def test_a_job_without_an_error_says_none():
+    view = {**JOB_VIEW, "job": {**JOB_VIEW["job"], "last_error": None}}
+    app = app_reading(JobRunner(view))
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await open_job(pilot)
+        assert "Last error: none" in screen_text(app).splitlines()
+
+
+async def test_the_arrows_scroll_a_job_with_a_long_history():
+    history = [f"step {number}" for number in range(100)]
+    app = app_reading(JobRunner({**JOB_VIEW, "job": {**JOB_VIEW["job"], "history": history}}))
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await open_job(pilot)
+        body = app.screen.query_one("#job")
+        await pilot.press("down", "down")
+        await pilot.pause()
+        assert body.scroll_offset.y > 0
+
+
 @pytest.mark.parametrize("make_app", [failing_app, lambda: app_with(EMPTY_NIGHT)])
 async def test_only_the_back_key_is_named_when_there_is_no_card(make_app):
     app = make_app()
