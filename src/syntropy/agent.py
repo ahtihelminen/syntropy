@@ -12,6 +12,7 @@ from claude_agent_sdk import (
     ClaudeSDKClient,
     PermissionResultAllow,
     PermissionResultDeny,
+    ResultError,
     ResultMessage,
     StreamEvent,
     TextBlock,
@@ -19,6 +20,8 @@ from claude_agent_sdk import (
 )
 
 PERMISSION_MODES = {"manual": "default", "auto": "acceptEdits"}
+# the SDK has no error class of its own for this, only the text
+MISSING_CONVERSATION = "No conversation found with session ID"
 
 
 @dataclass
@@ -36,6 +39,11 @@ class SayPart:
 @dataclass
 class SayEnd:
     """The text block written in parts is complete."""
+
+
+@dataclass
+class StartedAfresh:
+    """The conversation to resume no longer exists, so a new one has taken its place."""
 
 
 @dataclass
@@ -106,8 +114,8 @@ class ClaudeAgent:
         if self.failed:
             await self.replace_client()
         if not self.connected:
-            await self.client.connect()
-            self.connected = True
+            if await self.connect():
+                yield StartedAfresh()
             if self.interrupt_requested:
                 return
         events = self.events = asyncio.Queue()
@@ -124,6 +132,29 @@ class ClaudeAgent:
             self.connected = False
             self.failed = True
             raise
+
+    async def connect(self):
+        """Connect. True if the conversation to resume was gone and a new one was started."""
+        gone = False
+        try:
+            await self.client.connect()
+        except ResultError as error:
+            if MISSING_CONVERSATION not in str(error):
+                raise
+            await self.forget()
+            await self.client.connect()
+            gone = True
+        self.connected = True
+        return gone
+
+    async def forget(self):
+        """Drop the conversation's id, here and on disk, for a client that starts a new one."""
+        self.session_id = None
+        if self.session_file:
+            self.session_file.unlink(missing_ok=True)
+        self.client.options.resume = None
+        self.client.options.continue_conversation = False
+        await self.replace_client()
 
     async def replace_client(self):
         """A new client, which takes up the conversation where the last finished reply left it."""
