@@ -160,6 +160,24 @@ async def test_mode_and_the_status_bar_belong_to_the_active_session():
         assert app.query_one(Input).has_focus
 
 
+async def test_the_hint_follows_a_tab_switch_and_only_tabs_in_auto_say_auto():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        await app.add_session(ScriptedAgent(), "CON-140")
+        hint = app.query_one("#mode-hint")
+        await pilot.press("alt+2", "shift+tab")
+        await pilot.pause()
+        assert [tab_text(app, 0), tab_text(app, 1)] == ["1 operator", "2 CON-140 auto"]
+        assert str(hint.render()).startswith("the agent goes on by itself · ")
+        await pilot.press("alt+1")
+        await pilot.pause()
+        assert [tab_text(app, 0), tab_text(app, 1)] == ["1 operator", "2 CON-140 auto"]
+        assert str(hint.render()).startswith("you approve each change · ")
+        await pilot.press("alt+2", "shift+tab")
+        await pilot.pause()
+        assert tab_text(app, 1) == "2 CON-140"
+
+
 async def test_a_session_added_after_a_close_does_not_reuse_a_log_id():
     app = SyntropyApp(ScriptedAgent())
     async with app.run_test():
