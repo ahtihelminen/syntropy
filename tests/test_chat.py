@@ -2,13 +2,15 @@ import asyncio
 import re
 from pathlib import Path
 
+import pytest
 from textual.screen import Screen
 from textual.widgets import Markdown, Static
 
 import syntropy
 from syntropy.agent import Approval, Say, SayEnd, SayPart, UseTool
 from syntropy.app import SyntropyApp
-from syntropy.lines import WORKING_FRAMES, working_text
+from syntropy.header import Header
+from syntropy.lines import WORKING_FRAMES, chat_line, working_text
 
 
 class ScriptedAgent:
@@ -160,6 +162,46 @@ async def test_pageup_and_pagedown_scroll_the_active_chat_while_the_prompt_keeps
         await pilot.press("pagedown")
         await pilot.pause()
         assert session.log.scroll_y == bottom
+
+
+@pytest.mark.parametrize("event", [Say, SayPart])
+async def test_a_reply_that_arrives_while_the_chat_is_scrolled_up_leaves_the_view(event):
+    gate = asyncio.Event()
+    app = SyntropyApp(ScriptedAgent(event(LONG_REPLY), event("\n\nlate"), gate=gate))
+    async with app.run_test() as pilot:
+        await pilot.press(*"hi", "enter")
+        await pilot.pause()
+        await pilot.press("pageup")
+        await pilot.pause()
+        log = app.operator.log
+        place = log.scroll_y
+        gate.set()
+        await pilot.pause()
+        await pilot.wait_for_scheduled_animations()
+        assert "late" in transcript(app)[-1]
+        assert log.scroll_y == place
+
+
+@pytest.mark.parametrize("key", ["pageup", "pagedown"])
+async def test_a_page_key_that_moves_nothing_keeps_the_chat_following(key):
+    app = SyntropyApp(ScriptedAgent(Say(LONG_REPLY)))
+    async with app.run_test() as pilot:
+        log = app.operator.log
+        await pilot.press(key)
+        await pilot.pause()
+        assert log.query_one(Header).region.y == log.content_region.y
+        if key == "pagedown":
+            await pilot.press(*"hi", "enter")
+            await pilot.pause()
+            await pilot.press(key)
+        else:
+            app.operator.prompts.put_nowait("hi")
+        await pilot.pause()
+        app.show(chat_line("notice", "more"))
+        await pilot.pause()
+        await pilot.wait_for_scheduled_animations()
+        assert log.max_scroll_y > 0
+        assert log.scroll_y == log.max_scroll_y
 
 
 async def test_a_tool_step_after_some_text_starts_a_new_line_for_the_text_that_follows():
