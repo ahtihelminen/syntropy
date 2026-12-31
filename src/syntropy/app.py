@@ -213,7 +213,7 @@ class SyntropyApp(App):
         self.sessions.remove(session)
         await self.query_one("#tabs").children[-1].remove()
         await session.log.remove()
-        self.refresh_tabs()
+        self.sync_busy()  # the closed tab may have been the only one running
         await session.agent.disconnect()
         return True
 

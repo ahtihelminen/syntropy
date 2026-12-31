@@ -590,6 +590,45 @@ async def test_a_tick_without_a_tab_line_does_nothing():
         app.tick_working()
 
 
+def watch_spinner(app, monkeypatch):
+    """The pauses and resumes of the spinner timer from here on, the latest last."""
+    calls = []
+    for name in ("pause", "resume"):
+        real = getattr(app.spinner, name)
+
+        def watched(name=name, real=real):
+            calls.append(name)
+            real()
+
+        monkeypatch.setattr(app.spinner, name, watched)
+    return calls
+
+
+async def test_the_spinner_stops_once_no_tab_is_running(monkeypatch):
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        session, gate = await start_a_turn(app, pilot)
+        await pilot.press("alt+1")
+        calls = watch_spinner(app, monkeypatch)
+        gate.set()
+        await pilot.pause()
+        await pilot.pause()
+        assert not session.busy
+        assert calls[-1] == "pause"
+        assert tab_text(app, 1) == "2 CON-140 ●"
+
+
+@pytest.mark.parametrize("closed_from", ["alt+1", "alt+2"], ids=["background", "on screen"])
+async def test_the_spinner_stops_when_the_only_running_tab_is_closed(closed_from, monkeypatch):
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        session, _ = await start_a_turn(app, pilot)
+        await pilot.press(closed_from)
+        calls = watch_spinner(app, monkeypatch)
+        await app.close_session(session)
+        assert calls[-1] == "pause"
+
+
 async def test_the_operator_cannot_be_closed_and_another_session_can():
     app = SyntropyApp(ScriptedAgent())
     async with app.run_test() as pilot:
