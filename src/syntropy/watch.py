@@ -105,7 +105,10 @@ class Watch:
     def command(self):
         """The one place the command is chosen: the environment variable, else the default."""
         override = self.environ.get(ENV_VAR)
-        return shlex.split(override) if override else list(DEFAULT_COMMAND)
+        args = shlex.split(override) if override else list(DEFAULT_COMMAND)
+        if not args:
+            raise ValueError(f"{ENV_VAR} holds no command")
+        return args
 
     async def poll(self):
         """Run the command once and say what came of it."""
