@@ -51,6 +51,9 @@ class Session:
         self.worker = None
         self.carry = None  # an item tab's command that tells a new conversation its item
         self.unchecked = False  # connect before any prompt, to learn whether the old one is there
+        self.carry_due = False  # a new conversation has not had the carry yet
+        self.held = None  # the prompt waiting for the carry to be answered first
+        self.unsent = False  # the running turn was stopped before its prompt was sent
         self.ticks = 0
         self.turn_started = time.monotonic()
         self.step = ""  # the latest tool call, for the working line
@@ -96,20 +99,36 @@ class Session:
                     continue
                 self.unchecked = False
                 if gone:
-                    self.show(chat_line("notice", GONE_NOTICE))
-                    await self.answer(self.carry)
-            if prompt:
-                await self.answer(prompt)
+                    self.start_afresh()
+            if prompt or self.carry_due:
+                await self.answer(prompt or self.carry)
+
+    def start_afresh(self):
+        self.show(chat_line("notice", GONE_NOTICE))
+        self.carry_due = bool(self.carry)
+
+    def owes_carry_before(self, prompt):
+        return self.carry_due and prompt != self.carry
 
     async def answer(self, prompt):
+        """Show the prompt and send it, after the carry if a new conversation has not had that."""
         self.show(chat_line("user", f"> {prompt}"))
-        if not await self.turn(prompt):  # a new conversation gets the item ahead of the prompt
-            await self.answer(self.carry)
+        if not self.owes_carry_before(prompt) and await self.turn(prompt):
+            return
+        self.held = prompt
+        await self.answer(self.carry)
+        prompt, self.held = self.held, None
+        if not prompt:  # stopped, and dropped like a queued prompt
+            return
+        if self.carry_due:
+            self.show(chat_line("error", f"! not sent: {prompt}"))
+        else:
             await self.turn(prompt)
 
     async def turn(self, prompt):
         """Show the agent's reply. False if the prompt was held back, unsent, for the carry."""
         sent = True
+        self.unsent = False
         self.ticks = 0
         self.turn_started = time.monotonic()
         self.set_busy(True)
@@ -125,8 +144,8 @@ class Session:
                     case SayEnd():
                         reply = None
                     case StartedAfresh():
-                        self.show(chat_line("notice", GONE_NOTICE))
-                        if self.carry and prompt != self.carry:
+                        self.start_afresh()
+                        if self.owes_carry_before(prompt) and not self.unsent:
                             sent = False
                             break  # the agent has not sent the prompt yet
                     case Say(text):
@@ -146,6 +165,9 @@ class Session:
                             self.app.notify(f"{self.name} waits for approval", markup=False)
         except Exception as error:
             self.show(chat_line("error", f"! {error}"))
+        else:
+            if prompt == self.carry and not self.unsent:
+                self.carry_due = False
         self.deny_pending_approvals()
         self.step = ""
         self.set_busy(False)
@@ -161,10 +183,11 @@ class Session:
         if not self.busy:
             return
         self.deny_pending_approvals()
-        dropped = 0
+        dropped = int(self.held is not None)
+        self.held = None
         while not self.prompts.empty():
             self.prompts.get_nowait()
             dropped += 1
-        await self.agent.interrupt()
+        self.unsent = await self.agent.interrupt()
         note = f", {dropped} queued prompt{'s' * (dropped != 1)} dropped" if dropped else ""
         self.show(chat_line("stopped", f"stopped{note}"))

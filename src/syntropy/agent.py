@@ -222,10 +222,12 @@ class ClaudeAgent:
         return PermissionResultAllow() if allowed else PermissionResultDeny(message=reason)
 
     async def interrupt(self):
+        """Stop the turn. True if its prompt was not yet sent, and now will not be."""
         if self.connected:
             await self.client.interrupt()
         else:
             self.interrupt_requested = True
+        return self.interrupt_requested
 
     async def disconnect(self):
         if self.connected or self.failed:
