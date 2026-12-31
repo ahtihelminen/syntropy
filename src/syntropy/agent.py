@@ -129,7 +129,7 @@ class ClaudeAgent:
 
     async def read_response(self, events):
         """Feed the reply's events to `ask`, which the permission callback also feeds."""
-        streamed = False  # whether the next complete text block was already sent in parts
+        streamed = ""  # the text sent in parts whose complete block has not arrived
         try:
             async for message in self.client.receive_response():
                 if isinstance(message, StreamEvent):
@@ -137,13 +137,16 @@ class ClaudeAgent:
                         continue
                     delta = message.event.get("delta", {})
                     if delta.get("type") == "text_delta":
-                        streamed = True
+                        streamed += delta["text"]
                         await events.put(SayPart(delta["text"]))
                 elif isinstance(message, AssistantMessage):
                     for block in message.content:
                         if isinstance(block, TextBlock):
-                            await events.put(SayEnd() if streamed else Say(block.text))
-                            streamed = False
+                            if streamed:
+                                await events.put(SayEnd())
+                            if block.text != streamed:  # not the block that was just streamed
+                                await events.put(Say(block.text))
+                            streamed = ""
                         elif isinstance(block, ToolUseBlock):
                             await events.put(UseTool(block.name, summarize(block.input)))
                 elif isinstance(message, ResultMessage):

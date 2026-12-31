@@ -234,6 +234,12 @@ async def test_a_subagents_text_delta_adds_nothing_to_the_reply():
     assert await anext_all(agent) == [SayPart("Hel"), SayPart("lo")]
 
 
+async def test_an_error_message_after_a_cut_off_stream_is_shown():
+    error = AssistantMessage([TextBlock("API Error")], "model", error="server_error")
+    agent = replying(text_delta("Hel"), error)
+    assert await anext_all(agent) == [SayPart("Hel"), SayEnd(), Say("API Error")]
+
+
 def test_the_agent_asks_the_sdk_for_partial_messages():
     assert ClaudeAgent("/project").client.options.include_partial_messages
 
