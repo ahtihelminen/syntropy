@@ -64,7 +64,7 @@ async def test_morning_shows_the_first_card_of_the_night():
             "Proposed: Narrow the item to the [bold] writer and queue it again.",
             "3 still to decide",
             "4 merged · 0 in the inbox",
-            "enter accept · s skip · d defer · n/p move · esc back",
+            "enter accept · s skip · d defer · n/p move · o job · esc back",
         ]
 
 
@@ -131,7 +131,7 @@ async def test_the_screen_names_the_card_keys_when_a_card_is_shown():
     async with app.run_test() as pilot:
         await open_morning(pilot)
         hint = app.screen.query_one(".key-hint")
-        assert str(hint.render()) == "enter accept · s skip · d defer · n/p move · esc back"
+        assert str(hint.render()) == "enter accept · s skip · d defer · n/p move · o job · esc back"
         assert app.screen.region.contains_region(hint.region) and hint.region.area
 
 
@@ -490,6 +490,81 @@ async def test_the_arrows_scroll_a_job_with_a_long_history():
         await pilot.press("down", "down")
         await pilot.pause()
         assert body.scroll_offset.y > 0
+
+
+async def test_escape_returns_from_the_job_to_the_same_card():
+    app = app_reading(JobRunner())
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("s")
+        morning = app.screen
+        before = screen_text(app)
+        await open_job(pilot)
+        assert app.screen is not morning
+        await pilot.press("escape")
+        await pilot.pause()
+        assert app.screen is morning
+        assert screen_text(app) == before
+        assert shown(app, "card-position") == "2 of 3 · awaiting merge"
+
+
+async def test_a_failing_job_command_shows_one_line():
+    runner = JobRunner()
+
+    async def job_fails(args):
+        if args[1] == "job":
+            return 1, "", "no such job\nsaid [/no]"
+        return await runner(args)
+
+    app = app_reading(job_fails)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await open_job(pilot)
+        assert screen_text(app).splitlines() == [
+            "Job 231 · CON-380",
+            "`conveyor job 231 --json` exited with 1: no such job said [/no]",
+            "esc back",
+        ]
+        await pilot.press("escape")
+        await pilot.pause()
+        assert shown(app, "card-position") == "1 of 3 · handed back"
+
+
+async def test_escape_leaves_while_the_job_is_still_being_read():
+    runner = JobRunner()
+
+    async def job_never_arrives(args):
+        if args[1] == "job":
+            await asyncio.Event().wait()
+        return await runner(args)
+
+    app = app_reading(job_never_arrives)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await open_job(pilot)
+        assert "Reading the job…" in screen_text(app)
+        await pilot.press("escape")
+        await pilot.pause()
+        assert isinstance(app.screen, MorningScreen)
+
+
+async def test_a_card_without_a_job_offers_no_o():
+    runner = JobRunner(issues=ISSUES)
+    app = app_reading(runner)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        hint = app.screen.query_one(".key-hint")
+        await pilot.press("n", "n", "n")
+        assert shown(app, "card-position") == "4 of 5 · inbox"
+        assert str(hint.render()) == "enter accept · s skip · d defer · n/p move · esc back"
+        assert "o" not in app.screen.active_bindings
+        calls = len(runner.calls)
+        await open_job(pilot)
+        assert isinstance(app.screen, MorningScreen)
+        assert len(runner.calls) == calls
+        await pilot.press("p")
+        assert str(hint.render()) == "enter accept · s skip · d defer · n/p move · o job · esc back"
+        assert "o" in app.screen.active_bindings
 
 
 @pytest.mark.parametrize("make_app", [failing_app, lambda: app_with(EMPTY_NIGHT)])

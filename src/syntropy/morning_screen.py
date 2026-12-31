@@ -9,7 +9,8 @@ from syntropy.job_screen import JobScreen
 
 READING = "Reading the night…"
 BACK_KEY = "esc back"
-CARD_KEYS = f"enter accept · s skip · d defer · n/p move · {BACK_KEY}"
+CARD_KEYS = "enter accept · s skip · d defer · n/p move"
+JOB_KEY = "o job"
 INBOX_STEP = "Accept it, or close it"
 
 
@@ -57,7 +58,7 @@ class MorningScreen(Screen):
             yield line("still-to-decide")
             inbox = sum(card["kind"] == "inbox" for card in self.waiting)
             yield line("merged", f"{self.night['merged']} merged · {inbox} in the inbox")
-        yield Static(CARD_KEYS if self.waiting else BACK_KEY, classes="key-hint", markup=False)
+        yield Static(BACK_KEY, classes="key-hint", markup=False)
 
     def on_mount(self):
         # A worker, so that escape still works while the command runs.
@@ -79,7 +80,13 @@ class MorningScreen(Screen):
             self.show_card()
 
     def check_action(self, action, parameters):
+        if action == "open_job":
+            return self.card_job() is not None
         return bool(self.waiting) or action not in ("choose", "move")
+
+    def card_job(self):
+        """The job behind the card on screen: an inbox card has none."""
+        return self.waiting[self.position].get("job") if self.waiting else None
 
     def undecided(self, positions):
         choices = self.app.morning_choices
@@ -103,6 +110,9 @@ class MorningScreen(Screen):
         }
         for name, text in texts.items():
             self.query_one(f"#{name}", Static).update(text)
+        job_keys = [JOB_KEY] if self.card_job() is not None else []
+        keys = " · ".join([CARD_KEYS, *job_keys, BACK_KEY])
+        self.query_one(".key-hint", Static).update(keys)
 
     def say_sent(self, key):
         """Say where the step went, on a line that exists only once a step has been sent."""
@@ -118,8 +128,8 @@ class MorningScreen(Screen):
         self.show_card()
 
     def action_open_job(self):
-        card = self.waiting[self.position]
-        self.app.push_screen(JobScreen(self.client, card["job"], card["key"]))
+        key = self.waiting[self.position]["key"]
+        self.app.push_screen(JobScreen(self.client, self.card_job(), key))
 
     def action_choose(self, choice):
         """Mark the card and move to the next one still to decide, wrapping at the end."""
