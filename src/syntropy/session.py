@@ -109,6 +109,7 @@ class Session:
             except Exception as error:
                 self.show(chat_line("error", f"! {error}"))
             self.deny_pending_approvals()
+            self.step = ""
             self.set_busy(False)
             self.mark_attention()
 
