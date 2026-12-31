@@ -13,6 +13,9 @@ from syntropy.board import parse_items
 from syntropy.client import (
     DEFAULT_COMMAND,
     ENV_VAR,
+    JOB_COMMAND,
+    REPORT_COMMAND,
+    STATUS_COMMAND,
     Client,
     ClientError,
     FakeClient,
@@ -319,6 +322,48 @@ async def test_an_override_that_cannot_be_split_raises_a_one_line_error(env_var,
         await read(client)
 
     assert "\n" not in str(error.value)
+
+
+@pytest.mark.parametrize(
+    ("env_var", "read"),
+    [
+        ("SYNTROPY_ITEMS_COMMAND", lambda client: client.items()),
+        ("SYNTROPY_REPORT_COMMAND", lambda client: client.report()),
+        ("SYNTROPY_JOB_COMMAND", lambda client: client.job(231)),
+        ("SYNTROPY_STATUS_COMMAND", lambda client: client.status(json.loads)),
+    ],
+)
+async def test_an_override_of_only_whitespace_raises_a_one_line_error(env_var, read):
+    calls = []
+
+    async def runner(args):
+        calls.append(args)
+        return await run_command(args)
+
+    with pytest.raises(ClientError, match=env_var) as error:
+        await read(Client(runner=runner, environ={env_var: " "}))
+
+    assert "\n" not in str(error.value)
+    assert calls == []
+
+
+@pytest.mark.parametrize(
+    ("env_var", "read", "default"),
+    [
+        ("SYNTROPY_ITEMS_COMMAND", lambda client: client.items(), DEFAULT_COMMAND),
+        ("SYNTROPY_REPORT_COMMAND", lambda client: client.report(), REPORT_COMMAND),
+        ("SYNTROPY_JOB_COMMAND", lambda client: client.job(231), [*JOB_COMMAND, "231", "--json"]),
+        ("SYNTROPY_STATUS_COMMAND", lambda client: client.status(json.loads), STATUS_COMMAND),
+    ],
+)
+async def test_an_unset_or_empty_override_uses_the_default_command(env_var, read, default):
+    for environ in ({}, {env_var: ""}):
+        runner = RecordingRunner(exit_code=1)
+
+        with pytest.raises(ClientError):
+            await read(Client(runner=runner, environ=environ))
+
+        assert runner.calls == [default]
 
 
 async def test_the_fake_client_and_the_real_client_return_the_same_items():
