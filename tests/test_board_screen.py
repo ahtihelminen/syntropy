@@ -562,6 +562,41 @@ async def test_v_names_a_parent_that_is_not_listed_by_its_key_alone():
         assert "Parent: AB-9" in board_texts(app, ".item-line")
 
 
+async def test_v_lists_the_open_blockers_and_the_items_this_one_blocks_with_titles():
+    app = app_with_items(
+        {"key": "AB-1", "title": "Middle", "blocked_by": ["AB-2", "AB-0", "AB-3", "AB-2"]},
+        {"key": "AB-2", "title": "First cause"},
+        {"key": "AB-3", "title": "Second cause", "status": "Active"},
+        {"key": "AB-4", "title": "First effect", "blocked_by": ["AB-1", "AB-1"]},
+        {"key": "AB-5", "title": "Second effect", "blocked_by": ["AB-1"]},
+        {"key": "AB-6", "title": "Unrelated", "blocked_by": ["AB-2"]},
+    )
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await view_item(pilot)
+        assert board_texts(app, ".item-heading, .item-row") == [
+            "Blocked by",
+            "AB-2 First cause",
+            "AB-3 Second cause",
+            "Blocks",
+            "AB-4 First effect",
+            "AB-5 Second effect",
+        ]
+
+
+async def test_v_says_none_when_nothing_blocks_the_item_and_it_blocks_nothing():
+    app = app_with_items({"key": "AB-1", "blocked_by": ["AB-0"]})
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await view_item(pilot)
+        assert board_texts(app, ".item-heading, .item-row") == [
+            "Blocked by",
+            "none",
+            "Blocks",
+            "none",
+        ]
+
+
 @pytest.mark.parametrize("client", [FakeClient("[]"), FailingClient()], ids=["empty", "failed"])
 async def test_v_on_an_empty_or_failed_board_does_nothing(client):
     app = SyntropyApp(ScriptedAgent(), client=client)

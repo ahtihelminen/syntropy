@@ -283,9 +283,20 @@ JobScreen .key-hint {
     padding: 1 2;
 }
 
-.item-title {
+.item-title, .item-heading {
     text-style: bold;
+}
+
+.item-title {
     margin-bottom: 1;
+}
+
+.item-heading {
+    margin-top: 1;
+}
+
+.item-row {
+    margin-left: 2;
 }
 
 #header {
