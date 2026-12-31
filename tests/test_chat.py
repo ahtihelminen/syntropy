@@ -730,3 +730,12 @@ async def test_each_tab_has_its_own_trail():
         app.switch_to(0)
         await settle(pilot)
         assert trail_rows(app) == ["· Read 1.py"]
+
+
+async def test_the_trail_is_not_shown_with_focus_off():
+    app = SyntropyApp(HoldsAfterItsSteps(*reads(1, 2)))
+    app.focus_mode = False
+    async with app.run_test() as pilot:
+        await pilot.press(*"hi", "enter")
+        await settle(pilot)
+        assert trail_rows(app) == []

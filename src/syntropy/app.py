@@ -240,13 +240,14 @@ class SyntropyApp(App):
         session = self.active
         seconds = int(time.monotonic() - session.turn_started)
         # with focus off the log shows every step
-        step = session.steps[-1] if self.focus_mode and session.steps else ""
+        steps = session.steps if self.focus_mode else ()
+        step = steps[-1] if steps else ""
         # A loop, not query_one: the timer can fire at shutdown, after the line is removed.
         for working in self.query("#working"):
             working.update(working_text(session.ticks, seconds, step))
         for trail in self.query("#trail"):
-            trail.update("\n".join(f"· {step}" for step in session.steps))
-            trail.display = bool(session.steps)
+            trail.update("\n".join(f"· {step}" for step in steps))
+            trail.display = bool(steps)
 
     def on_text_area_changed(self, changed):
         suggestions = self.query_one("#suggestions", OptionList)
