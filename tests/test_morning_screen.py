@@ -896,6 +896,19 @@ async def test_a_card_whose_key_is_not_in_the_items_offers_no_v():
         assert "v" in app.screen.active_bindings
 
 
+async def test_the_item_opened_from_a_card_offers_no_enter_start():
+    app = app_with(NIGHT, [issue("CON-380", "Keep the log", None)])
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await view_item(pilot)
+        view = app.screen
+        assert str(view.query_one(".key-hint").render()) == "esc back"
+        assert "enter" not in view.active_bindings
+        await pilot.press("enter")
+        await pilot.pause()
+        assert app.screen is view
+
+
 @pytest.mark.parametrize("make_app", [failing_app, lambda: app_with(EMPTY_NIGHT)])
 async def test_only_the_back_key_is_named_when_there_is_no_card(make_app):
     app = make_app()
