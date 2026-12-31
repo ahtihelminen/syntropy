@@ -155,6 +155,15 @@ def test_held_and_agent_are_read_and_false_when_missing():
     ]
 
 
+def test_epic_is_read_and_false_when_missing():
+    entry = {"title": "t", "status": "Open", "group": ""}
+    items = parse_items(
+        json.dumps([{**entry, "key": "A-1", "epic": True}, {**entry, "key": "A-2"}])
+    )
+
+    assert [item.epic for item in items] == [True, False]
+
+
 def test_the_source_names_no_provider_and_no_status(tmp_path):
     assert find_forbidden_words(SOURCE) == []
 
