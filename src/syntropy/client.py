@@ -38,8 +38,9 @@ async def run_command(args):
     try:
         stdout, stderr = await process.communicate()
     except asyncio.CancelledError:
-        if process.returncode is None:
-            process.kill()
+        # Closing kills a child that still runs. It also drops the pipes, which a process the
+        # child started may hold open: wait() would otherwise wait for that process too.
+        process._transport.close()
         await process.wait()
         raise
     return process.returncode, stdout.decode(errors="replace"), stderr.decode(errors="replace")
