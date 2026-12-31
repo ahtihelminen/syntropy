@@ -18,7 +18,7 @@ REPORT_COMMAND = ["conveyor", "report", "--since", "24h", "--json"]
 REPORT_ENV_VAR = "SYNTROPY_REPORT_COMMAND"
 NUMBER_KEYS = ("merged", "runs", "cost_usd")
 REPORT_KEYS = (*NUMBER_KEYS, "waiting")
-CARD_FIELDS = ("kind", "key", "title", "reason", "proposed_step")
+CARD_FIELDS = ("kind", "key", "reason", "proposed_step")
 STATUS_COMMAND = ["conveyor", "status", "--json"]
 STATUS_ENV_VAR = "SYNTROPY_STATUS_COMMAND"
 # The job number and --json follow, also after a replacement.
@@ -55,7 +55,9 @@ def parse_report(text):
     if not isinstance(night["waiting"], list):
         raise TypeError("waiting is not a list")
     for card in night["waiting"]:
-        for field in CARD_FIELDS:
+        # A group on hold is the one entry conveyor sends without a title.
+        untitled = card["kind"] == "on_hold" and "title" not in card
+        for field in CARD_FIELDS if untitled else (*CARD_FIELDS, "title"):
             if not isinstance(card[field], str):
                 raise TypeError(f"{field} of a waiting entry is not text")
         if type(card.get("job")) not in (int, type(None)):
