@@ -1,12 +1,13 @@
 import asyncio
 import gc
 import warnings
+from pathlib import Path
 
 from test_agent import SdkClient
 from test_chat import ScriptedAgent, transcript
 from test_main import start
 
-from syntropy.agent import Approval, Say
+from syntropy.agent import Approval, Say, session_file
 from syntropy.app import SyntropyApp
 from syntropy.prompt_box import PromptBox
 
@@ -45,6 +46,30 @@ async def type_line(pilot, text):
     await pilot.press(*text, "enter")
     await pilot.pause()
     await pilot.pause()
+
+
+async def test_opening_an_item_with_no_remembered_id_starts_fresh_and_sends_carry(
+    tmp_path, monkeypatch
+):
+    app = app_started_with(monkeypatch, tmp_path)
+    async with app.run_test() as pilot:
+        await open_item(app, pilot, "CON-1")
+        client = await open_item(app, pilot, "CON-2")
+        assert client.options.resume is None
+        assert not client.options.continue_conversation
+        assert client.queries == ["/conveyor:carry CON-2"]
+
+
+async def test_the_new_flag_leaves_an_items_conversation_fresh(tmp_path, monkeypatch):
+    app = app_started_with(monkeypatch, tmp_path, "--new")
+    remembered = session_file(Path.cwd(), "CON-1")
+    remembered.parent.mkdir(parents=True)
+    remembered.write_text("an-earlier-run")
+    async with app.run_test() as pilot:
+        client = await open_item(app, pilot, "CON-1")
+        assert client.options.resume is None
+        assert not client.options.continue_conversation
+        assert client.queries == ["/conveyor:carry CON-1"]
 
 
 async def test_a_prompt_typed_in_the_second_tab_reaches_only_its_agent():
