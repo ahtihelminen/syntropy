@@ -1,4 +1,4 @@
-"""Read open items and the night report by running a command line and parsing what it prints.
+"""Read items, the night report and the belt by running a command and parsing what it prints.
 
 The command line is the contract. Nothing here opens a database or imports the
 tracker's own code.
@@ -17,6 +17,8 @@ ENV_VAR = "SYNTROPY_ITEMS_COMMAND"
 REPORT_COMMAND = ["conveyor", "report", "--since", "24h", "--json"]
 REPORT_ENV_VAR = "SYNTROPY_REPORT_COMMAND"
 REPORT_KEYS = ("merged", "runs", "cost_usd", "waiting")
+STATUS_COMMAND = ["conveyor", "status", "--json"]
+STATUS_ENV_VAR = "SYNTROPY_STATUS_COMMAND"
 
 
 class ClientError(Exception):
@@ -53,6 +55,10 @@ class Client:
     async def report(self):
         args = self.command(REPORT_ENV_VAR, REPORT_COMMAND)
         return await self.read(args, parse_report, "a report")
+
+    async def status(self, parse):
+        args = self.command(STATUS_ENV_VAR, STATUS_COMMAND)
+        return await self.read(args, parse, "a status")
 
     async def read(self, args, parse, what):
         shown = shlex.join(args)

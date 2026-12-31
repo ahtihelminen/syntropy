@@ -1,0 +1,69 @@
+import json
+
+from test_chat import ScriptedAgent
+from test_client import RecordingRunner
+
+from syntropy.app import SyntropyApp
+from syntropy.client import Client
+
+TRIPPED = "BREAKER TRIPPED until 13:34 UTC [/x]"
+STATUS = {
+    "breaker": TRIPPED,
+    "belt": [
+        {
+            "project": "syntropy",
+            "lanes": [
+                {"lane": 1, "subject": "CON-150", "stage": "review", "phase": "running"},
+                {"lane": 2, "subject": None, "stage": None, "phase": None},
+                {"lane": 3, "subject": None, "stage": None, "phase": None},
+            ],
+            "waiting": [{"subject": "CON-160", "phase": "parked"}],
+        },
+        {
+            "project": "other",
+            "lanes": [{"lane": 1, "subject": "OTH-7", "stage": "build", "phase": "queued"}],
+        },
+    ],
+}
+
+
+def app_reading(runner):
+    return SyntropyApp(ScriptedAgent(), client=Client(runner=runner, environ={}))
+
+
+async def open_belt(pilot):
+    await pilot.press(*"/belt", "enter")
+    await pilot.pause()
+
+
+def screen_lines(app):
+    return [str(widget.render()) for widget in app.screen.query("Static")]
+
+
+async def test_belt_shows_the_breaker_and_each_projects_lanes_and_waiting_jobs():
+    runner = RecordingRunner(stdout=json.dumps(STATUS))
+    app = app_reading(runner)
+    async with app.run_test() as pilot:
+        await open_belt(pilot)
+        assert runner.calls == [["conveyor", "status", "--json"]]
+        assert screen_lines(app) == [
+            TRIPPED,
+            "syntropy",
+            "CON-150  review  running",
+            "2 free",
+            "CON-160  parked  waits for you",
+            "other",
+            "OTH-7  build  queued",
+            "0 free",
+            "esc back",
+        ]
+
+
+async def test_belt_runs_the_status_command_the_footer_is_told_to_run():
+    runner = RecordingRunner(stdout=json.dumps({"breaker": None, "belt": []}))
+    client = Client(runner=runner, environ={"SYNTROPY_STATUS_COMMAND": "fake status"})
+    app = SyntropyApp(ScriptedAgent(), client=client)
+    async with app.run_test() as pilot:
+        await open_belt(pilot)
+        assert runner.calls == [["fake", "status"]]
+        assert screen_lines(app) == ["esc back"]

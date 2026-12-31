@@ -193,6 +193,27 @@ BoardScreen .key-hint {
 .board-heading.status-4 { color: $accent; }
 .board-heading.status-5 { color: $error; }
 
+#belt-status {
+    padding: 1 2;
+}
+
+.belt-project {
+    text-style: bold;
+    margin-top: 1;
+}
+
+.belt-row {
+    margin-left: 2;
+}
+
+.belt-free {
+    color: $text-muted;
+}
+
+BeltScreen .key-hint {
+    padding: 0 2;
+}
+
 MorningScreen {
     padding: 1 2;
 }

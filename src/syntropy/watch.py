@@ -6,10 +6,10 @@ import shlex
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
+from syntropy.client import STATUS_COMMAND as DEFAULT_COMMAND
+from syntropy.client import STATUS_ENV_VAR as ENV_VAR
 from syntropy.client import run_command
 
-DEFAULT_COMMAND = ["conveyor", "status", "--json"]
-ENV_VAR = "SYNTROPY_STATUS_COMMAND"
 UNKNOWN = "belt ?"
 
 
