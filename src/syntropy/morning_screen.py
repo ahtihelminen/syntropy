@@ -12,6 +12,7 @@ READING = "Reading the night…"
 BACK_KEY = "esc back"
 CARD_KEYS = "enter accept · s skip · d defer · n/p move"
 JOB_KEY = "o job"
+ITEM_KEY = "v view"
 INBOX_STEP = "Accept it, or close it"
 
 
@@ -97,6 +98,8 @@ class MorningScreen(Screen):
     def check_action(self, action, parameters):
         if action == "open_job":
             return self.card_job() is not None
+        if action == "view_item":
+            return self.card_item() is not None
         return bool(self.waiting) or action not in ("choose", "move")
 
     def card_job(self):
@@ -140,7 +143,8 @@ class MorningScreen(Screen):
         for name, text in texts.items():
             self.query_one(f"#{name}", Static).update(text)
         job_keys = [JOB_KEY] if self.card_job() is not None else []
-        keys = " · ".join([CARD_KEYS, *job_keys, BACK_KEY])
+        item_keys = [ITEM_KEY] if self.card_item() is not None else []
+        keys = " · ".join([CARD_KEYS, *job_keys, *item_keys, BACK_KEY])
         self.query_one(".key-hint", Static).update(keys)
 
     async def read_job(self, number, kind):
