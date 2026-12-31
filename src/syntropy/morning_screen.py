@@ -102,7 +102,7 @@ class MorningScreen(Screen):
         if not self.waiting:
             return
         card = self.waiting[self.position]
-        proposed = [f"Proposed: {card['proposed_step']}"]
+        proposed = [card["proposed_step"]]
         if card.get("change") is not None:
             proposed.append(f"Change: {card['change']}")
         place = [f"{self.position + 1} of {len(self.waiting)}"]
@@ -114,7 +114,7 @@ class MorningScreen(Screen):
         texts = {
             "card-position": " · ".join(place),
             "card-name": f"{card['key']}  {card['title']}".rstrip(),
-            "card-why": f"Why you: {card['reason']}" if "reason" in card else "",
+            "card-why": card.get("reason", ""),
             "card-proposed": "\n".join(proposed),
         }
         for name, text in texts.items():
