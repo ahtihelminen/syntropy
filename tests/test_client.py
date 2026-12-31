@@ -331,6 +331,28 @@ async def test_cancelling_a_command_read_kills_and_reaps_the_child(started):
         os.kill(process.pid, 0)
 
 
+async def test_cancelling_a_read_whose_child_has_already_exited_still_ends_cancelled(
+    started, monkeypatch
+):
+    communicate = asyncio.subprocess.Process.communicate
+    finished = asyncio.Event()
+
+    async def communicate_without_returning(process):
+        await communicate(process)
+        finished.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(asyncio.subprocess.Process, "communicate", communicate_without_returning)
+    task = asyncio.create_task(run_command([sys.executable, "-c", "pass"]))
+    await finished.wait()
+
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    assert task.cancelled()
+
+
 def test_no_source_file_opens_a_database_or_imports_conveyor():
     imported = set()
     for path in SOURCE.rglob("*.py"):

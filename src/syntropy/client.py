@@ -38,7 +38,8 @@ async def run_command(args):
     try:
         stdout, stderr = await process.communicate()
     except asyncio.CancelledError:
-        process.kill()
+        if process.returncode is None:
+            process.kill()
         await process.wait()
         raise
     return process.returncode, stdout.decode(errors="replace"), stderr.decode(errors="replace")
