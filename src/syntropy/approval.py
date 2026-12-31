@@ -1,5 +1,7 @@
 """The card that asks the person to allow or deny a change."""
 
+from collections import Counter
+
 from textual.binding import Binding
 from textual.widget import Widget
 from textual.widgets import Static
@@ -20,6 +22,16 @@ def change_lines(change):
     return [*(f"- {line}" for line in removed), *(f"+ {line}" for line in added)]
 
 
+def take_in_turn(changes, limit):
+    """`limit` lines, taken in turn from the removed and the added ones, kept in their order."""
+    seen = Counter()
+    turns = []
+    for index, line in enumerate(changes):
+        turns.append((seen[line[0]], index))
+        seen[line[0]] += 1
+    return [changes[index] for index in sorted(index for _, index in sorted(turns)[:limit])]
+
+
 def preview(tool, tool_input, limit=PREVIEW_LINES):
     """What the tool call would do, as lines: the command, or the removed and added lines."""
     match tool_input:
@@ -32,7 +44,13 @@ def preview(tool, tool_input, limit=PREVIEW_LINES):
         case _:
             lines = "\n".join(f"{name}: {value}" for name, value in tool_input.items()).splitlines()
     hidden = len(lines) - limit
-    return lines if hidden <= 0 else [*lines[:limit], f"… {hidden} more lines"]
+    if hidden <= 0:
+        return lines
+    if "file_path" in tool_input:  # the path, then both sides of the change
+        kept = [lines[0], *take_in_turn(lines[1:], limit - 1)]
+    else:
+        kept = lines[:limit]
+    return [*kept, f"… {hidden} more lines"]
 
 
 class ApprovalCard(Widget, can_focus=True):
