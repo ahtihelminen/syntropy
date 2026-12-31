@@ -62,6 +62,8 @@ def parse_report(text):
                 raise TypeError(f"{field} of a waiting entry is not text")
         if type(card.get("job")) not in (int, type(None)):
             raise TypeError("job of a waiting entry is not a number")
+        if type(card.get("change")) not in (int, float, str, type(None)):
+            raise TypeError("change of a waiting entry is not a number or text")
     return night
 
 
