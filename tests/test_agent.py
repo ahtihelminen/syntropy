@@ -118,6 +118,49 @@ async def test_a_question_is_asked_in_both_modes_and_returns_the_answers(mode):
     assert result.updated_input == {"questions": QUESTIONS, "answers": answers}
 
 
+class QuestioningClient(StubClient):
+    """Its reply asks the questions through the permission callback, as the SDK does."""
+
+    def __init__(self, agent):
+        super().__init__()
+        self.agent = agent
+        self.results = []
+
+    async def receive_response(self):
+        tool_input = {"questions": QUESTIONS}
+        context = ToolPermissionContext()
+        self.results.append(
+            await self.agent.can_use_tool("AskUserQuestion", tool_input, context)
+        )
+        yield AssistantMessage([TextBlock("thanks")], "model")
+
+
+def questioning_agent(mode):
+    agent = stubbed_agent(mode)
+    agent.client = QuestioningClient(agent)
+    return agent
+
+
+@pytest.mark.parametrize("mode", ["manual", "auto"])
+async def test_the_answers_picked_on_the_card_reach_the_agent_after_the_last_question(mode):
+    agent = questioning_agent(mode)
+    app = SyntropyApp(agent)
+    async with app.run_test() as pilot:
+        await pilot.press(*"go", "enter")
+        await pilot.pause()
+        await pilot.press("2")
+        await pilot.pause()
+        assert agent.client.results == []
+        await pilot.press("1")
+        await pilot.pause()
+    [result] = agent.client.results
+    assert isinstance(result, PermissionResultAllow)
+    assert result.updated_input == {
+        "questions": QUESTIONS,
+        "answers": {"Which database?": "Postgres", "Which port?": "5432"},
+    }
+
+
 async def anext_all(agent):
     return [event async for event in agent.ask("go")]
 

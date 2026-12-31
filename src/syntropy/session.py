@@ -7,7 +7,7 @@ from textual.containers import VerticalScroll
 from textual.widgets import Markdown
 
 from syntropy.agent import Approval, Say, SayEnd, SayPart, StartedAfresh, UseTool
-from syntropy.approval import ApprovalCard
+from syntropy.approval import ApprovalCard, card_for
 from syntropy.header import Header
 from syntropy.lines import chat_line
 
@@ -165,7 +165,7 @@ class Session:
                     case Approval(subagent=subagent):
                         if not subagent:
                             reply = None
-                        self.show(ApprovalCard(event, self))
+                        self.show(card_for(event, self))
                         self.mark_attention()
                         if len(self.app.screen_stack) > 1:  # another screen hides the chat
                             self.app.notify(f"{self.name} waits for approval", markup=False)
