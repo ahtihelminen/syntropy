@@ -101,14 +101,17 @@ class MorningScreen(Screen):
         if not self.waiting:
             return
         card = self.waiting[self.position]
-        heading = [f"{self.position + 1} of {len(self.waiting)}", card["kind"].replace("_", " ")]
+        proposed = [f"Proposed: {card['proposed_step']}"]
+        if card.get("change") is not None:
+            proposed.append(f"Change: {card['change']}")
+        heading =[f"{self.position + 1} of {len(self.waiting)}", card["kind"].replace("_", " ")]
         if choice := self.app.morning_choices.get(card_id(card)):
             heading.append(choice)
         texts = {
             "card-position": " · ".join(heading),
             "card-name": f"{card['key']}  {card['title']}".rstrip(),
             "card-why": f"Why you: {card['reason']}" if "reason" in card else "",
-            "card-proposed": f"Proposed: {card['proposed_step']}",
+            "card-proposed": "\n".join(proposed),
         }
         for name, text in texts.items():
             self.query_one(f"#{name}", Static).update(text)

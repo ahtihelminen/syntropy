@@ -626,6 +626,35 @@ async def test_o_shows_the_job_behind_a_group_on_hold():
         assert screen_text(app).splitlines()[0] == "Job 240 · CON-558"
 
 
+def night_with_change(change):
+    return {**NIGHT, "waiting": [{**NIGHT["waiting"][0], "change": change}]}
+
+
+@pytest.mark.parametrize("change", [12, 0, "https://example.test/pull/[bold]12"])
+async def test_a_card_with_a_change_shows_it_as_written(change):
+    app = app_with(night_with_change(change))
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        assert f"Change: {change}" in screen_text(app).splitlines()
+
+
+@pytest.mark.parametrize(
+    "without",
+    [
+        {**NIGHT["waiting"][1], "change": None},
+        {key: value for key, value in NIGHT["waiting"][1].items() if key != "change"},
+    ],
+)
+async def test_a_card_without_a_change_shows_no_change_line(without):
+    with_change = {**NIGHT["waiting"][0], "change": 12}
+    app = app_with({**NIGHT, "waiting": [with_change, without]})
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        assert "Change: 12" in screen_text(app).splitlines()
+        await pilot.press("n")
+        assert "Change:" not in screen_text(app)
+
+
 @pytest.mark.parametrize("make_app", [failing_app, lambda: app_with(EMPTY_NIGHT)])
 async def test_only_the_back_key_is_named_when_there_is_no_card(make_app):
     app = make_app()
