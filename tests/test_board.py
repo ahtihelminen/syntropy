@@ -66,6 +66,22 @@ def test_an_item_is_blocked_when_a_blocker_is_still_open():
     assert not items["AB-4"].blocked  # AB-0 is absent, so finished
 
 
+def test_each_item_knows_how_many_listed_items_it_blocks():
+    entry = {"title": "t", "status": "Open", "group": ""}
+    items = parse_items(
+        json.dumps(
+            [
+                {**entry, "key": "A-1", "blocked_by": ["A-0"]},
+                {**entry, "key": "A-2", "blocked_by": ["A-1", "A-1"]},
+                {**entry, "key": "A-3", "blocked_by": ["A-1"]},
+                {**entry, "key": "A-4"},
+            ]
+        )
+    )
+
+    assert [item.blocks for item in items] == [2, 0, 0, 0]
+
+
 def test_a_scrambled_vocabulary_fixture_groups_the_same():
     statuses = {"Open": "zx", "Active": "qq", "Waiting": "mm"}
     groups = {"Layout": "g9", "Data": "g1"}
