@@ -48,6 +48,7 @@ class Session:
         self.worker = None
         self.ticks = 0
         self.turn_started = time.monotonic()
+        self.step = ""  # the latest tool call, for the working line
         self.log = ChatLog(Header(folder, self.mode), id=log_id, classes="log")
 
     @property
@@ -98,6 +99,8 @@ class Session:
                             self.show(Markdown(text, classes="line agent"))
                         case UseTool(name, summary):
                             reply = None
+                            self.step = " ".join(f"{name} {summary}".split())
+                            self.app.show_working()
                             self.show_step(chat_line("tool", f"· {name} {summary}"))
                         case Approval():
                             reply = None

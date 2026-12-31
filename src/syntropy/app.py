@@ -220,12 +220,16 @@ class SyntropyApp(App):
             self.operator.show(chat_line("notice", UP_NOTICE))
 
     def tick_working(self):
+        self.active.ticks += 1
+        self.show_working()
+
+    def show_working(self):
         session = self.active
-        session.ticks += 1
         seconds = int(time.monotonic() - session.turn_started)
+        step = session.step if self.focus_mode else ""  # with focus off the log shows every step
         # A loop, not query_one: the timer can fire at shutdown, after the line is removed.
         for working in self.query("#working"):
-            working.update(working_text(session.ticks, seconds))
+            working.update(working_text(session.ticks, seconds, step))
 
     def on_text_area_changed(self, changed):
         suggestions = self.query_one("#suggestions", OptionList)

@@ -1,3 +1,5 @@
+import asyncio
+
 from test_chat import ScriptedAgent, transcript
 from test_commands import send
 
@@ -15,6 +17,32 @@ async def test_focus_is_on_at_start_and_the_log_holds_the_answer_and_no_tool_lin
         await send(pilot, "hi")
         assert transcript(app) == ["> hi", "the answer"]
         assert not app.query(".line.tool")
+
+
+def working_lines(app):
+    """The rows of the working line as they are drawn."""
+    working = app.query_one("#working")
+    return [working.render_line(y).text.rstrip() for y in range(working.size.height)]
+
+
+async def test_the_working_line_names_the_latest_step_on_one_line_at_80_columns():
+    command = "uv run pytest -q\n" + "tests/test_focus.py " * 10
+    turn = (UseTool("Read", "src/a.py"), UseTool("Bash", command))
+    gate = asyncio.Event()
+    app = SyntropyApp(ScriptedAgent(*turn, gate=gate))
+    async with app.run_test(size=(80, 24)) as pilot:
+        await send(pilot, "hi")
+        [line] = working_lines(app)
+        assert "working 0s · Read src/a.py" in line
+        gate.set()
+        gate.clear()
+        await pilot.pause()
+        app.tick_working()
+        await pilot.pause()
+        [line] = working_lines(app)
+        assert "· Bash uv run pytest -q tests/test_focus.py" in line
+        assert "Read" not in line
+        assert line.endswith("…")
 
 
 async def test_focus_toggles_the_tool_line_back_and_forth():

@@ -39,6 +39,8 @@ PromptBox:ansi {
     color: $text-muted;
     text-style: italic;
     margin: 0 2;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
 }
 
 #tabs {
