@@ -619,7 +619,8 @@ async def test_a_card_without_a_job_offers_no_o():
         hint = app.screen.query_one(".key-hint")
         await pilot.press("n", "n", "n")
         assert shown(app, "card-position") == "4 of 5"
-        assert str(hint.render()) == "enter accept · s skip · d defer · n/p move · esc back"
+        keys = "enter accept · s skip · d defer · n/p move · v view · esc back"
+        assert str(hint.render()) == keys
         assert "o" not in app.screen.active_bindings
         calls = len(runner.calls)
         await open_job(pilot)
@@ -877,6 +878,22 @@ async def test_escape_returns_from_the_item_to_the_same_card():
         assert app.screen is morning
         assert screen_text(app) == before
         assert shown(app, "card-position") == "2 of 3"
+
+
+async def test_a_card_whose_key_is_not_in_the_items_offers_no_v():
+    app = app_with(NIGHT, [issue("CON-381", "Show the version", None)])
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        hint = app.screen.query_one(".key-hint")
+        assert str(hint.render()) == "enter accept · s skip · d defer · n/p move · o job · esc back"
+        assert "v" not in app.screen.active_bindings
+        await view_item(pilot)
+        assert isinstance(app.screen, MorningScreen)
+        await pilot.press("n")
+        assert str(hint.render()) == (
+            "enter accept · s skip · d defer · n/p move · o job · v view · esc back"
+        )
+        assert "v" in app.screen.active_bindings
 
 
 @pytest.mark.parametrize("make_app", [failing_app, lambda: app_with(EMPTY_NIGHT)])
