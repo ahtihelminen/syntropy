@@ -5,10 +5,12 @@ from claude_agent_sdk import (
     PermissionResultAllow,
     PermissionResultDeny,
     ResultMessage,
+    StreamEvent,
+    TextBlock,
     ToolUseBlock,
 )
 
-from syntropy.agent import Approval, ClaudeAgent, session_file
+from syntropy.agent import Approval, ClaudeAgent, Say, SayEnd, SayPart, session_file
 from syntropy.app import SyntropyApp
 
 
@@ -165,6 +167,40 @@ async def test_an_issue_tabs_reply_leaves_the_session_file_unchanged(tmp_path, m
     tab.client = RepliesWithASessionId()
     await anext_all(tab)
     assert remembered.read_text() == "the-operators"
+
+
+def stream_event(event):
+    return StreamEvent("uuid", "session-1", event)
+
+
+def text_delta(text):
+    delta = {"type": "text_delta", "text": text}
+    return stream_event({"type": "content_block_delta", "delta": delta})
+
+
+class StreamsThenCompletes(StubClient):
+    async def receive_response(self):
+        yield stream_event({"type": "message_start", "message": {}})
+        yield text_delta("Hel")
+        yield text_delta("lo")
+        yield AssistantMessage([TextBlock("Hello")], "model")
+        yield stream_event({"type": "message_delta", "delta": {"stop_reason": "end_turn"}})
+        yield AssistantMessage([TextBlock("never streamed")], "model")
+
+
+async def test_the_complete_block_that_follows_the_deltas_is_not_shown_a_second_time():
+    agent = stubbed_agent("auto")
+    agent.client = StreamsThenCompletes()
+    assert await anext_all(agent) == [
+        SayPart("Hel"),
+        SayPart("lo"),
+        SayEnd(),
+        Say("never streamed"),
+    ]
+
+
+def test_the_agent_asks_the_sdk_for_partial_messages():
+    assert ClaudeAgent("/project").client.options.include_partial_messages
 
 
 async def test_an_interrupt_after_the_reply_ended_is_harmless():

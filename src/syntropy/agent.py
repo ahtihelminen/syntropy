@@ -13,6 +13,7 @@ from claude_agent_sdk import (
     PermissionResultAllow,
     PermissionResultDeny,
     ResultMessage,
+    StreamEvent,
     TextBlock,
     ToolUseBlock,
 )
@@ -30,6 +31,11 @@ class SayPart:
     """The next piece of a text block that is still being written."""
 
     text: str
+
+
+@dataclass
+class SayEnd:
+    """The text block written in parts is complete."""
 
 
 @dataclass
@@ -72,6 +78,7 @@ class ClaudeAgent:
             continue_conversation=not new_conversation and not remembered,
             setting_sources=["user", "project"],
             can_use_tool=self.can_use_tool,
+            include_partial_messages=True,
         )
         self.client = ClaudeSDKClient(options)
         self.continues_conversation = not new_conversation
@@ -99,12 +106,19 @@ class ClaudeAgent:
 
     async def read_response(self, events):
         """Feed the reply's events to `ask`, which the permission callback also feeds."""
+        streamed = False  # whether the next complete text block was already sent in parts
         try:
             async for message in self.client.receive_response():
-                if isinstance(message, AssistantMessage):
+                if isinstance(message, StreamEvent):
+                    delta = message.event.get("delta", {})
+                    if delta.get("type") == "text_delta":
+                        streamed = True
+                        await events.put(SayPart(delta["text"]))
+                elif isinstance(message, AssistantMessage):
                     for block in message.content:
                         if isinstance(block, TextBlock):
-                            await events.put(Say(block.text))
+                            await events.put(SayEnd() if streamed else Say(block.text))
+                            streamed = False
                         elif isinstance(block, ToolUseBlock):
                             await events.put(UseTool(block.name, summarize(block.input)))
                 elif isinstance(message, ResultMessage):
