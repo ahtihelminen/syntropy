@@ -149,13 +149,13 @@ class SyntropyApp(App):
                 return
         session = await self.add_session(self.new_agent(item=key), key)
         self.switch_to(self.sessions.index(session))
-        carry = f"/conveyor:carry {key}"
+        session.carry = f"/conveyor:carry {key}"
         if session.agent.continues_conversation:
             session.show(chat_line("notice", "continuing this item's conversation"))
-            session.carry_if_gone = carry
+            session.unchecked = True
             session.prompts.put_nowait(None)  # connect now, to learn whether it is still there
         else:
-            session.prompts.put_nowait(carry)
+            session.prompts.put_nowait(session.carry)
 
     def switch_to(self, index):
         if not 0 <= index < len(self.sessions):

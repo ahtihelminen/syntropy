@@ -3,6 +3,7 @@ import gc
 import warnings
 from pathlib import Path
 
+import pytest
 from claude_agent_sdk import ResultError
 from test_agent import SdkClient
 from test_chat import ScriptedAgent, transcript
@@ -236,6 +237,58 @@ async def test_the_operator_is_told_of_the_new_conversation_once_it_has_connecte
         await type_line(pilot, "again")
         assert app.agent.client.queries == ["again"]
         assert transcript(app)[1:] == ["> hello", "! no network", "> again", GONE_NOTICE]
+
+
+class LosingClient(SdkClient):
+    """An SDK client that can no longer resume any conversation named in `lost`."""
+
+    lost = set()
+
+    async def connect(self):
+        if self.options.resume in self.lost:
+            raise ResultError(
+                "No conversation found with session ID: " + self.options.resume, exit_code=1
+            )
+        await super().connect()
+
+
+async def fail_a_turn(app, pilot):
+    app.active.agent.client.fails_in = "query"
+    await type_line(pilot, "one")
+
+
+@pytest.mark.parametrize("remembered_id", [None, "kept"], ids=["opened new", "resumed"])
+async def test_a_conversation_found_gone_after_a_failed_turn_gets_carry_before_the_next_prompt(
+    tmp_path, monkeypatch, remembered_id
+):
+    app = app_started_with(monkeypatch, tmp_path)
+    monkeypatch.setattr("syntropy.agent.ClaudeSDKClient", LosingClient)
+    monkeypatch.setattr(LosingClient, "lost", set())
+    if remembered_id:
+        remembered = session_file(Path.cwd(), "CON-1")
+        remembered.parent.mkdir(parents=True)
+        remembered.write_text(remembered_id)
+    async with app.run_test() as pilot:
+        client = await open_item(app, pilot, "CON-1")
+        await fail_a_turn(app, pilot)
+        LosingClient.lost.add(client.options.resume or "session-1")
+        await type_line(pilot, "two")
+        assert app.active.agent.client.queries == ["/conveyor:carry CON-1", "two"]
+        assert transcript(app)[-3:] == ["> two", GONE_NOTICE, "> /conveyor:carry CON-1"]
+
+
+async def test_an_item_whose_conversation_is_still_there_gets_no_carry_after_a_reconnect(
+    tmp_path, monkeypatch
+):
+    app = app_started_with(monkeypatch, tmp_path)
+    async with app.run_test() as pilot:
+        await open_item(app, pilot, "CON-1")
+        await fail_a_turn(app, pilot)
+        await type_line(pilot, "two")
+        client = app.active.agent.client
+        assert client.options.resume == "session-1"
+        assert client.queries == ["two"]
+        assert GONE_NOTICE not in transcript(app)
 
 
 async def test_a_prompt_typed_in_the_second_tab_reaches_only_its_agent():
