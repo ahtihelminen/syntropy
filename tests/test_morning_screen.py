@@ -57,7 +57,7 @@ async def test_morning_shows_the_first_card_of_the_night():
             ["conveyor", "issues", "--json"],
         ]
         assert screen_text(app).splitlines() == [
-            "37 runs · $18.40",
+            "last 24h · 37 runs · $18.40",
             "Handed back",
             "CON-380  Keep the log open across restarts",
             "The gate failed twice on [/test_log].",
@@ -81,6 +81,14 @@ async def test_morning_with_a_window_reads_the_report_since_then():
         await pilot.pause()
         assert runner.calls[0] == ["conveyor", "report", "--since", "7d", "--json"]
         assert isinstance(app.screen, MorningScreen)
+
+
+async def test_the_headline_names_the_window():
+    app = app_with(NIGHT)
+    async with app.run_test() as pilot:
+        await pilot.press(*"/morning 7d", "enter")
+        await pilot.pause()
+        assert shown(app, "headline") == "last 7d · 37 runs · $18.40"
 
 
 async def test_morning_says_it_is_reading_until_the_report_arrives():
