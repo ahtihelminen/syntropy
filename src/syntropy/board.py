@@ -17,6 +17,7 @@ The input is a JSON list with one object per open issue:
 """
 
 import json
+from collections import Counter
 from dataclasses import dataclass
 
 NO_GROUP = "no group"
@@ -30,6 +31,7 @@ class Item:
     group: str
     blocked_by: tuple[str, ...]
     blocked: bool
+    blocks: int
     held: bool
     agent: bool
 
@@ -38,6 +40,7 @@ def parse_items(text):
     """Read the JSON text into items, in the order given."""
     entries = json.loads(text)
     open_keys = {entry["key"] for entry in entries}
+    blocks = Counter(key for entry in entries for key in set(entry.get("blocked_by", ())))
     return [
         Item(
             key=entry["key"],
@@ -46,6 +49,7 @@ def parse_items(text):
             group=entry["group"] or NO_GROUP,
             blocked_by=tuple(entry.get("blocked_by", ())),
             blocked=any(key in open_keys for key in entry.get("blocked_by", ())),
+            blocks=blocks[entry["key"]],
             held=entry.get("held", False),
             agent=entry.get("agent", False),
         )
