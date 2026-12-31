@@ -237,6 +237,17 @@ MorningScreen {
     color: $text-muted;
 }
 
+#card-headline {
+    text-style: bold;
+    margin: 1 0;
+}
+
+.kind-handed_back { color: $error; }
+.kind-awaiting_merge { color: $success; }
+.kind-parked { color: $warning; }
+.kind-on_hold { color: $secondary; }
+.kind-inbox { color: $primary; }
+
 #card-position {
     color: $text-muted;
     margin-top: 1;

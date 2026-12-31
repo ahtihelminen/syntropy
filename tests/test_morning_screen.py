@@ -27,6 +27,8 @@ class NightRunner(RecordingRunner):
 
     async def __call__(self, args):
         self.calls.append(args)
+        if args[1] not in self.outputs:
+            return 1, "", "no reply"
         return 0, self.outputs[args[1]], ""
 
 
@@ -58,10 +60,11 @@ async def test_morning_shows_the_first_card_of_the_night():
         ]
         assert screen_text(app).splitlines() == [
             "37 runs · $18.40",
-            "1 of 3 · handed back",
+            "Handed back",
             "CON-380  Keep the log open across restarts",
             "Why you: The gate failed twice on [/test_log].",
             "Proposed: Narrow the item to the [bold] writer and queue it again.",
+            "1 of 3",
             "3 still to decide",
             "4 merged · 0 in the inbox",
             "enter accept · s skip · d defer · n/p move · o job · esc back",
@@ -87,7 +90,7 @@ async def test_morning_says_it_is_reading_until_the_report_arrives():
         assert screen_text(app) == "Reading the night…\nesc back"
         arrived.set()
         await pilot.pause()
-        assert shown(app, "card-position") == "1 of 3 · handed back"
+        assert shown(app, "card-position") == "1 of 3"
 
 
 async def test_escape_leaves_while_the_night_is_still_being_read():
@@ -140,13 +143,13 @@ async def test_enter_s_and_d_mark_each_card_and_clear_the_queue():
     async with app.run_test() as pilot:
         await open_morning(pilot)
         await pilot.press("enter")
-        assert shown(app, "card-position") == "2 of 3 · awaiting merge"
+        assert shown(app, "card-position") == "2 of 3"
         assert shown(app, "still-to-decide") == "2 still to decide"
         await pilot.press("s")
-        assert shown(app, "card-position") == "3 of 3 · parked"
+        assert shown(app, "card-position") == "3 of 3"
         assert shown(app, "still-to-decide") == "1 still to decide"
         await pilot.press("d")
-        assert shown(app, "card-position") == "3 of 3 · parked · deferred"
+        assert shown(app, "card-position") == "3 of 3 · deferred"
         assert shown(app, "still-to-decide") == "Queue clear."
 
 
@@ -268,10 +271,10 @@ async def test_a_reopened_queue_shows_each_choice_and_counts_only_the_undecided(
             positions.append(shown(app, "card-position"))
             await pilot.press("n")
         assert positions == [
-            "1 of 5 · handed back · accepted",
-            "2 of 5 · awaiting merge · skipped",
-            "3 of 5 · parked · deferred",
-            "4 of 5 · inbox",
+            "1 of 5 · accepted",
+            "2 of 5 · skipped",
+            "3 of 5 · deferred",
+            "4 of 5",
         ]
 
 
@@ -281,7 +284,7 @@ async def test_a_reopened_queue_opens_on_the_first_undecided_card():
         await open_morning(pilot)
         await pilot.press("enter")
         await reopen_morning(pilot)
-        assert shown(app, "card-position") == "2 of 3 · awaiting merge"
+        assert shown(app, "card-position") == "2 of 3"
 
 
 async def test_a_reopened_accepted_card_sends_nothing_more():
@@ -308,18 +311,18 @@ async def test_a_choice_follows_its_card_when_the_nights_list_has_changed():
         runner.outputs["issues"] = json.dumps([ISSUES[3], ISSUES[0]])
         await reopen_morning(pilot)
         assert shown(app, "still-to-decide") == "2 still to decide"
-        assert shown(app, "card-position") == "2 of 5 · awaiting merge"
+        assert shown(app, "card-position") == "2 of 5"
         cards = []
         await pilot.press("p")
         for _ in range(5):
             cards.append((shown(app, "card-name").split()[0], shown(app, "card-position")))
             await pilot.press("n")
         assert cards == [
-            ("CON-382", "1 of 5 · parked · deferred"),
-            ("CON-381", "2 of 5 · awaiting merge"),
-            ("CON-380", "3 of 5 · handed back · accepted"),
-            ("CON-504", "4 of 5 · inbox"),
-            ("CON-501", "5 of 5 · inbox · skipped"),
+            ("CON-382", "1 of 5 · deferred"),
+            ("CON-381", "2 of 5"),
+            ("CON-380", "3 of 5 · accepted"),
+            ("CON-504", "4 of 5"),
+            ("CON-501", "5 of 5 · skipped"),
         ]
         await pilot.press("p", "p", "enter")
         await pilot.pause()
@@ -385,11 +388,11 @@ async def test_inbox_cards_follow_the_waiting_cards_and_other_roles_get_none():
             cards.append((shown(app, "card-position"), shown(app, "card-name")))
             await pilot.press("n")
         assert cards == [
-            ("1 of 5 · handed back", "CON-380  Keep the log open across restarts"),
-            ("2 of 5 · awaiting merge", "CON-381  Show the runner's version"),
-            ("3 of 5 · parked", "CON-382  Pick a packaging format"),
-            ("4 of 5 · inbox", "CON-501  Name the tabs"),
-            ("5 of 5 · inbox", "CON-504  Show the [bold] cost"),
+            ("1 of 5", "CON-380  Keep the log open across restarts"),
+            ("2 of 5", "CON-381  Show the runner's version"),
+            ("3 of 5", "CON-382  Pick a packaging format"),
+            ("4 of 5", "CON-501  Name the tabs"),
+            ("5 of 5", "CON-504  Show the [bold] cost"),
         ]
         assert shown(app, "card-why") == ""
         assert shown(app, "card-proposed") == "Proposed: Accept it, or close it"
@@ -505,7 +508,7 @@ async def test_escape_returns_from_the_job_to_the_same_card():
         await pilot.pause()
         assert app.screen is morning
         assert screen_text(app) == before
-        assert shown(app, "card-position") == "2 of 3 · awaiting merge"
+        assert shown(app, "card-position") == "2 of 3"
 
 
 async def test_a_failing_job_command_shows_one_line():
@@ -527,7 +530,7 @@ async def test_a_failing_job_command_shows_one_line():
         ]
         await pilot.press("escape")
         await pilot.pause()
-        assert shown(app, "card-position") == "1 of 3 · handed back"
+        assert shown(app, "card-position") == "1 of 3"
 
 
 async def test_escape_leaves_while_the_job_is_still_being_read():
@@ -555,7 +558,7 @@ async def test_a_card_without_a_job_offers_no_o():
         await open_morning(pilot)
         hint = app.screen.query_one(".key-hint")
         await pilot.press("n", "n", "n")
-        assert shown(app, "card-position") == "4 of 5 · inbox"
+        assert shown(app, "card-position") == "4 of 5"
         assert str(hint.render()) == "enter accept · s skip · d defer · n/p move · esc back"
         assert "o" not in app.screen.active_bindings
         calls = len(runner.calls)
@@ -590,7 +593,7 @@ async def test_the_card_of_a_group_on_hold_takes_its_title_from_the_items(issues
     async with app.run_test() as pilot:
         await open_morning(pilot)
         assert shown(app, "card-position").startswith("1 of ")
-        assert shown(app, "card-position").endswith(" · on hold")
+        assert shown(app, "card-headline") == "On hold"
         assert shown(app, "card-name") == name
 
 
@@ -601,7 +604,7 @@ async def test_a_group_on_hold_can_be_accepted():
         await pilot.press("enter")
         await pilot.pause()
         assert app.agent.prompts == [step_prompt(HELD_GROUP)]
-        assert shown(app, "card-position") == "1 of 1 · on hold · accepted"
+        assert shown(app, "card-position") == "1 of 1 · accepted"
         assert shown(app, "still-to-decide") == "Queue clear."
 
 
@@ -612,8 +615,53 @@ async def test_a_group_on_hold_can_be_skipped():
         await pilot.press("s")
         await pilot.pause()
         assert app.agent.prompts == []
-        assert shown(app, "card-position") == "1 of 1 · on hold · skipped"
+        assert shown(app, "card-position") == "1 of 1 · skipped"
         assert shown(app, "still-to-decide") == "Queue clear."
+
+
+def headline_colour(app):
+    return app.screen.query_one("#card-headline").styles.color
+
+
+async def test_the_headline_says_the_kind_alone_while_the_job_is_read():
+    runner = JobRunner()
+
+    async def job_never_arrives(args):
+        if args[1] == "job":
+            await asyncio.Event().wait()
+        return await runner(args)
+
+    app = app_reading(job_never_arrives)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        assert shown(app, "card-headline") == "Handed back"
+
+
+async def test_the_headline_says_the_kind_alone_when_the_job_cannot_be_read():
+    app = app_with(NIGHT, ISSUES)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        headlines = []
+        for _ in range(4):
+            headlines.append(shown(app, "card-headline"))
+            await pilot.press("n")
+            await pilot.pause()
+        assert headlines == ["Handed back", "Awaiting merge", "Parked", "Inbox"]
+
+
+async def test_the_headline_opens_the_card_in_the_colour_of_its_kind():
+    app = app_with(NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        headline = app.screen.query_one("#card-headline")
+        name = app.screen.query_one("#card-name")
+        assert headline.region.y < name.region.y
+        colours = []
+        for _ in range(3):
+            colours.append(headline_colour(app))
+            await pilot.press("n")
+        assert name.styles.color not in colours
+        assert len(set(colours)) == 3
 
 
 async def test_o_shows_the_job_behind_a_group_on_hold():
