@@ -8,7 +8,7 @@ from claude_agent_sdk import (
     ToolUseBlock,
 )
 
-from syntropy.agent import Approval, ClaudeAgent
+from syntropy.agent import Approval, ClaudeAgent, session_file
 from syntropy.app import SyntropyApp
 
 
@@ -145,15 +145,26 @@ async def test_the_operators_session_id_is_written_after_a_reply_and_a_later_age
     tmp_path, monkeypatch
 ):
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
-    agent = ClaudeAgent("/project")
+    agent = ClaudeAgent("/project", operator=True)
     agent.client = RepliesWithASessionId()
     await anext_all(agent)
     [remembered] = [path for path in tmp_path.rglob("*") if path.is_file()]
     assert remembered.read_text() == "session-1"
-    later = ClaudeAgent("/project").client.options
+    later = ClaudeAgent("/project", operator=True).client.options
     assert later.resume == "session-1"
     assert not later.continue_conversation
-    assert ClaudeAgent("/elsewhere").client.options.resume is None
+    assert ClaudeAgent("/elsewhere", operator=True).client.options.resume is None
+
+
+async def test_an_issue_tabs_reply_leaves_the_session_file_unchanged(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    remembered = session_file("/project")
+    remembered.parent.mkdir(parents=True)
+    remembered.write_text("the-operators")
+    tab = ClaudeAgent("/project", new_conversation=True)
+    tab.client = RepliesWithASessionId()
+    await anext_all(tab)
+    assert remembered.read_text() == "the-operators"
 
 
 async def test_an_interrupt_after_the_reply_ended_is_harmless():

@@ -52,11 +52,11 @@ class Approval:
 
 
 class ClaudeAgent:
-    def __init__(self, project_dir, plugin_dir=None, new_conversation=False):
+    def __init__(self, project_dir, plugin_dir=None, new_conversation=False, operator=False):
         plugins = [{"type": "local", "path": str(plugin_dir)}] if plugin_dir else []
-        self.session_file = session_file(project_dir)
+        self.session_file = session_file(project_dir) if operator else None
         remembered = None
-        if not new_conversation and self.session_file.exists():
+        if operator and not new_conversation and self.session_file.exists():
             remembered = self.session_file.read_text()
         options = ClaudeAgentOptions(
             cwd=project_dir,
@@ -106,6 +106,9 @@ class ClaudeAgent:
             await events.put(None)
 
     def remember(self, session_id):
+        """Only the operator's conversation is resumed later; issue tabs keep no file."""
+        if not self.session_file:
+            return
         self.session_file.parent.mkdir(parents=True, exist_ok=True)
         self.session_file.write_text(session_id)
 
