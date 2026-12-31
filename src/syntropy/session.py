@@ -106,6 +106,8 @@ class Session:
                             reply = None
                             self.show(ApprovalCard(event, self))
                             self.mark_attention()
+                            if len(self.app.screen_stack) > 1:  # another screen hides the chat
+                                self.app.notify(f"{self.name} waits for approval", markup=False)
             except Exception as error:
                 self.show(chat_line("error", f"! {error}"))
             self.deny_pending_approvals()
