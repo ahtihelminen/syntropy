@@ -206,7 +206,7 @@ BoardScreen .key-hint {
     margin-left: 2;
 }
 
-.belt-free {
+.belt-free, .belt-message {
     color: $text-muted;
 }
 
