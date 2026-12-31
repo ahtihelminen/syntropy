@@ -92,6 +92,13 @@ class MorningScreen(Screen):
     def action_choose(self, choice):
         """Mark the card and move to the next one still to decide, wrapping at the end."""
         self.choices[self.position] = choice
+        if choice == "accepted":
+            card = self.waiting[self.position]
+            self.app.prompts.put_nowait(
+                f"Carry out the proposed step for {card['key']}. "
+                f"Why it waits for me: {card['reason']} "
+                f"Proposed step: {card['proposed_step']}"
+            )
         count = len(self.waiting)
         after = ((self.position + step) % count for step in range(1, count))
         self.position = next((i for i in after if i not in self.choices), self.position)
