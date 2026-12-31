@@ -1,5 +1,7 @@
 import asyncio
 import gc
+import re
+import time
 import warnings
 from pathlib import Path
 
@@ -8,9 +10,11 @@ from claude_agent_sdk import ResultError
 from test_agent import SdkClient
 from test_chat import ScriptedAgent, transcript
 from test_main import start
+from textual.screen import Screen
 
 from syntropy.agent import Approval, ClaudeAgent, Say, session_file
 from syntropy.app import SyntropyApp
+from syntropy.lines import WORKING_FRAMES
 from syntropy.prompt_box import PromptBox
 
 
@@ -510,6 +514,62 @@ async def test_the_tab_strip_shows_only_when_there_are_several_sessions():
         await app.add_session(ScriptedAgent(), "CON-140")
         assert app.query_one("#tabs").display
         assert [tab_text(app, 0), tab_text(app, 1)] == ["1 operator", "2 CON-140"]
+
+
+async def run_a_turn_in_a_second_tab(app, pilot, agent):
+    """Send a prompt in a new tab and come back to the operator."""
+    session = await app.add_session(agent, "CON-140")
+    await pilot.press("alt+2")
+    await type_line(pilot, "work")
+    await pilot.press("alt+1")
+    return session
+
+
+async def test_a_tab_whose_turn_is_running_shows_a_spinner_and_the_seconds_it_has_run():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        issue = ScriptedAgent(Say("late"), gate=asyncio.Event())
+        session = await run_a_turn_in_a_second_tab(app, pilot, issue)
+        session.turn_started = time.monotonic() - 12.5
+        app.tick_working()
+        first = tab_text(app, 1)
+        app.tick_working()
+        second = tab_text(app, 1)
+        assert re.fullmatch(f"2 CON-140 [{WORKING_FRAMES}] 12s", first)
+        assert re.fullmatch(f"2 CON-140 [{WORKING_FRAMES}] 12s", second)
+        assert first != second
+        assert tab_text(app, 0) == "1 operator"
+
+
+async def test_the_spinner_of_a_background_tab_moves_by_itself(monkeypatch):
+    ticked = asyncio.Event()
+    tick = SyntropyApp.tick_working
+
+    def watched_tick(app):
+        tick(app)
+        ticked.set()
+
+    monkeypatch.setattr(SyntropyApp, "tick_working", watched_tick)
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        issue = ScriptedAgent(Say("late"), gate=asyncio.Event())
+        await run_a_turn_in_a_second_tab(app, pilot, issue)
+        ticked.clear()
+        await asyncio.wait_for(ticked.wait(), 5)
+
+
+async def test_the_tabs_keep_ticking_while_another_screen_hides_the_chat():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        gate = asyncio.Event()
+        await run_a_turn_in_a_second_tab(app, pilot, ScriptedAgent(Say("late"), gate=gate))
+        await app.push_screen(Screen())
+        app.tick_working()
+        gate.set()
+        await pilot.pause()
+        await pilot.pause()
+        await app.pop_screen()
+        assert not app.sessions[1].busy
 
 
 async def test_the_operator_cannot_be_closed_and_another_session_can():
