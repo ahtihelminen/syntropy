@@ -72,8 +72,8 @@ async def test_a_failed_command_shows_one_line_and_escape_returns_to_the_chat():
         assert app.screen is chat
 
 
-@pytest.mark.parametrize("printed", ["[]", "null"])
-async def test_a_status_that_is_not_an_object_shows_one_line_and_escape_returns(printed):
+@pytest.mark.parametrize("printed", ["[]", "null", '{"breaker": 5, "belt": []}'])
+async def test_a_status_that_cannot_be_read_shows_one_line_and_escape_returns(printed):
     app = app_reading(RecordingRunner(stdout=printed))
     async with app.run_test() as pilot:
         chat = app.screen
