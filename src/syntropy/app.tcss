@@ -279,6 +279,15 @@ JobScreen .key-hint {
     padding: 0 2;
 }
 
+#item {
+    padding: 1 2;
+}
+
+.item-title {
+    text-style: bold;
+    margin-bottom: 1;
+}
+
 #header {
     height: auto;
     margin-bottom: 1;

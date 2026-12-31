@@ -7,6 +7,7 @@ from textual.widgets import Static
 
 from syntropy import board
 from syntropy.client import ClientError
+from syntropy.item_screen import ItemScreen
 
 STATUS_CLASSES = 6
 READING = "Reading the board…"
@@ -25,6 +26,7 @@ class BoardScreen(Screen):
         Binding("down,j", "next", "next", show=False),
         Binding("up,k", "previous", "previous", show=False),
         Binding("enter", "start", "start"),
+        Binding("v", "view", "view"),
         Binding("r", "toggle_ready", "ready"),
     ]
 
@@ -136,6 +138,14 @@ class BoardScreen(Screen):
             return
         self.app.pop_screen()
         self.app.call_later(self.app.open_item, key)
+
+    def action_view(self):
+        rows = self.rows()
+        if not rows:
+            return
+        key = rows[self.cursor].name
+        item = next(item for item in self.items if item.key == key)
+        self.app.push_screen(ItemScreen(item, self.items))
 
     async def action_toggle_ready(self):
         self.ready_only = not self.ready_only
