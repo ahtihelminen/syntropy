@@ -157,7 +157,9 @@ class SyntropyApp(App):
         self.show_mode_badge()
         self.sync_busy()
         self.refresh_tabs()
-        (self.active.waiting_card() or self.query_one(Input)).focus()
+        line = self.query_one(Input)
+        card = None if line.value else self.active.waiting_card()
+        (card or line).focus()
 
     def action_reach_card(self):
         if card := self.active.waiting_card():
