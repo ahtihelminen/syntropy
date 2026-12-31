@@ -7,6 +7,7 @@ from syntropy.belt_screen import BeltScreen
 from syntropy.board_screen import BoardScreen
 from syntropy.lines import chat_line
 from syntropy.morning_screen import MorningScreen
+from syntropy.session import FORGET
 
 Command = namedtuple("Command", "summary run takes_argument")
 
@@ -53,6 +54,7 @@ def clear_log(app):
 
 def new_conversation(app):
     clear_log(app)
+    app.active.prompts.put_nowait(FORGET)
     notice(app, "new conversation: the next prompt starts it")
 
 
