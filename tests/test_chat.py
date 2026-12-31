@@ -6,7 +6,7 @@ from textual.screen import Screen
 from textual.widgets import Markdown, Static
 
 import syntropy
-from syntropy.agent import Approval, Say, SayPart, UseTool
+from syntropy.agent import Approval, Say, SayEnd, SayPart, UseTool
 from syntropy.app import SyntropyApp
 from syntropy.lines import WORKING_FRAMES, working_text
 
@@ -160,6 +160,15 @@ async def test_an_approval_card_after_some_text_starts_a_new_line_for_the_text_t
         await pilot.press("y")
         await pilot.pause()
         assert transcript(app) == ["> hi", "before", "after"]
+
+
+async def test_the_text_after_a_finished_block_starts_a_new_line():
+    events = (SayPart("one"), SayEnd(), SayPart("two"), SayEnd())
+    app = SyntropyApp(ScriptedAgent(*events))
+    async with app.run_test() as pilot:
+        await pilot.press(*"hi", "enter")
+        await pilot.pause()
+        assert transcript(app) == ["> hi", "one", "two"]
 
 
 async def test_the_working_indicator_shows_only_while_the_agent_answers():

@@ -6,7 +6,7 @@ import time
 from textual.containers import VerticalScroll
 from textual.widgets import Markdown
 
-from syntropy.agent import Approval, Say, SayPart, UseTool
+from syntropy.agent import Approval, Say, SayEnd, SayPart, UseTool
 from syntropy.approval import ApprovalCard
 from syntropy.header import Header
 from syntropy.lines import chat_line
@@ -69,6 +69,8 @@ class Session:
                                 await self.show(reply)
                             await reply.append(text)
                             self.log.scroll_end(animate=False)
+                        case SayEnd():
+                            reply = None
                         case Say(text):
                             self.show(Markdown(text, classes="line agent"))
                         case UseTool(name, summary):
