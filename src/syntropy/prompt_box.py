@@ -27,15 +27,22 @@ class PromptBox(TextArea):
         lines[place] = self.text
         self.browsed, self.place = lines, place + step
         self.text = lines[self.place]
-        self.move_cursor(self.document.end)
+        # The cursor lands where the same arrow goes on: the first row for up, the end for down.
+        if step < 0:
+            self.move_cursor((0, 0))
+            self.action_cursor_line_end()
+        else:
+            self.move_cursor(self.document.end)
         return True
 
     def action_cursor_up(self, select=False):
-        if not self.recall(-1):
+        first_row = self.navigator.is_first_wrapped_line(self.cursor_location)
+        if select or not (first_row and self.recall(-1)):
             super().action_cursor_up(select)
 
     def action_cursor_down(self, select=False):
-        if not self.recall(1):
+        last_row = self.navigator.is_last_wrapped_line(self.cursor_location)
+        if select or not (last_row and self.recall(1)):
             super().action_cursor_down(select)
 
     def check_action(self, action, parameters):

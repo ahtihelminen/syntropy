@@ -710,3 +710,60 @@ async def test_a_correction_to_a_recalled_prompt_is_kept_while_the_arrows_go_on(
         await send(pilot, "one", "two")
         await pilot.press("up", "s", "up", "down")
         assert box.text == "twos"
+
+
+async def test_inside_a_multi_line_prompt_the_arrows_move_the_cursor():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        box = app.query_one("PromptBox")
+        await send(pilot, "old")
+        app.post_message(events.Paste("one\ntwo\nsix"))
+        await pilot.pause()
+        await pilot.press("up")
+        assert box.cursor_location == (1, 3)
+        await pilot.press("up", "down")
+        assert box.cursor_location == (1, 3)
+        assert box.text == "one\ntwo\nsix"
+        await pilot.press("up", "up")
+        assert box.text == "old"
+
+
+async def test_the_rows_of_a_wrapped_prompt_count_as_lines():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test(size=(40, 20)) as pilot:
+        box = app.query_one("PromptBox")
+        await send(pilot, "old")
+        long = "word " * 20
+        app.post_message(events.Paste(long))
+        await pilot.pause()
+        await pilot.press("up")
+        assert box.text == long
+        assert box.cursor_location < (0, len(long))
+
+
+async def test_a_recalled_multi_line_prompt_leaves_the_cursor_on_the_line_to_go_on_from():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        box = app.query_one("PromptBox")
+        await send(pilot, "old")
+        app.post_message(events.Paste("one\ntwo"))
+        await pilot.pause()
+        await pilot.press("enter")
+        await pilot.pause()
+        await pilot.press("up")
+        assert box.text == "one\ntwo"
+        assert box.cursor_location == (0, 3)
+        await pilot.press("up")
+        assert box.text == "old"
+        await pilot.press("down")
+        assert box.cursor_location == (1, 3)
+
+
+async def test_selecting_with_shift_and_an_arrow_recalls_nothing():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        box = app.query_one("PromptBox")
+        await send(pilot, "one")
+        await pilot.press(*"two", "shift+up")
+        assert box.text == "two"
+        assert box.selected_text == "two"
