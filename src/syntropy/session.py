@@ -37,6 +37,7 @@ class ChatLog(VerticalScroll):
 
 
 GONE_NOTICE = "the remembered conversation no longer exists, so this is a new one"
+FORGET = object()  # queued among the prompts: those after it start a new conversation
 
 
 class Session:
@@ -93,6 +94,10 @@ class Session:
     async def answer_prompts(self):
         while True:
             prompt = await self.prompts.get()  # None only asks for the check below
+            if prompt is FORGET:
+                await self.agent.forget()
+                self.unchecked = False  # there is no old conversation left to check
+                continue
             if self.unchecked:
                 try:
                     gone = await self.agent.connect()

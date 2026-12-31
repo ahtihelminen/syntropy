@@ -445,6 +445,49 @@ async def test_escape_while_the_new_conversation_connects_leaves_the_carry_still
         assert app.active.agent.client.queries == ["/conveyor:carry CON-1", "three"]
 
 
+async def test_after_new_the_next_prompt_runs_in_a_new_conversation_and_other_tabs_keep_theirs(
+    tmp_path, monkeypatch
+):
+    app = app_started_with(monkeypatch, tmp_path)
+    async with app.run_test() as pilot:
+        other = await open_item(app, pilot, "CON-1")
+        old = await open_item(app, pilot, "CON-2")
+        await type_line(pilot, "/new")
+        assert not session_file(Path.cwd(), "CON-2").exists()
+        assert session_file(Path.cwd(), "CON-1").read_text() == "session-1"
+        await type_line(pilot, "hello")
+        client = app.active.agent.client
+        assert client is not old and old.disconnected
+        assert client.connected
+        assert client.options.resume is None
+        assert not client.options.continue_conversation
+        assert client.queries[-1] == "hello"
+        assert app.sessions[1].agent.client is other and not other.disconnected
+
+
+async def test_a_prompt_typed_while_the_old_conversation_is_still_closing_goes_to_the_new_one(
+    tmp_path, monkeypatch
+):
+    closed = asyncio.Event()
+
+    class SlowToClose(SdkClient):
+        async def disconnect(self):
+            await closed.wait()
+            await super().disconnect()
+
+    app = app_started_with(monkeypatch, tmp_path)
+    monkeypatch.setattr("syntropy.agent.ClaudeSDKClient", SlowToClose)
+    async with app.run_test() as pilot:
+        old = await open_item(app, pilot, "CON-1")
+        await type_line(pilot, "/new")
+        await type_line(pilot, "hello")
+        closed.set()
+        await pilot.pause()
+        await pilot.pause()
+        assert "hello" not in old.queries
+        assert app.active.agent.client.queries[-1] == "hello"
+
+
 async def test_a_prompt_typed_in_the_second_tab_reaches_only_its_agent():
     operator, issue = ScriptedAgent(Say("operator here")), ScriptedAgent(Say("issue here"))
     app = SyntropyApp(operator)

@@ -43,6 +43,9 @@ class ScriptedAgent:
     async def set_mode(self, mode):
         self.mode = mode
 
+    async def forget(self):
+        pass
+
     async def disconnect(self):
         pass
 
