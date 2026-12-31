@@ -1,0 +1,66 @@
+"""The job view: one job and its runs, read only. Escape goes back."""
+
+from textual.binding import Binding
+from textual.containers import VerticalScroll
+from textual.screen import Screen
+from textual.widgets import Static
+
+READING = "Reading the job…"
+KEYS = "esc back"
+
+
+def line(text, classes):
+    return Static(text, classes=classes, markup=False)
+
+
+def history_text(entry):
+    """An entry as conveyor prints it: text, or the values of an object."""
+    if isinstance(entry, str):
+        return entry
+    return " · ".join(str(value) for value in entry.values() if value is not None)
+
+
+def cost_text(cost):
+    return "no cost" if cost is None else f"${cost:.2f}"
+
+
+def job_lines(view):
+    job = view["job"]
+    widgets = [
+        line(f"Stage: {job['stage']}", "job-line"),
+        line(f"Phase: {job['phase']}", "job-line"),
+        line(f"Last error: {job['last_error'] or 'none'}", "job-line"),
+        line("History", "job-heading"),
+    ]
+    widgets += [line(history_text(entry), "job-row") for entry in job["history"]]
+    widgets.append(line("Runs", "job-heading"))
+    for run in view["runs"]:
+        text = f"{run['role']} · {run['status']} · {cost_text(run['cost_usd'])}"
+        widgets.append(line(text, "job-row"))
+    return widgets
+
+
+class JobScreen(Screen):
+    AUTO_FOCUS = "VerticalScroll"  # so that the arrows scroll a long history
+    BINDINGS = [Binding("escape", "app.pop_screen", "back")]
+
+    def __init__(self, client, number, key):
+        super().__init__()
+        self.client = client
+        self.number = number
+        self.key = key
+
+    def compose(self):
+        with VerticalScroll(id="job"):
+            yield line(f"Job {self.number} · {self.key}", "job-title")
+            yield line(READING, "job-message")
+        yield Static(KEYS, classes="key-hint", markup=False)
+
+    def on_mount(self):
+        # A worker, so that escape still works while the command runs.
+        self.run_worker(self.read_job())
+
+    async def read_job(self):
+        widgets = job_lines(await self.client.job(self.number))
+        await self.query_one(".job-message").remove()
+        await self.query_one("#job").mount_all(widgets)

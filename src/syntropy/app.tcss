@@ -251,6 +251,34 @@ MorningScreen {
     margin: 1 0;
 }
 
+#job {
+    padding: 1 2;
+}
+
+.job-title, .job-heading {
+    text-style: bold;
+}
+
+.job-title {
+    margin-bottom: 1;
+}
+
+.job-heading {
+    margin-top: 1;
+}
+
+.job-row {
+    margin-left: 2;
+}
+
+.job-message {
+    color: $text-muted;
+}
+
+JobScreen .key-hint {
+    padding: 0 2;
+}
+
 #header {
     height: auto;
     margin-bottom: 1;

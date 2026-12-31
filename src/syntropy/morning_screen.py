@@ -5,6 +5,7 @@ from textual.screen import Screen
 from textual.widgets import Static
 
 from syntropy.client import ClientError
+from syntropy.job_screen import JobScreen
 
 READING = "Reading the night…"
 BACK_KEY = "esc back"
@@ -32,6 +33,7 @@ class MorningScreen(Screen):
         Binding("d", "choose('deferred')", "defer"),
         Binding("n,right", "move(1)", "next"),
         Binding("p,left", "move(-1)", "previous"),
+        Binding("o", "open_job", "job"),
         Binding("escape", "app.pop_screen", "back"),
     ]
 
@@ -114,6 +116,10 @@ class MorningScreen(Screen):
         last = len(self.waiting) - 1
         self.position = max(0, min(last, self.position + step))
         self.show_card()
+
+    def action_open_job(self):
+        card = self.waiting[self.position]
+        self.app.push_screen(JobScreen(self.client, card["job"], card["key"]))
 
     def action_choose(self, choice):
         """Mark the card and move to the next one still to decide, wrapping at the end."""
