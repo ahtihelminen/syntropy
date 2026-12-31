@@ -110,6 +110,29 @@ async def test_a_pasted_three_line_text_reaches_the_agent_with_all_three_lines(n
         assert app.query_one("PromptBox").content_region.height == 1
 
 
+@pytest.mark.parametrize("keys", [(), ("space", "space")])
+async def test_enter_on_an_empty_or_blank_box_sends_nothing(keys):
+    agent = ScriptedAgent()
+    app = SyntropyApp(agent)
+    async with app.run_test() as pilot:
+        await pilot.press(*keys, "enter")
+        await pilot.pause()
+        assert agent.prompts == []
+        assert transcript(app) == []
+
+
+async def test_enter_on_a_pasted_text_of_blank_lines_sends_nothing():
+    agent = ScriptedAgent()
+    app = SyntropyApp(agent)
+    async with app.run_test() as pilot:
+        app.post_message(events.Paste(" \n\n\t"))
+        await pilot.pause()
+        await pilot.press("enter")
+        await pilot.pause()
+        assert agent.prompts == []
+        assert transcript(app) == []
+
+
 async def test_an_agent_error_shows_one_line_and_the_chat_goes_on():
     agent = FailsOnce(Say("back"))
     app = SyntropyApp(agent)
