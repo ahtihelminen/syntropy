@@ -712,6 +712,35 @@ async def test_escape_returns_from_the_item_to_the_board_with_the_same_row_highl
         assert highlighted_key(app) == "AB-2"
 
 
+async def test_v_shows_the_excerpt_below_the_fields_as_written_with_its_line_breaks():
+    excerpt = "## Goal\n\n  [bold]Draw[/bold] the **map**.\n- [ ] every road"
+    app = app_with_items({"key": "AB-1", "excerpt": excerpt})
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await view_item(pilot)
+        assert board_texts(app, ".item-excerpt") == [excerpt]
+        shown = app.screen.query_one(".item-excerpt").region
+        assert shown.height == 4
+        assert shown.y > app.screen.query(".item-line").last().region.bottom
+        assert shown.bottom <= app.screen.query(".item-heading").first().region.y
+
+
+async def test_v_shows_no_extra_block_for_an_item_without_an_excerpt():
+    app = app_with_items({"key": "AB-1"})
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await view_item(pilot)
+        assert not app.screen.query(".item-excerpt")
+        assert [widget.classes for widget in app.screen.query_one("#item").children] == [
+            {"item-title"},
+            *[{"item-line"}] * 5,
+            {"item-heading"},
+            {"item-row"},
+            {"item-heading"},
+            {"item-row"},
+        ]
+
+
 @pytest.mark.parametrize("client", [FakeClient("[]"), FailingClient()], ids=["empty", "failed"])
 async def test_v_on_an_empty_or_failed_board_does_nothing(client):
     app = SyntropyApp(ScriptedAgent(), client=client)
