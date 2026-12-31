@@ -883,6 +883,15 @@ async def test_switching_tabs_while_recalling_starts_again_in_the_new_tab():
         assert box.text == "first"
 
 
+@pytest.mark.parametrize("key", ["alt+1", "ctrl+pagedown"])
+async def test_switching_to_the_tab_on_screen_keeps_the_draft(key):
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        await type_line(pilot, "first")
+        await pilot.press(*"draft", "up", key, "down")
+        assert app.query_one(PromptBox).text == "draft"
+
+
 async def test_a_closed_items_history_is_there_when_it_is_opened_again():
     app = SyntropyApp(ScriptedAgent(), new_agent=lambda item: ScriptedAgent())
     async with app.run_test() as pilot:
