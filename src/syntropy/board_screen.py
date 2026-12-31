@@ -9,6 +9,7 @@ from syntropy import board
 from syntropy.client import ClientError
 
 STATUS_CLASSES = 6
+READING = "Reading the board…"
 EMPTY_BOARD = "Nothing is open."
 KEYS = "↑/↓ move · enter start · esc back"
 
@@ -31,16 +32,23 @@ class BoardScreen(Screen):
         self.cursor = 0
 
     def compose(self):
-        yield VerticalScroll(id="board")
+        with VerticalScroll(id="board"):
+            yield line(READING, "board-message")
         yield Static(KEYS, classes="key-hint", markup=False)
 
-    async def on_mount(self):
+    def on_mount(self):
+        # A worker, so that escape still works while the command runs.
+        self.run_worker(self.read_items())
+
+    async def read_items(self):
         try:
             items = await self.client.items()
         except ClientError as error:
             one_line = " ".join(str(error).split())
+            await self.query_one("#board").remove_children()
             await self.query_one("#board").mount(line(one_line, "board-message"))
             return
+        await self.query_one("#board").remove_children()
         if not items:
             await self.query_one("#board").mount(line(EMPTY_BOARD, "board-message"))
             return
