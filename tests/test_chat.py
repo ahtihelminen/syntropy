@@ -767,3 +767,14 @@ async def test_selecting_with_shift_and_an_arrow_recalls_nothing():
         await pilot.press(*"two", "shift+up")
         assert box.text == "two"
         assert box.selected_text == "two"
+
+
+async def test_while_suggestions_show_the_arrows_move_the_highlight_and_recall_nothing():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        box = app.query_one("PromptBox")
+        suggestions = app.query_one("#suggestions")
+        await send(pilot, "one")
+        await pilot.press("/", "down", "down", "up")
+        assert suggestions.highlighted == 1
+        assert box.text == "/"
