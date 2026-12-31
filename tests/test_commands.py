@@ -9,6 +9,8 @@ from syntropy.app import SyntropyApp
 from syntropy.board_screen import BoardScreen
 from syntropy.client import FakeClient
 
+NEW_NOTICE = "new conversation: the next prompt starts it"
+
 
 @pytest.fixture(autouse=True)
 def fresh_registry(monkeypatch):
@@ -101,6 +103,24 @@ async def test_clear_empties_the_log_and_quit_exits_the_app():
         assert not pilot.app.is_running
 
 
+async def test_new_is_listed_by_help():
+    async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
+        await send(pilot, "/help")
+        assert "/new" in transcript(pilot.app)[0]
+
+
+async def test_new_clears_the_current_tabs_chat_and_says_so():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        await send(pilot, "hi")
+        await app.add_session(ScriptedAgent(), "CON-1")
+        await pilot.press("alt+2")
+        await send(pilot, "there")
+        await send(pilot, "/new")
+        assert [str(line.render()) for line in app.active.log.query(".line")] == [NEW_NOTICE]
+        assert len(app.operator.log.query(".line")) == 1
+
+
 def suggested(app):
     suggestions = app.query_one("#suggestions")
     shown = suggestions.display
@@ -111,7 +131,7 @@ def suggested(app):
 async def test_typing_a_slash_lists_the_commands_and_filters_by_prefix():
     async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
         await pilot.press("/")
-        names = ["help", "clear", "quit", "focus", "issues", "sessions", "morning", "belt"]
+        names = ["help", "clear", "new", "quit", "focus", "issues", "sessions", "morning", "belt"]
         names.append("close")
         assert suggested(pilot.app) == names
         await pilot.press("c")
