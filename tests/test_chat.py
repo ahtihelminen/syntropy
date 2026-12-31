@@ -141,6 +141,27 @@ async def test_the_log_follows_a_reply_that_grows_past_the_screen():
         assert log.scroll_y == log.max_scroll_y
 
 
+LONG_REPLY = "\n\n".join(f"paragraph {number}" for number in range(60))
+
+
+async def test_pageup_and_pagedown_scroll_the_active_chat_while_the_prompt_keeps_focus():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        session = await app.add_session(ScriptedAgent(Say(LONG_REPLY)), "ABC-1")
+        app.switch_to(1)
+        await pilot.press(*"hi", "enter")
+        await pilot.pause()
+        bottom = session.log.max_scroll_y
+        page = session.log.scrollable_content_region.height
+        await pilot.press("pageup")
+        await pilot.pause()
+        assert session.log.scroll_y == bottom - page
+        assert app.focused is app.query_one("Input")
+        await pilot.press("pagedown")
+        await pilot.pause()
+        assert session.log.scroll_y == bottom
+
+
 async def test_a_tool_step_after_some_text_starts_a_new_line_for_the_text_that_follows():
     events = (SayPart("bef"), SayPart("ore"), UseTool("Read", "a.py"), SayPart("after"))
     app = SyntropyApp(ScriptedAgent(*events))

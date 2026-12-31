@@ -36,6 +36,8 @@ class SyntropyApp(App):
         Binding("tab", "complete", priority=True),
         Binding("escape", "interrupt"),
         Binding("ctrl+o", "reach_card", show=False),
+        Binding("pageup", "page_chat(-1)", show=False),
+        Binding("pagedown", "page_chat(1)", show=False),
         Binding("ctrl+c", "stop_or_quit", priority=True),
         Binding("ctrl+q", "null", show=False),
         Binding("ctrl+pageup", "cycle(-1)", show=False, priority=True),
@@ -165,6 +167,11 @@ class SyntropyApp(App):
         if card := self.active.waiting_card():
             card.focus()
 
+    def action_page_chat(self, step):
+        log = self.active.log
+        page = log.scroll_page_up if step < 0 else log.scroll_page_down
+        page(animate=False)
+
     def action_switch(self, index):
         self.switch_to(index)
 
@@ -230,7 +237,7 @@ class SyntropyApp(App):
     def check_action(self, action, parameters):
         if action in ("move_highlight", "complete"):
             return self.query_one("#suggestions").display
-        if action == "reach_card":
+        if action in ("reach_card", "page_chat"):
             return len(self.screen_stack) == 1
         return True
 
