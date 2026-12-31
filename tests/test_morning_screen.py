@@ -567,6 +567,65 @@ async def test_a_card_without_a_job_offers_no_o():
         assert "o" in app.screen.active_bindings
 
 
+HELD_GROUP = {
+    "kind": "on_hold",
+    "job": 240,
+    "project": "syn",
+    "key": "CON-558",
+    "reason": "The review left the group to you.",
+    "proposed_step": "Read the review and decide.",
+}
+HELD_NIGHT = {**NIGHT, "waiting": [HELD_GROUP]}
+
+
+@pytest.mark.parametrize(
+    "issues, name",
+    [
+        ([issue("CON-558", "Read the [bold] night", None)], "CON-558  Read the [bold] night"),
+        (ISSUES, "CON-558"),
+    ],
+)
+async def test_the_card_of_a_group_on_hold_takes_its_title_from_the_items(issues, name):
+    app = app_with(HELD_NIGHT, issues)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        assert shown(app, "card-position").startswith("1 of ")
+        assert shown(app, "card-position").endswith(" · on hold")
+        assert shown(app, "card-name") == name
+
+
+async def test_a_group_on_hold_can_be_accepted():
+    app = app_with(HELD_NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("enter")
+        await pilot.pause()
+        assert app.agent.prompts == [step_prompt(HELD_GROUP)]
+        assert shown(app, "card-position") == "1 of 1 · on hold · accepted"
+        assert shown(app, "still-to-decide") == "Queue clear."
+
+
+async def test_a_group_on_hold_can_be_skipped():
+    app = app_with(HELD_NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("s")
+        await pilot.pause()
+        assert app.agent.prompts == []
+        assert shown(app, "card-position") == "1 of 1 · on hold · skipped"
+        assert shown(app, "still-to-decide") == "Queue clear."
+
+
+async def test_o_shows_the_job_behind_a_group_on_hold():
+    runner = JobRunner(night=HELD_NIGHT)
+    app = app_reading(runner)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await open_job(pilot)
+        assert runner.calls[-1] == ["conveyor", "job", "240", "--json"]
+        assert screen_text(app).splitlines()[0] == "Job 240 · CON-558"
+
+
 @pytest.mark.parametrize("make_app", [failing_app, lambda: app_with(EMPTY_NIGHT)])
 async def test_only_the_back_key_is_named_when_there_is_no_card(make_app):
     app = make_app()
