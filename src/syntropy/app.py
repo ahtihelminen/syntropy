@@ -17,7 +17,7 @@ from syntropy.approval import ApprovalCard
 from syntropy.client import Client
 from syntropy.commands import run_command
 from syntropy.header import Header
-from syntropy.lines import chat_line, working_text
+from syntropy.lines import chat_line, spinner_frame, working_text
 from syntropy.prompt_box import PromptBox
 from syntropy.session import Session
 from syntropy.status_bar import StatusBar, mode_hint
@@ -25,6 +25,13 @@ from syntropy.watch import DOWN_NOTICE, DOWN_TEXT, START, UP_NOTICE, next_state
 
 QUIT_WINDOW = 2.0
 NEXT_MODE ={"manual": "auto", "auto": "manual"}
+
+
+def tab_state(session):
+    """What the session's conversation is doing, to follow its name in the tab line."""
+    if session.busy:
+        return f" {spinner_frame(session.ticks)} {session.seconds_running}s"
+    return ""
 
 
 class SyntropyApp(App):
@@ -121,7 +128,8 @@ class SyntropyApp(App):
         tabs.display = len(self.sessions) > 1
         for number, (tab, session) in enumerate(zip(tabs.children, self.sessions, strict=False), 1):
             auto = " auto" * (session.mode == "auto")
-            tab.update(f"{number} {session.name}{auto}{' ●' * session.attention}")
+            dot = " ●" * session.attention
+            tab.update(f"{number} {session.name}{auto}{tab_state(session)}{dot}")
             tab.set_class(session is self.active, "active")
 
     def sync_busy(self):
@@ -132,6 +140,7 @@ class SyntropyApp(App):
         else:
             self.spinner.pause()
         self.show_working()
+        self.refresh_tabs()
 
     async def add_session(self, agent, name, folder=None):
         """Open a tab with its own conversation and start answering its prompts."""
@@ -238,14 +247,14 @@ class SyntropyApp(App):
     def tick_working(self):
         self.active.ticks += 1
         self.show_working()
+        self.refresh_tabs()
 
     def show_working(self):
         session = self.active
-        seconds = int(time.monotonic() - session.turn_started)
         step = session.step if self.focus_mode else ""  # with focus off the log shows every step
         # A loop, not query_one: the timer can fire at shutdown, after the line is removed.
         for working in self.query("#working"):
-            working.update(working_text(session.ticks, seconds, step))
+            working.update(working_text(session.ticks, session.seconds_running, step))
 
     def on_text_area_changed(self, changed):
         suggestions = self.query_one("#suggestions", OptionList)

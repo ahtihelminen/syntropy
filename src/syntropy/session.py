@@ -63,6 +63,10 @@ class Session:
     def active(self):
         return self.app.active is self
 
+    @property
+    def seconds_running(self):
+        return int(time.monotonic() - self.turn_started)
+
     def show(self, line):
         return self.log.mount(line)
 
