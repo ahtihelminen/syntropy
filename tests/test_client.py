@@ -209,6 +209,66 @@ async def test_job_runs_the_job_command_for_the_number_and_parses_its_output(env
     assert view == JOB
 
 
+def job_with(**values):
+    return {**JOB, "job": {**JOB["job"], **values}}
+
+
+def run_with(**values):
+    return {**JOB, "runs": [{**JOB["runs"][0], **values}]}
+
+
+def without(values, field):
+    return {key: value for key, value in values.items() if key != field}
+
+
+@pytest.mark.parametrize(
+    "view",
+    [
+        [],
+        without(JOB, "job"),
+        without(JOB, "runs"),
+        {**JOB, "job": None},
+        {**JOB, "runs": None},
+        {**JOB, "runs": {}},
+        {**JOB, "runs": ["implementer"]},
+        *[{**JOB, "job": without(JOB["job"], field)} for field in JOB["job"]],
+        *[{**JOB, "runs": [without(JOB["runs"][0], field)]} for field in JOB["runs"][0]],
+        job_with(stage=None),
+        job_with(phase=3),
+        job_with(last_error={}),
+        job_with(history="queued"),
+        job_with(history=[None]),
+        run_with(role=None),
+        run_with(status=1),
+        run_with(cost_usd="0.42"),
+        run_with(cost_usd=True),
+    ],
+)
+async def test_a_job_with_a_missing_or_wrong_value_raises_a_one_line_error(view):
+    runner = RecordingRunner(stdout=json.dumps(view))
+
+    with pytest.raises(ClientError, match="a job that could not be read") as error:
+        await Client(runner=runner, environ={}).job(231)
+
+    assert "\n" not in str(error.value)
+
+
+@pytest.mark.parametrize(
+    "view",
+    [
+        job_with(last_error=None, history=[]),
+        job_with(history=[{"phase": "queued", "at": None}]),
+        {**JOB, "runs": []},
+        run_with(cost_usd=None),
+        run_with(cost_usd=2),
+    ],
+)
+async def test_a_job_without_an_error_history_runs_or_cost_is_read(view):
+    runner = RecordingRunner(stdout=json.dumps(view))
+
+    assert await Client(runner=runner, environ={}).job(231) == view
+
+
 async def test_the_fake_client_and_the_real_client_return_the_same_items():
     text = FIXTURE.read_text()
     real = Client(runner=RecordingRunner(stdout=text), environ={})

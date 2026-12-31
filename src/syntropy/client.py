@@ -54,6 +54,28 @@ def parse_report(text):
     return night
 
 
+def parse_job(text):
+    view = json.loads(text)
+    job, runs = view["job"], view["runs"]
+    for field in ("stage", "phase"):
+        if not isinstance(job[field], str):
+            raise TypeError(f"{field} is not text")
+    if not isinstance(job["last_error"], str | None):
+        raise TypeError("last_error is not text")
+    history = job["history"]
+    if not isinstance(history, list) or not all(isinstance(entry, str | dict) for entry in history):
+        raise TypeError("history is not a list of entries")
+    if not isinstance(runs, list):
+        raise TypeError("runs is not a list")
+    for run in runs:
+        for field in ("role", "status"):
+            if not isinstance(run[field], str):
+                raise TypeError(f"{field} of a run is not text")
+        if type(run["cost_usd"]) not in (int, float, type(None)):
+            raise TypeError("cost_usd of a run is not a number")
+    return view
+
+
 class Client:
     def __init__(self, runner=run_command, environ=os.environ):
         self.runner = runner
@@ -73,7 +95,7 @@ class Client:
 
     async def job(self, number):
         args = [*self.command(JOB_ENV_VAR, JOB_COMMAND), str(number), "--json"]
-        return await self.read(args, json.loads, "a job")
+        return await self.read(args, parse_job, "a job")
 
     async def status(self, parse):
         args = self.command(STATUS_ENV_VAR, STATUS_COMMAND)
