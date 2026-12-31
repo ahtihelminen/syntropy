@@ -182,6 +182,33 @@ async def test_a_report_keeps_extra_fields_of_a_waiting_entry():
     assert read == night
 
 
+JOB = {
+    "job": {
+        "stage": "implement",
+        "phase": "handed_back",
+        "last_error": "gate failed",
+        "history": ["queued"],
+    },
+    "runs": [{"role": "implementer", "status": "failed", "cost_usd": 0.42}],
+}
+
+
+@pytest.mark.parametrize(
+    ("environ", "args"),
+    [
+        ({}, ["conveyor", "job", "231", "--json"]),
+        ({"SYNTROPY_JOB_COMMAND": "my-tool 'a b'"}, ["my-tool", "a b", "231", "--json"]),
+    ],
+)
+async def test_job_runs_the_job_command_for_the_number_and_parses_its_output(environ, args):
+    runner = RecordingRunner(stdout=json.dumps(JOB))
+
+    view = await Client(runner=runner, environ=environ).job(231)
+
+    assert runner.calls == [args]
+    assert view == JOB
+
+
 async def test_the_fake_client_and_the_real_client_return_the_same_items():
     text = FIXTURE.read_text()
     real = Client(runner=RecordingRunner(stdout=text), environ={})
