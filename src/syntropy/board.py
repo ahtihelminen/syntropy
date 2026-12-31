@@ -18,6 +18,8 @@ The input is a JSON list with one object per open issue:
 - Optional: epic (the item is a parent of others), a boolean, false when missing.
 - Optional: assignee and branch, strings, and labels, a list of strings, each
   empty when missing or null. The item view shows them.
+- Optional: excerpt, a string, the start of the item's description, empty when
+  missing or null. The item view shows it.
 - project is accepted and ignored, as is any other field.
 """
 
@@ -44,6 +46,7 @@ class Item:
     assignee: str
     labels: tuple[str, ...]
     branch: str
+    excerpt: str
 
     @property
     def ready(self):
@@ -72,6 +75,7 @@ def parse_items(text):
             assignee=entry.get("assignee") or "",
             labels=tuple(entry.get("labels") or ()),
             branch=entry.get("branch") or "",
+            excerpt=entry.get("excerpt") or "",
         )
         for entry in entries
     ]
