@@ -7,7 +7,7 @@ from textual.widgets import Static
 
 from syntropy import board
 
-KEYS = "esc back"
+KEYS = "enter start · esc back"
 EXCERPT_LENGTH = 300  # conveyor cuts the body here, so an excerpt this long has more to it
 
 
