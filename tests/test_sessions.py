@@ -892,6 +892,15 @@ async def test_switching_to_the_tab_on_screen_keeps_the_draft(key):
         assert app.query_one(PromptBox).text == "draft"
 
 
+async def test_switching_to_another_tab_and_back_keeps_the_draft():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        await type_line(pilot, "first")
+        await app.add_session(ScriptedAgent(), "CON-1")
+        await pilot.press(*"draft", "up", "alt+2", "alt+1", "down")
+        assert app.query_one(PromptBox).text == "draft"
+
+
 async def test_a_closed_items_history_is_there_when_it_is_opened_again():
     app = SyntropyApp(ScriptedAgent(), new_agent=lambda item: ScriptedAgent())
     async with app.run_test() as pilot:
