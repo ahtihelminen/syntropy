@@ -3,6 +3,13 @@
 from rich.cells import cell_len
 from textual.containers import Horizontal
 
+MODE_MEANINGS = {"manual": "you approve each change", "auto": "the agent goes on by itself"}
+
+
+def mode_hint(mode):
+    """What the mode does, then the keys: a narrow screen cuts the keys off first."""
+    return f"{MODE_MEANINGS[mode]} · shift+tab to switch · ctrl+c to stop, twice to quit"
+
 
 class StatusBar(Horizontal):
     """Shows the belt's full text when it fits beside the badge, else its short one."""
