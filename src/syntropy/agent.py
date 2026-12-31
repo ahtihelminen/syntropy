@@ -135,6 +135,9 @@ class ClaudeAgent:
                 if isinstance(message, StreamEvent):
                     if message.parent_tool_use_id:  # a subagent's, not part of the reply
                         continue
+                    if message.event.get("type") == "message_start" and streamed:  # cut off
+                        await events.put(SayEnd())
+                        streamed = ""
                     delta = message.event.get("delta", {})
                     if delta.get("type") == "text_delta":
                         streamed += delta["text"]
