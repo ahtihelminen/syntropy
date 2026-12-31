@@ -14,7 +14,13 @@ CARD_KEYS = "enter accept · s skip · d defer · n/p move"
 JOB_KEY = "o job"
 INBOX_STEP = "Accept it, or close it"
 BLOCKS = {"happened": "What happened", "why": "Why you", "next": "Next"}
-SENTENCES = {"handed_back": "The belt handed this back."}
+SENTENCES = {
+    "handed_back": "The belt handed this back.",
+    "awaiting_merge": "The change is waiting for your merge.",
+    "parked": "The belt set this aside.",
+    "on_hold": "The belt put this group on hold.",
+    "inbox": "This item arrived in the inbox.",
+}
 
 
 def line(name, text=""):
@@ -107,13 +113,14 @@ class MorningScreen(Screen):
         if not self.waiting:
             return
         card = self.waiting[self.position]
-        heading = [f"{self.position + 1} of {len(self.waiting)}", card["kind"].replace("_", " ")]
+        kind = card["kind"].replace("_", " ")
+        heading = [f"{self.position + 1} of {len(self.waiting)}", kind]
         if choice := self.app.morning_choices.get(card_id(card)):
             heading.append(choice)
         texts = {
             "card-position": " · ".join(heading),
             "card-name": f"{card['key']}  {card['title']}".rstrip(),
-            "card-happened": SENTENCES.get(card["kind"], ""),
+            "card-happened": SENTENCES.get(card["kind"], f"The belt marked this {kind}."),
             "card-why": card.get("reason", ""),
             "card-next": card["proposed_step"],
         }

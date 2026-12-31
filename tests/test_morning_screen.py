@@ -608,6 +608,29 @@ HELD_NIGHT = {**NIGHT, "waiting": [HELD_GROUP]}
 
 
 @pytest.mark.parametrize(
+    "kind, sentence",
+    [
+        ("awaiting_merge", "The change is waiting for your merge."),
+        ("parked", "The belt set this aside."),
+        ("on_hold", "The belt put this group on hold."),
+        ("some_new_kind", "The belt marked this some new kind."),
+    ],
+)
+async def test_what_happened_says_the_kind_in_a_sentence(kind, sentence):
+    app = app_with({**NIGHT, "waiting": [{**NIGHT["waiting"][0], "kind": kind}]})
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        assert shown(app, "card-happened") == sentence
+
+
+async def test_what_happened_says_an_inbox_item_is_in_the_inbox():
+    app = app_with(EMPTY_NIGHT, ISSUES)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        assert shown(app, "card-happened") == "This item arrived in the inbox."
+
+
+@pytest.mark.parametrize(
     "issues, name",
     [
         ([issue("CON-558", "Read the [bold] night", None)], "CON-558  Read the [bold] night"),
