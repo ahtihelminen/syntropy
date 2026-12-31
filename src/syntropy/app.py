@@ -28,6 +28,8 @@ NEXT_MODE ={"manual": "auto", "auto": "manual"}
 
 def tab_state(session):
     """What the session's conversation is doing, to follow its name in the tab line."""
+    if session.waiting_card():
+        return " waits for you"
     if session.busy:
         return f" {spinner_frame(session.ticks)} {session.seconds_running}s"
     return ""

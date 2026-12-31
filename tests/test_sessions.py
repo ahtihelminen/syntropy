@@ -572,6 +572,20 @@ async def test_the_tabs_keep_ticking_while_another_screen_hides_the_chat():
         assert not app.sessions[1].busy
 
 
+async def test_a_tab_with_an_unanswered_approval_card_says_it_waits_for_you():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        approval = Approval("Edit", "a.py", {})
+        await run_a_turn_in_a_second_tab(app, pilot, ScriptedAgent(approval))
+        assert tab_text(app, 1) == "2 CON-140 waits for you ●"
+        await pilot.press("alt+2")
+        assert tab_text(app, 1) == "2 CON-140 waits for you"
+        await pilot.press("y")
+        await pilot.pause()
+        await pilot.pause()
+        assert tab_text(app, 1) == "2 CON-140"
+
+
 async def test_the_operator_cannot_be_closed_and_another_session_can():
     app = SyntropyApp(ScriptedAgent())
     async with app.run_test() as pilot:
