@@ -132,8 +132,9 @@ class SyntropyApp(App):
             name = "op" if session is self.operator else name.rsplit("-", 1)[-1]
             auto = " »"
         auto = auto * (session.mode == "auto")
-        dot = " ●" * session.attention
-        return f"{number} {name}{auto}{tab_state(session)}{dot}"
+        state = tab_state(session)
+        dot = " ●" * (session.attention and not (short and state == " waits for you"))
+        return f"{number} {name}{auto}{state}{dot}"
 
     def refresh_tabs(self):
         # A loop, not query_one: the timer can fire at shutdown, after the line is removed.
