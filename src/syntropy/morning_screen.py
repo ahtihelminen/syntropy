@@ -174,7 +174,7 @@ class MorningScreen(Screen):
         self.app.push_screen(JobScreen(self.client, self.card_job(), key))
 
     def action_view_item(self):
-        self.app.push_screen(ItemScreen(self.card_item(), self.items))
+        self.app.push_screen(ItemScreen(self.card_item(), self.items, can_start=False))
 
     def action_choose(self, choice):
         """Mark the card and move to the next one still to decide, wrapping at the end."""

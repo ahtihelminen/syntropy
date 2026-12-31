@@ -1,4 +1,7 @@
-"""The item view: one open item, read only. Enter asks to start it, escape goes back."""
+"""The item view: one open item, read only. Escape goes back.
+
+Where the caller can start the item, enter asks to.
+"""
 
 from textual.binding import Binding
 from textual.containers import VerticalScroll
@@ -7,7 +10,8 @@ from textual.widgets import Static
 
 from syntropy import board
 
-KEYS = "enter start · esc back"
+BACK_KEY = "esc back"
+KEYS = f"enter start · {BACK_KEY}"
 EXCERPT_LENGTH = 300  # conveyor cuts the body here, so an excerpt this long has more to it
 
 
@@ -49,16 +53,20 @@ class ItemScreen(Screen):
         Binding("enter", "start", "start"),
     ]
 
-    def __init__(self, item, items):
+    def __init__(self, item, items, can_start=True):
         super().__init__()
         self.item = item
         self.items = items
+        self.can_start = can_start
 
     def compose(self):
         with VerticalScroll(id="item"):
             yield from item_lines(self.item, self.items)
         yield line("", "item-notice")
-        yield Static(KEYS, classes="key-hint", markup=False)
+        yield Static(KEYS if self.can_start else BACK_KEY, classes="key-hint", markup=False)
+
+    def check_action(self, action, parameters):
+        return self.can_start or action != "start"
 
     def action_start(self):
         if self.item.refusal:
