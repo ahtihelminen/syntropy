@@ -110,6 +110,28 @@ async def test_a_pasted_three_line_text_reaches_the_agent_with_all_three_lines(n
         assert app.query_one("PromptBox").content_region.height == 1
 
 
+async def test_ctrl_j_breaks_the_line_at_the_cursor_and_sends_nothing():
+    agent = ScriptedAgent()
+    app = SyntropyApp(agent)
+    async with app.run_test() as pilot:
+        await pilot.press(*"onetwo", "left", "left", "left", "ctrl+j")
+        await pilot.pause()
+        box = app.query_one("PromptBox")
+        assert box.text == "one\ntwo"
+        assert box.cursor_location == (1, 0)
+        assert agent.prompts == []
+        assert transcript(app) == []
+
+
+async def test_enter_sends_all_the_lines_typed_with_ctrl_j_as_one_prompt():
+    agent = ScriptedAgent()
+    app = SyntropyApp(agent)
+    async with app.run_test() as pilot:
+        await pilot.press(*"one", "ctrl+j", *"two", "ctrl+j", *"six", "enter")
+        await pilot.pause()
+        assert agent.prompts == ["one\ntwo\nsix"]
+
+
 @pytest.mark.parametrize("keys", [(), ("space", "space")])
 async def test_enter_on_an_empty_or_blank_box_sends_nothing(keys):
     agent = ScriptedAgent()

@@ -7,7 +7,7 @@ from textual.widgets import TextArea
 
 
 class PromptBox(TextArea):
-    """Keeps every line of what is typed or pasted, and `enter` sends it."""
+    """Keeps every line of what is typed or pasted. `ctrl+j` adds a line, and `enter` sends."""
 
     @dataclass
     class Submitted(Message):
@@ -64,3 +64,7 @@ class PromptBox(TextArea):
             event.prevent_default()
             self.browsed = None
             self.post_message(self.Submitted(self, self.text))
+        elif event.key == "ctrl+j":
+            event.stop()
+            event.prevent_default()
+            self.replace("\n", *self.selection, maintain_selection_offset=False)
