@@ -47,6 +47,7 @@ class Session:
         self.mode = "manual"
         self.prompts = asyncio.Queue()
         self.busy = False
+        self.has_run = False  # a turn, so that an idle tab can say it finished
         self.attention = False
         self.worker = None
         self.carry = None  # an item tab's command that tells a new conversation its item
@@ -135,6 +136,7 @@ class Session:
         self.unsent = False
         self.ticks = 0
         self.turn_started = time.monotonic()
+        self.has_run = True
         self.set_busy(True)
         reply = None  # the line that the next part of the text grows
         try:

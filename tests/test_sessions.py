@@ -559,6 +559,21 @@ async def test_a_tab_with_an_unanswered_card_says_it_waits_and_spins_again_once_
         assert re.fullmatch(rf"2 CON-140 [{WORKING_FRAMES}] \d+s", tab_text(app, 1))
 
 
+async def test_a_tab_says_finished_once_its_last_turn_has_ended_and_nothing_before_a_turn():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        _, gate = await start_a_turn(app, pilot)
+        await app.add_session(ScriptedAgent(), "CON-1")
+        gate.set()
+        await pilot.pause()
+        await pilot.pause()
+        tabs = [tab_text(app, index) for index in range(3)]
+        assert tabs == ["1 operator", "2 CON-140 finished", "3 CON-1"]
+        gate.clear()
+        await type_line(pilot, "more")
+        assert "finished" not in tab_text(app, 1)
+
+
 def watch_ticks(monkeypatch):
     """An event that each tick of the app's own spinner timer sets. Call before the app starts."""
     ticked = asyncio.Event()
@@ -634,7 +649,7 @@ async def test_the_spinner_stops_once_no_tab_is_running(monkeypatch):
         await pilot.pause()
         assert not session.busy
         assert calls[-1] == "pause"
-        assert tab_text(app, 1) == "2 CON-140 ●"
+        assert tab_text(app, 1) == "2 CON-140 finished ●"
 
 
 @pytest.mark.parametrize("closed_from", ["alt+1", "alt+2"], ids=["background", "on screen"])
