@@ -1,3 +1,5 @@
+import asyncio
+
 import pytest
 from test_chat import ScriptedAgent, transcript
 
@@ -84,9 +86,11 @@ async def test_typing_a_slash_lists_the_commands_and_filters_by_prefix():
 async def test_close_in_a_second_tab_removes_it_disconnects_its_agent_and_shows_the_operator():
     class Leaves(ScriptedAgent):
         left = False
+        disconnected = asyncio.Event()
 
         async def disconnect(self):
             self.left = True
+            self.disconnected.set()
 
     issue = Leaves()
     app = SyntropyApp(ScriptedAgent())
@@ -94,6 +98,7 @@ async def test_close_in_a_second_tab_removes_it_disconnects_its_agent_and_shows_
         await app.add_session(issue, "CON-140")
         await pilot.press("alt+2")
         await send(pilot, "/close")
+        await asyncio.wait_for(issue.disconnected.wait(), timeout=5)
         assert app.sessions == [app.operator]
         assert issue.left
         assert app.active is app.operator and app.operator.log.display
