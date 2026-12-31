@@ -61,6 +61,8 @@ class BoardScreen(Screen):
                     if item.blocked:
                         blockers = ", ".join(key for key in item.blocked_by if key in open_keys)
                         text += f"  ⊘ blocked by {blockers}"
+                    if item.blocks:
+                        text += f"  blocks {item.blocks}"
                     widgets.append(line(text, f"board-row {status_class}"))
         await self.query_one("#board").mount_all(widgets)
         self.cursor = 0
