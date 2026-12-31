@@ -10,6 +10,7 @@ from claude_agent_sdk import (
     TextBlock,
     ToolUseBlock,
 )
+from textual.widgets import Markdown
 
 from syntropy.agent import Approval, ClaudeAgent, Say, SayEnd, SayPart, session_file
 from syntropy.app import SyntropyApp
@@ -245,6 +246,29 @@ async def test_a_block_streamed_again_after_a_cut_off_stream_is_shown_once_on_it
     complete = AssistantMessage([TextBlock("Hello")], "model")
     agent = replying(start, text_delta("Hel"), start, text_delta("Hello"), complete)
     assert await anext_all(agent) == [SayPart("Hel"), SayEnd(), SayPart("Hello"), SayEnd()]
+
+
+def from_subagent(*blocks):
+    return AssistantMessage(list(blocks), "model", parent_tool_use_id="task-1")
+
+
+async def test_a_subagents_tool_step_does_not_split_the_reply_in_the_chat():
+    step = from_subagent(ToolUseBlock("2", "Read", {"file_path": "a.py"}))
+    complete = AssistantMessage([TextBlock("Hello")], "model")
+    app = SyntropyApp(replying(text_delta("Hel"), step, text_delta("lo"), complete))
+    async with app.run_test() as pilot:
+        await pilot.press(*"/focus", "enter")  # so that tool steps are shown
+        await pilot.press(*"hi", "enter")
+        await pilot.pause()
+        assert [reply.source for reply in app.query(Markdown)] == ["Hello"]
+        assert [str(line.render()) for line in app.query(".line.tool")] == ["· Read a.py"]
+
+
+async def test_a_subagents_complete_text_does_not_end_the_streamed_reply():
+    complete = AssistantMessage([TextBlock("Hello")], "model")
+    aside = from_subagent(TextBlock("found it"))
+    agent = replying(text_delta("Hel"), aside, text_delta("lo"), complete)
+    assert await anext_all(agent) == [SayPart("Hel"), Say("found it"), SayPart("lo"), SayEnd()]
 
 
 def test_the_agent_asks_the_sdk_for_partial_messages():

@@ -42,6 +42,7 @@ class SayEnd:
 class UseTool:
     name: str
     summary: str
+    subagent: bool = False  # a subagent's step does not interrupt the reply
 
 
 @dataclass
@@ -143,15 +144,19 @@ class ClaudeAgent:
                         streamed += delta["text"]
                         await events.put(SayPart(delta["text"]))
                 elif isinstance(message, AssistantMessage):
+                    subagent = bool(message.parent_tool_use_id)
                     for block in message.content:
                         if isinstance(block, TextBlock):
+                            if subagent:
+                                await events.put(Say(block.text))
+                                continue
                             if streamed:
                                 await events.put(SayEnd())
                             if block.text != streamed:  # not the block that was just streamed
                                 await events.put(Say(block.text))
                             streamed = ""
                         elif isinstance(block, ToolUseBlock):
-                            await events.put(UseTool(block.name, summarize(block.input)))
+                            await events.put(UseTool(block.name, summarize(block.input), subagent))
                 elif isinstance(message, ResultMessage):
                     self.remember(message.session_id)
         finally:
