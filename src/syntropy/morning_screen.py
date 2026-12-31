@@ -9,10 +9,15 @@ from syntropy.client import ClientError
 READING = "Reading the night…"
 BACK_KEY = "esc back"
 CARD_KEYS = f"enter accept · s skip · d defer · n/p move · {BACK_KEY}"
+INBOX_STEP = "Accept it, or close it"
 
 
 def line(name, text=""):
     return Static(text, id=name, markup=False)
+
+
+def inbox_card(item):
+    return {"key": item.key, "title": item.title, "kind": "inbox", "proposed_step": INBOX_STEP}
 
 
 class MorningScreen(Screen):
@@ -54,11 +59,14 @@ class MorningScreen(Screen):
 
     async def read_night(self):
         try:
-            self.night = await self.client.report()
+            night = await self.client.report()
+            items = await self.client.items()
         except ClientError as error:
             self.message = " ".join(str(error).split())
         else:
-            self.waiting = self.night["waiting"]
+            self.night = night
+            inbox = [inbox_card(item) for item in items if item.status_role == "inbox"]
+            self.waiting = night["waiting"] + inbox
         await self.recompose()
         if self.night:
             self.show_card()
@@ -79,7 +87,7 @@ class MorningScreen(Screen):
         texts = {
             "card-position": " · ".join(heading),
             "card-name": f"{card['key']}  {card['title']}",
-            "card-why": f"Why you: {card['reason']}",
+            "card-why": f"Why you: {card['reason']}" if "reason" in card else "",
             "card-proposed": f"Proposed: {card['proposed_step']}",
         }
         for name, text in texts.items():
@@ -96,10 +104,10 @@ class MorningScreen(Screen):
         if choice == "accepted" and self.position not in self.handed_over:
             self.handed_over.add(self.position)
             card = self.waiting[self.position]
+            why = f"Why it waits for me: {card['reason']} " if "reason" in card else ""
             self.app.prompts.put_nowait(
                 f"Carry out the proposed step for {card['key']}. "
-                f"Why it waits for me: {card['reason']} "
-                f"Proposed step: {card['proposed_step']}"
+                f"{why}Proposed step: {card['proposed_step']}"
             )
         count = len(self.waiting)
         after = ((self.position + step) % count for step in range(1, count))
