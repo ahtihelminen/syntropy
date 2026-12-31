@@ -59,10 +59,10 @@ async def test_morning_shows_the_first_card_of_the_night():
         assert screen_text(app).splitlines() == [
             "37 runs · $18.40",
             "Handed back",
-            "1 of 3",
             "CON-380  Keep the log open across restarts",
             "Why you: The gate failed twice on [/test_log].",
             "Proposed: Narrow the item to the [bold] writer and queue it again.",
+            "1 of 3",
             "3 still to decide",
             "4 merged · 0 in the inbox",
             "enter accept · s skip · d defer · n/p move · o job · esc back",
@@ -684,6 +684,18 @@ async def test_each_card_opens_with_a_headline_in_the_colour_of_its_kind():
         assert headlines == ["Handed back", "Awaiting merge", "Parked", "On hold", "Inbox"]
         assert len(set(colours)) == 5
         assert name.styles.color not in colours
+
+
+async def test_the_place_in_the_queue_and_the_choice_show_below_the_card():
+    app = app_with(night_with_change(12))
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("s")
+        proposed = app.screen.query_one("#card-proposed")
+        place = app.screen.query_one("#card-position")
+        assert str(place.render()) == "1 of 1 · skipped"
+        assert place.region.y >= proposed.region.bottom
+        assert place.region.bottom <= app.screen.query_one("#still-to-decide").region.y
 
 
 @pytest.mark.parametrize("make_app", [failing_app, lambda: app_with(EMPTY_NIGHT)])
