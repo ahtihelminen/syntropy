@@ -94,9 +94,12 @@ class Client:
         """The one place a command is chosen: the environment variable, else the default."""
         override = self.environ.get(env_var)
         try:
-            return shlex.split(override) if override else list(default)
+            args = shlex.split(override) if override else list(default)
         except ValueError as error:
             raise ClientError(f"{env_var} could not be split: {error}") from error
+        if not args:
+            raise ClientError(f"{env_var} holds no command")
+        return args
 
     async def items(self):
         return await self.read(self.command(), parse_items, "items")
