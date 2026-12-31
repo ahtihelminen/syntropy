@@ -12,7 +12,7 @@ STATUS_CLASSES = 6
 READING = "Reading the board…"
 EMPTY_BOARD = "Nothing is open."
 NOTHING_READY = "Nothing is ready to start."
-KEYS = "↑/↓ move · enter start · esc back"
+KEYS = "↑/↓ move · enter start · r ready · esc back"
 
 
 def line(text, classes, name=None):
@@ -91,12 +91,15 @@ class BoardScreen(Screen):
                     widgets.append(line(text, f"board-row {status_class}", item.key))
         if not listed:
             widgets = [line(NOTHING_READY, "board-message")]
+        rows = self.rows()
+        highlighted = rows[self.cursor].name if rows else None
         view = self.query_one("#board")
         # Locked, so that a key pressed during the first listing cannot list the rows twice.
         async with view.batch():
             await view.remove_children()
             await view.mount_all(widgets)
-        self.cursor = 0
+        keys = [row.name for row in self.rows()]
+        self.cursor = keys.index(highlighted) if highlighted in keys else 0
         self.show_cursor()
 
     def rows(self):
