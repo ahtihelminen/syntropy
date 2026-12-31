@@ -13,17 +13,18 @@ from syntropy.client import run_command
 UNKNOWN = "belt ?"
 
 
-def belt_text(status, short=False):
+def belt_text(status, short=False, free_count=True):
     """One short text for the parsed status: lanes, jobs waiting for you, and a tripped breaker.
 
-    The short form counts the busy lanes instead of listing them.
+    The short form counts the busy lanes instead of listing them. Without the free count it is
+    shorter still.
     """
     lanes = [lane for project in status["belt"] for lane in project["lanes"]]
     busy = [f"{lane['subject']} {lane['stage']}" for lane in lanes if lane["subject"]]
     free = len(lanes) - len(busy)
     if busy:
         parts = [f"belt {len(busy)} busy" if short else "belt " + ", ".join(busy)]
-        if free:
+        if free and free_count:
             parts.append(f"{free} free")
     else:
         parts = ["belt free"]
@@ -53,6 +54,7 @@ class Result:
     text: str
     kind: str
     short: str | None = None  # for a screen too narrow for the text
+    shortest: str | None = None  # for a screen too narrow for the short one
 
 
 @dataclass(frozen=True)
@@ -116,14 +118,15 @@ class Watch:
         try:
             status = json.loads(stdout)
             text, short = belt_text(status), belt_text(status, short=True)
+            shortest = belt_text(status, short=True, free_count=False)
         except (ValueError, KeyError, TypeError, AttributeError):
             return Result(UNKNOWN, "unreadable")
         last_poll = parse_time(status.get("last_poll"))
         if last_poll is None:
-            return Result(text, "unfielded", short)
+            return Result(text, "unfielded", short, shortest)
         if self.clock() - last_poll > STALE_AFTER:
-            return Result(text, "stale", short)
-        return Result(text, "ok", short)
+            return Result(text, "stale", short, shortest)
+        return Result(text, "ok", short, shortest)
 
     async def text(self):
         """The belt text, or `belt ?` when the command fails or prints something unreadable."""

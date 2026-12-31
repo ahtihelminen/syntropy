@@ -196,8 +196,8 @@ class SyntropyApp(App):
         result = await self.belt.poll()
         self.belt_state, transition = next_state(self.belt_state, result)
         down = self.belt_state.name == "down"
-        text = DOWN_TEXT if down else result.text
-        self.status_bar.show_belt(text, text if down else result.short or text)
+        forms = [DOWN_TEXT] if down else [result.text, result.short, result.shortest]
+        self.status_bar.show_belt(*filter(None, forms))
         self.belt_segment.set_class(down, "down")
         if transition == "down":
             self.operator.show(chat_line("error", DOWN_NOTICE))

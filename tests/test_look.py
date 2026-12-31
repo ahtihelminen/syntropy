@@ -157,6 +157,30 @@ async def test_the_meaning_of_each_mode_is_wholly_visible_beside_the_belt(belt_s
             await pilot.pause()
 
 
+async def test_the_waiting_count_and_breaker_leave_the_meaning_of_each_mode_whole():
+    lanes = [
+        lane(1, "CON-151", "implement", "running"),
+        lane(2, "CON-152", "implement", "running"),
+        lane(3),
+        lane(4),
+    ]
+    belt_status = status(("syntropy", lanes), breaker="BREAKER TRIPPED")
+    belt_status["belt"][0]["waiting"] = [{}, {}, {}]
+    watch = Watch(Runner(belt_status), environ={})
+    app = SyntropyApp(ScriptedAgent(), belt=watch, belt_interval=3600)
+    async with app.run_test(size=(80, 24)) as pilot:
+        await pilot.pause()
+        hint, belt = app.query_one("#mode-hint"), app.query_one("#belt")
+        for meaning in ["you approve each change", "the agent goes on by itself"]:
+            assert meaning in hint.render_line(0).text
+            text = str(belt.render())
+            assert "3 for you" in text and "breaker" in text
+            assert belt.region.width == len(text)
+            assert app.screen.region.contains_region(belt.region)
+            await pilot.press("shift+tab")
+            await pilot.pause()
+
+
 def test_the_stylesheet_holds_no_hex_colours():
     stylesheet = Path(syntropy.__file__).parent / "app.tcss"
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b\s*[;%]", stylesheet.read_text())
