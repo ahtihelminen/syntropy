@@ -84,31 +84,20 @@ async def test_a_group_whose_parent_is_not_listed_is_headed_by_its_key_alone():
         assert board_texts(app, ".board-group") == ["AB-9", "no group"]
 
 
-async def test_blocked_items_show_the_blocked_marker_and_blocker_keys():
-    app = SyntropyApp(ScriptedAgent(), client=FakeClient(FIXTURE))
-    async with app.run_test() as pilot:
-        await open_board(pilot)
-        rows = {text.split()[0]: text for text in board_texts(app, ".board-row")}
-        assert "blocked" in rows["AB-2"] and "AB-1" in rows["AB-2"]
-        assert "blocked" not in rows["AB-4"] and "AB-0" not in rows["AB-4"]
-        assert "blocked" not in rows["AB-1"]
-        assert "blocked" not in rows["AB-5"]
-
-
-async def test_a_row_says_how_many_items_it_blocks():
-    entry = {"title": "t", "status": "Open", "group": ""}
-    items = [
-        {**entry, "key": "AB-1"},
-        {**entry, "key": "AB-2", "blocked_by": ["AB-1"]},
-        {**entry, "key": "AB-3", "blocked_by": ["AB-1"]},
-    ]
-    app = SyntropyApp(ScriptedAgent(), client=FakeClient(json.dumps(items)))
+async def test_a_row_marks_blocked_and_blocking_with_one_character_each():
+    app = app_with_items(
+        {"key": "AB-1"},
+        {"key": "AB-2", "blocked_by": ["AB-1"]},
+        {"key": "AB-3", "blocked_by": ["AB-2"]},
+        {"key": "AB-4", "blocked_by": ["AB-0"]},
+    )
     async with app.run_test() as pilot:
         await open_board(pilot)
         assert board_texts(app, ".board-row") == [
-            "AB-1 t  blocks 2",
-            "AB-2 t  ⊘ blocked by AB-1",
-            "AB-3 t  ⊘ blocked by AB-1",
+            "AB-1 t  →",
+            "AB-2 t  ⊘  →",
+            "AB-3 t  ⊘",
+            "AB-4 t",
         ]
 
 

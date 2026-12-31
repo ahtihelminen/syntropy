@@ -14,6 +14,8 @@ READING = "Reading the board…"
 EMPTY_BOARD = "Nothing is open."
 NOTHING_READY = "Nothing is ready to start."
 KEYS = "↑/↓ move · enter start · v view · r ready · esc back"
+BLOCKED = "⊘"
+BLOCKING = "→"
 
 
 def line(text, classes, name=None):
@@ -67,7 +69,6 @@ class BoardScreen(Screen):
         await self.show_items()
 
     async def show_items(self):
-        open_keys = {item.key for item in self.items}
         titles = {item.key: item.title for item in self.items}
         listed = [item for item in self.items if item.ready or not self.ready_only]
         widgets = []
@@ -86,10 +87,9 @@ class BoardScreen(Screen):
                     elif item.agent:
                         text += "  for the belt"
                     if item.blocked:
-                        blockers = ", ".join(key for key in item.blocked_by if key in open_keys)
-                        text += f"  ⊘ blocked by {blockers}"
+                        text += f"  {BLOCKED}"
                     if item.blocks:
-                        text += f"  blocks {item.blocks}"
+                        text += f"  {BLOCKING}"
                     widgets.append(line(text, f"board-row {status_class}", item.key))
         if not listed:
             widgets = [line(NOTHING_READY, "board-message")]
