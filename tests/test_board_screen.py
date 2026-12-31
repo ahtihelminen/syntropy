@@ -1,3 +1,4 @@
+import asyncio
 import json
 import re
 from pathlib import Path
@@ -337,6 +338,49 @@ async def test_enter_on_an_empty_or_failed_board_does_nothing(client):
         assert isinstance(app.screen, BoardScreen)
         assert len(app.sessions) == 1 and not made
         assert app.operator.agent.prompts == []
+
+
+async def test_the_board_says_it_is_reading_until_the_items_arrive():
+    arrived = asyncio.Event()
+
+    async def slow(args):
+        await arrived.wait()
+        return 0, FIXTURE, ""
+
+    app = SyntropyApp(ScriptedAgent(), client=Client(runner=slow, environ={}))
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        assert board_texts(app, ".board-message") == ["Reading the board…"]
+        arrived.set()
+        await pilot.pause()
+        assert not app.screen.query(".board-message")
+        assert app.screen.query(".board-row")
+
+
+async def test_escape_leaves_while_the_items_are_still_being_read_and_they_arrive_harmlessly():
+    arrived = asyncio.Event()
+    gave_up = []
+
+    async def slow(args):
+        # Bounded, so that a board which blocks on the command fails instead of hanging.
+        try:
+            await asyncio.wait_for(arrived.wait(), 5)
+        except TimeoutError:
+            gave_up.append(args)
+            raise
+        return 0, FIXTURE, ""
+
+    app = SyntropyApp(ScriptedAgent(), client=Client(runner=slow, environ={}))
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await pilot.press("escape")
+        await pilot.pause()
+        assert not isinstance(app.screen, BoardScreen)
+        assert not gave_up
+        arrived.set()
+        await pilot.pause()
+        assert app.is_running
+        assert not isinstance(app.screen, BoardScreen)
 
 
 def test_the_board_screen_holds_no_style_literals():
