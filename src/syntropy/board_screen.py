@@ -11,6 +11,7 @@ from syntropy.client import ClientError
 STATUS_CLASSES = 6
 READING = "Reading the board…"
 EMPTY_BOARD = "Nothing is open."
+NOTHING_READY = "Nothing is ready to start."
 KEYS = "↑/↓ move · enter start · esc back"
 
 
@@ -88,6 +89,8 @@ class BoardScreen(Screen):
                     if item.blocks:
                         text += f"  blocks {item.blocks}"
                     widgets.append(line(text, f"board-row {status_class}", item.key))
+        if not listed:
+            widgets = [line(NOTHING_READY, "board-message")]
         view = self.query_one("#board")
         # Locked, so that a key pressed during the first listing cannot list the rows twice.
         async with view.batch():
