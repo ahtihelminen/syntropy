@@ -24,12 +24,15 @@ class BoardScreen(Screen):
         Binding("down,j", "next", "next", show=False),
         Binding("up,k", "previous", "previous", show=False),
         Binding("enter", "start", "start"),
+        Binding("r", "toggle_ready", "ready"),
     ]
 
     def __init__(self, client):
         super().__init__()
         self.client = client
         self.cursor = 0
+        self.items = []
+        self.ready_only = False
         self.held_keys = set()
         self.epic_keys = set()
 
@@ -55,12 +58,17 @@ class BoardScreen(Screen):
         if not items:
             await self.query_one("#board").mount(line(EMPTY_BOARD, "board-message"))
             return
-        open_keys = {item.key for item in items}
+        self.items = items
         self.held_keys = {item.key for item in items if item.held}
         self.epic_keys = {item.key for item in items if item.epic}
-        titles = {item.key: item.title for item in items}
+        await self.show_items()
+
+    async def show_items(self):
+        open_keys = {item.key for item in self.items}
+        titles = {item.key: item.title for item in self.items}
+        listed = [item for item in self.items if item.ready or not self.ready_only]
         widgets = []
-        for position, (status, groups) in enumerate(board.group_items(items)):
+        for position, (status, groups) in enumerate(board.group_items(listed)):
             status_class = f"status-{position % STATUS_CLASSES}"
             widgets.append(line(status, f"board-heading {status_class}"))
             for group, group_rows in groups:
@@ -80,7 +88,11 @@ class BoardScreen(Screen):
                     if item.blocks:
                         text += f"  blocks {item.blocks}"
                     widgets.append(line(text, f"board-row {status_class}", item.key))
-        await self.query_one("#board").mount_all(widgets)
+        view = self.query_one("#board")
+        # Locked, so that a key pressed during the first listing cannot list the rows twice.
+        async with view.batch():
+            await view.remove_children()
+            await view.mount_all(widgets)
         self.cursor = 0
         self.show_cursor()
 
@@ -118,6 +130,13 @@ class BoardScreen(Screen):
             return
         self.app.pop_screen()
         self.app.call_later(self.app.open_item, key)
+
+    async def action_toggle_ready(self):
+        self.ready_only = not self.ready_only
+        # Before the items arrive, or on an empty board, the message stays.
+        if self.items:
+            self.say("")
+            await self.show_items()
 
     def action_next(self):
         self.move(1)

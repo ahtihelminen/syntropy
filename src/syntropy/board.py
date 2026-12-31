@@ -40,6 +40,11 @@ class Item:
     status_role: str
     epic: bool
 
+    @property
+    def ready(self):
+        """Whether the person can start it: nothing blocks it and it is not the belt's."""
+        return not (self.blocked or self.held or self.agent or self.epic)
+
 
 def parse_items(text):
     """Read the JSON text into items, in the order given."""

@@ -379,6 +379,29 @@ async def test_enter_on_an_epic_opens_no_tab_and_says_to_pick_one_of_its_items()
         assert app.operator.agent.prompts == []
 
 
+def app_with_items(*entries):
+    items = [{"title": "t", "status": "Open", "group": "", **entry} for entry in entries]
+    return SyntropyApp(ScriptedAgent(), client=FakeClient(json.dumps(items)))
+
+
+async def test_r_hides_the_items_that_are_not_ready_and_r_again_brings_them_back():
+    app = app_with_items(
+        {"key": "AB-1"},
+        {"key": "AB-2", "blocked_by": ["AB-1"]},
+        {"key": "AB-3", "held": True},
+        {"key": "AB-4", "agent": True},
+        {"key": "AB-5", "epic": True},
+        {"key": "AB-6", "blocked_by": ["AB-0"]},
+    )
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        everything = board_texts(app, ".board-row")
+        await pilot.press("r")
+        assert row_keys(app) == ["AB-1", "AB-6"]
+        await pilot.press("r")
+        assert board_texts(app, ".board-row") == everything
+
+
 @pytest.mark.parametrize("client", [FakeClient("[]"), FailingClient()], ids=["empty", "failed"])
 async def test_enter_on_an_empty_or_failed_board_does_nothing(client):
     made = []
