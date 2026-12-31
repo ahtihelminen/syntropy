@@ -63,7 +63,7 @@ async def test_morning_shows_the_first_card_of_the_night():
             "Why you: The gate failed twice on [/test_log].",
             "Proposed: Narrow the item to the [bold] writer and queue it again.",
             "3 still to decide",
-            "4 merged",
+            "4 merged · 0 in the inbox",
             "enter accept · s skip · d defer · n/p move · esc back",
         ]
 
@@ -223,7 +223,14 @@ async def test_a_night_with_nothing_waiting_shows_a_clear_queue():
     async with app.run_test() as pilot:
         await open_morning(pilot)
         assert shown(app, "still-to-decide") == "Queue clear."
-        assert shown(app, "merged") == "4 merged"
+        assert shown(app, "merged") == "4 merged · 0 in the inbox"
+
+
+async def test_the_last_line_counts_the_inbox_items():
+    app = app_with(NIGHT, ISSUES)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        assert shown(app, "merged") == "4 merged · 2 in the inbox"
 
 
 def issue(key, title, status_role):
