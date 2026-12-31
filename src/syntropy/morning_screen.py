@@ -106,7 +106,7 @@ class MorningScreen(Screen):
             self.handed_over.add(self.position)
             card = self.waiting[self.position]
             why = f"Why it waits for me: {card['reason']} " if "reason" in card else ""
-            self.app.prompts.put_nowait(
+            self.app.operator.prompts.put_nowait(
                 f"Carry out the proposed step for {card['key']}. "
                 f"{why}Proposed step: {card['proposed_step']}"
             )
