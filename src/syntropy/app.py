@@ -124,18 +124,19 @@ class SyntropyApp(App):
         self.status_bar.fit_belt()
 
     def refresh_tabs(self):
-        tabs = self.query_one("#tabs")
-        tabs.display = len(self.sessions) > 1
-        for number, (tab, session) in enumerate(zip(tabs.children, self.sessions, strict=False), 1):
-            auto = " auto" * (session.mode == "auto")
-            dot = " ●" * session.attention
-            tab.update(f"{number} {session.name}{auto}{tab_state(session)}{dot}")
-            tab.set_class(session is self.active, "active")
+        # A loop, not query_one: the timer can fire at shutdown, after the line is removed.
+        for tabs in self.query("#tabs"):
+            tabs.display = len(self.sessions) > 1
+            pairs = zip(tabs.children, self.sessions, strict=False)
+            for number, (tab, session) in enumerate(pairs, 1):
+                auto = " auto" * (session.mode == "auto")
+                dot = " ●" * session.attention
+                tab.update(f"{number} {session.name}{auto}{tab_state(session)}{dot}")
+                tab.set_class(session is self.active, "active")
 
     def sync_busy(self):
-        busy = self.active.busy
-        self.set_class(busy, "busy")
-        if busy:
+        self.set_class(self.active.busy, "busy")
+        if any(session.busy for session in self.sessions):
             self.spinner.resume()
         else:
             self.spinner.pause()
@@ -245,7 +246,8 @@ class SyntropyApp(App):
             self.operator.show(chat_line("notice", UP_NOTICE))
 
     def tick_working(self):
-        self.active.ticks += 1
+        for session in self.sessions:
+            session.ticks += session.busy
         self.show_working()
         self.refresh_tabs()
 

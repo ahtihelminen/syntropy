@@ -10,6 +10,7 @@ from claude_agent_sdk import ResultError
 from test_agent import SdkClient
 from test_chat import ScriptedAgent, transcript
 from test_main import start
+from textual.screen import Screen
 
 from syntropy.agent import Approval, ClaudeAgent, Say, session_file
 from syntropy.app import SyntropyApp
@@ -537,6 +538,56 @@ async def test_a_tab_whose_turn_is_running_shows_a_moving_spinner_and_the_second
         assert re.fullmatch(running, first) and re.fullmatch(running, second)
         assert first != second
         assert tab_text(app, 0) == "1 operator"
+
+
+def watch_ticks(monkeypatch):
+    """An event that each tick of the app's own spinner timer sets. Call before the app starts."""
+    ticked = asyncio.Event()
+    tick = SyntropyApp.tick_working
+
+    def watched_tick(app):
+        tick(app)
+        ticked.set()
+
+    monkeypatch.setattr(SyntropyApp, "tick_working", watched_tick)
+    return ticked
+
+
+async def next_tick(ticked):
+    ticked.clear()
+    await asyncio.wait_for(ticked.wait(), 5)
+
+
+async def test_a_background_tab_moves_on_its_own(monkeypatch):
+    ticked = watch_ticks(monkeypatch)
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        await start_a_turn(app, pilot)
+        await pilot.press("alt+1")
+        first = tab_text(app, 1)
+        await next_tick(ticked)
+        assert tab_text(app, 1) != first
+
+
+async def test_a_background_tab_moves_on_its_own_while_another_screen_is_open(monkeypatch):
+    ticked = watch_ticks(monkeypatch)
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        await start_a_turn(app, pilot)
+        await pilot.press("alt+1")
+        tab = app.query_one("#tabs").children[1]
+        await app.push_screen(Screen())
+        first = str(tab.render())
+        await next_tick(ticked)
+        assert str(tab.render()) != first
+
+
+async def test_a_tick_without_a_tab_line_does_nothing():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test():
+        # As at shutdown: the chat screen loses its widgets while the timer can still fire.
+        await app.query_one("#tabs").remove()
+        app.tick_working()
 
 
 async def test_the_operator_cannot_be_closed_and_another_session_can():
