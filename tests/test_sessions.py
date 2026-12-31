@@ -62,6 +62,75 @@ async def test_opening_an_item_with_no_remembered_id_starts_fresh_and_sends_carr
         assert client.queries == ["/conveyor:carry CON-2"]
 
 
+async def test_a_new_items_carry_that_could_not_connect_is_sent_ahead_of_the_next_prompt(
+    tmp_path, monkeypatch
+):
+    failures = [ConnectionError("no network")]
+
+    class FailsOnce(SdkClient):
+        async def connect(self):
+            if failures:
+                raise failures.pop()
+            await super().connect()
+
+    app = app_started_with(monkeypatch, tmp_path)
+    monkeypatch.setattr("syntropy.agent.ClaudeSDKClient", FailsOnce)
+    async with app.run_test() as pilot:
+        await open_item(app, pilot, "CON-1")
+        await type_line(pilot, "hello")
+        assert app.active.agent.client.queries == ["/conveyor:carry CON-1", "hello"]
+
+
+async def test_a_new_items_carry_whose_query_failed_is_sent_ahead_of_the_next_prompt(
+    tmp_path, monkeypatch
+):
+    failures = [ConnectionError("the process died")]
+
+    class FailsTheFirstQuery(SdkClient):
+        async def query(self, prompt):
+            if failures:
+                raise failures.pop()
+            await super().query(prompt)
+
+    app = app_started_with(monkeypatch, tmp_path)
+    monkeypatch.setattr("syntropy.agent.ClaudeSDKClient", FailsTheFirstQuery)
+    async with app.run_test() as pilot:
+        await open_item(app, pilot, "CON-1")
+        await type_line(pilot, "hello")
+        assert app.active.agent.client.queries == ["/conveyor:carry CON-1", "hello"]
+
+
+async def test_escape_while_a_new_item_connects_leaves_the_carry_still_to_send(
+    tmp_path, monkeypatch
+):
+    connected = asyncio.Event()
+
+    class SlowToConnect(SdkClient):
+        async def connect(self):
+            await connected.wait()
+            await super().connect()
+
+    app = app_started_with(monkeypatch, tmp_path)
+    monkeypatch.setattr("syntropy.agent.ClaudeSDKClient", SlowToConnect)
+    async with app.run_test() as pilot:
+        client = await open_item(app, pilot, "CON-1")
+        await pilot.press("escape")
+        connected.set()
+        await pilot.pause()
+        await pilot.pause()
+        assert client.queries == []
+        await type_line(pilot, "hello")
+        assert client.queries == ["/conveyor:carry CON-1", "hello"]
+
+
+async def test_a_new_items_carry_that_got_through_is_sent_only_once(tmp_path, monkeypatch):
+    app = app_started_with(monkeypatch, tmp_path)
+    async with app.run_test() as pilot:
+        client = await open_item(app, pilot, "CON-1")
+        await type_line(pilot, "hello")
+        assert client.queries == ["/conveyor:carry CON-1", "hello"]
+
+
 async def test_the_new_flag_leaves_an_items_conversation_fresh(tmp_path, monkeypatch):
     app = app_started_with(monkeypatch, tmp_path, "--new")
     remembered = session_file(Path.cwd(), "CON-1")

@@ -153,9 +153,9 @@ class SyntropyApp(App):
         if session.agent.continues_conversation:
             session.show(chat_line("notice", "continuing this item's conversation"))
             session.unchecked = True
-            session.prompts.put_nowait(None)  # connect now, to learn whether it is still there
         else:
-            session.prompts.put_nowait(session.carry)
+            session.carry_due = True
+        session.prompts.put_nowait(None)  # connect now: to check the old one, or to send the carry
 
     def switch_to(self, index):
         if not 0 <= index < len(self.sessions):
