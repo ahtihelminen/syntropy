@@ -97,8 +97,9 @@ class Session:
                             reply = None
                         case Say(text):
                             self.show(Markdown(text, classes="line agent"))
-                        case UseTool(name, summary):
-                            reply = None
+                        case UseTool(name, summary, subagent):
+                            if not subagent:
+                                reply = None
                             self.step = " ".join(f"{name} {summary}".split())
                             self.app.show_working()
                             self.show_step(chat_line("tool", f"· {name} {summary}"))
