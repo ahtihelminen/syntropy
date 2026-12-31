@@ -205,6 +205,20 @@ async def test_an_override_that_cannot_be_split_is_a_failed_poll():
     assert await watch.poll() == Result("belt ?", "failed")
 
 
+async def test_an_override_of_only_whitespace_is_a_failed_poll():
+    watch = Watch(environ={ENV_VAR: " "})
+
+    assert await watch.poll() == Result("belt ?", "failed")
+
+
+async def test_an_empty_override_uses_the_default_command():
+    runner = Runner(BUSY)
+
+    await Watch(runner, environ={ENV_VAR: ""}).poll()
+
+    assert runner.calls == [DEFAULT_COMMAND]
+
+
 def notices(app):
     return [str(w.render()) for w in app.query(".line") if "belt" in str(w.render())]
 
