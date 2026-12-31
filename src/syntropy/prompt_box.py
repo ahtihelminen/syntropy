@@ -14,14 +14,29 @@ class PromptBox(TextArea):
         prompt_box: "PromptBox"
         text: str
 
-    place = 0  # how many sent prompts back `up` has gone
+    # While the arrows browse: the sent prompts and then what was being typed, with any edits.
+    browsed = None
+    place = 0  # the line of `browsed` that is in the box
+
+    def recall(self, step):
+        """Show the older (-1) or newer (1) line. False if there is none."""
+        lines = self.browsed or [*self.app.sent, self.text]
+        place = self.place if self.browsed else len(lines) - 1
+        if not 0 <= place + step < len(lines):
+            return False
+        lines[place] = self.text
+        self.browsed, self.place = lines, place + step
+        self.text = lines[self.place]
+        self.move_cursor(self.document.end)
+        return True
 
     def action_cursor_up(self, select=False):
-        sent = self.app.sent
-        if self.place < len(sent):
-            self.place += 1
-            self.text = sent[-self.place]
-            self.move_cursor(self.document.end)
+        if not self.recall(-1):
+            super().action_cursor_up(select)
+
+    def action_cursor_down(self, select=False):
+        if not self.recall(1):
+            super().action_cursor_down(select)
 
     def check_action(self, action, parameters):
         # pageup and pagedown page the chat above the box, not the box itself.
@@ -32,5 +47,5 @@ class PromptBox(TextArea):
         if event.key == "enter":
             event.stop()
             event.prevent_default()
-            self.place = 0
+            self.browsed = None
             self.post_message(self.Submitted(self, self.text))
