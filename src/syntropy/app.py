@@ -246,7 +246,13 @@ class SyntropyApp(App):
             working.update(working_text(session.ticks, seconds, step))
         for card in self.query("#item-card"):
             card.display = session is not self.operator
-            card.update(f"{session.name} {session.title}")
+            if session.waiting_card():
+                state = "waits for you"
+            elif session.busy:
+                state = " · ".join(filter(None, [f"running {seconds}s", session.step]))
+            else:
+                state = "idle"
+            card.update(f"{session.name} {session.title}\n{state}")
 
     def on_text_area_changed(self, changed):
         suggestions = self.query_one("#suggestions", OptionList)

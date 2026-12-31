@@ -10,7 +10,7 @@ from test_agent import SdkClient
 from test_chat import ScriptedAgent, transcript
 from test_main import start
 
-from syntropy.agent import Approval, ClaudeAgent, Say, session_file
+from syntropy.agent import Approval, ClaudeAgent, Say, UseTool, session_file
 from syntropy.app import SyntropyApp
 from syntropy.board import parse_items
 from syntropy.prompt_box import PromptBox
@@ -488,6 +488,59 @@ async def test_a_tab_opened_from_the_board_has_the_items_title_on_its_card():
         await pilot.pause()
         await pilot.pause()
         assert card_text(app).splitlines()[0] == "AB-1 Draw the outline"
+
+
+def card_state(app):
+    return card_text(app).splitlines()[1]
+
+
+async def open_item_working_on(app, pilot, *prompt):
+    await app.open_item("CON-1", "Draw the outline")
+    await type_line(pilot, *prompt)
+
+
+async def test_an_item_card_says_idle_when_nothing_runs():
+    app = SyntropyApp(ScriptedAgent(), new_agent=lambda item: ScriptedAgent(Say("done")))
+    async with app.run_test() as pilot:
+        await open_item_working_on(app, pilot, "go")
+        assert card_state(app) == "idle"
+
+
+async def test_an_item_card_says_running_with_the_seconds_and_the_latest_tool_call():
+    gate = asyncio.Event()
+    tools = UseTool("Read", "a.py"), UseTool("Bash", "make check")
+    agent = ScriptedAgent(*tools, gate=gate)
+    app = SyntropyApp(ScriptedAgent(), new_agent=lambda item: agent)
+    async with app.run_test() as pilot:
+        await open_item_working_on(app, pilot, "go")
+        app.active.turn_started -= 12
+        app.show_working()
+        assert card_state(app) == "running 12s · Read a.py"
+        gate.set()
+        await pilot.pause()
+        await pilot.pause()
+        assert card_state(app) == "idle"
+
+
+async def test_an_item_card_keeps_the_latest_tool_call_with_focus_off():
+    gate = asyncio.Event()
+    agent = ScriptedAgent(UseTool("Read", "a.py"), gate=gate)
+    app = SyntropyApp(ScriptedAgent(), new_agent=lambda item: agent)
+    async with app.run_test() as pilot:
+        app.focus_mode = False
+        await open_item_working_on(app, pilot, "go")
+        assert card_state(app).endswith("· Read a.py")
+        gate.set()
+
+
+async def test_an_item_card_says_waits_for_you_while_an_approval_is_open():
+    approval = Approval("Edit", "a.py", {})
+    app = SyntropyApp(ScriptedAgent(), new_agent=lambda item: ScriptedAgent(approval))
+    async with app.run_test() as pilot:
+        await open_item_working_on(app, pilot, "go")
+        assert card_state(app) == "waits for you"
+        await pilot.press("alt+1", "alt+2")
+        assert card_state(app) == "waits for you"
 
 
 async def test_a_prompt_typed_in_the_second_tab_reaches_only_its_agent():

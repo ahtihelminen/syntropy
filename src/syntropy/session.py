@@ -161,6 +161,7 @@ class Session:
                         if not subagent:
                             reply = None
                         self.show(ApprovalCard(event, self))
+                        self.app.show_working()
                         self.mark_attention()
                         if len(self.app.screen_stack) > 1:  # another screen hides the chat
                             self.app.notify(f"{self.name} waits for approval", markup=False)
