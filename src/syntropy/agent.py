@@ -83,26 +83,39 @@ class ClaudeAgent:
         self.client = ClaudeSDKClient(options)
         self.continues_conversation = not new_conversation
         self.connected = False
+        self.failed = False  # the last turn raised, so the client is not to be used again
         self.interrupt_requested = False
         self.mode = "manual"
         self.events = asyncio.Queue()
 
     async def ask(self, prompt):
         self.interrupt_requested = False
+        if self.failed:
+            await self.replace_client()
         if not self.connected:
             await self.client.connect()
             self.connected = True
             if self.interrupt_requested:
                 return
         events = self.events = asyncio.Queue()
-        await self.client.query(prompt)
-        reading = asyncio.create_task(self.read_response(events))
         try:
-            while (event := await events.get()) is not None:
-                yield event
-            await reading
-        finally:
-            reading.cancel()
+            await self.client.query(prompt)
+            reading = asyncio.create_task(self.read_response(events))
+            try:
+                while (event := await events.get()) is not None:
+                    yield event
+                await reading
+            finally:
+                reading.cancel()
+        except Exception:
+            self.connected = False
+            self.failed = True
+            raise
+
+    async def replace_client(self):
+        await self.client.disconnect()
+        self.client = ClaudeSDKClient(self.client.options)
+        self.failed = False
 
     async def read_response(self, events):
         """Feed the reply's events to `ask`, which the permission callback also feeds."""
@@ -148,7 +161,7 @@ class ClaudeAgent:
             self.interrupt_requested = True
 
     async def disconnect(self):
-        if self.connected:
+        if self.connected or self.failed:
             await self.client.disconnect()
 
     async def set_mode(self, mode):

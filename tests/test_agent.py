@@ -1,5 +1,6 @@
 import asyncio
 
+import pytest
 from claude_agent_sdk import (
     AssistantMessage,
     PermissionResultAllow,
@@ -210,3 +211,63 @@ async def test_an_interrupt_after_the_reply_ended_is_harmless():
     await agent.interrupt()
     assert len(await anext_all(agent)) == 1
     assert agent.client.queries == ["go", "go"]
+
+
+class SdkClient(StubClient):
+    """The SDK client as the agent builds it. Set `fails_in` to the call that is to raise."""
+
+    def __init__(self, options):
+        super().__init__()
+        self.options = options
+        self.connected = False
+        self.fails_in = None
+
+    async def connect(self):
+        self.connected = True
+
+    async def query(self, prompt):
+        if self.fails_in == "query":
+            raise ConnectionError("the process died")
+        await super().query(prompt)
+
+    async def receive_response(self):
+        if self.fails_in == "receive_response":
+            raise ConnectionError("the process died")
+        yield ResultMessage("success", 1, 1, False, 1, "session-1")
+
+
+@pytest.fixture
+def clients(monkeypatch):
+    """Every SDK client the agent builds, oldest first."""
+    built = []
+
+    def build(options):
+        built.append(SdkClient(options))
+        return built[-1]
+
+    monkeypatch.setattr("syntropy.agent.ClaudeSDKClient", build)
+    return built
+
+
+@pytest.mark.parametrize("failing_call", ["query", "receive_response"])
+async def test_the_ask_after_a_failed_turn_disconnects_the_old_client_and_connects_again(
+    clients, failing_call
+):
+    agent = ClaudeAgent("/project", new_conversation=True)
+    clients[0].fails_in = failing_call
+    with pytest.raises(ConnectionError):
+        await anext_all(agent)
+    await anext_all(agent)
+    old, new = clients
+    assert old.disconnected
+    assert new.connected
+    assert new.queries == ["go"]
+
+
+async def test_a_failed_client_is_disconnected_when_no_other_ask_follows(clients):
+    agent = ClaudeAgent("/project", new_conversation=True)
+    clients[0].fails_in = "query"
+    with pytest.raises(ConnectionError):
+        await anext_all(agent)
+    await agent.disconnect()
+    assert clients[0].disconnected
