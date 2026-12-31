@@ -1,6 +1,7 @@
 import argparse
 import os
 import sys
+from functools import partial
 from pathlib import Path
 
 from syntropy.agent import ClaudeAgent
@@ -18,4 +19,5 @@ def main():
     arguments = read_arguments(sys.argv[1:])
     plugin_dir = os.environ.get("SYNTROPY_PLUGIN_DIR")
     agent = ClaudeAgent(Path.cwd(), plugin_dir, arguments.new)
-    SyntropyApp(agent, belt=Watch()).run()
+    new_agent = partial(ClaudeAgent, Path.cwd(), plugin_dir, new_conversation=True)
+    SyntropyApp(agent, belt=Watch(), new_agent=new_agent).run()
