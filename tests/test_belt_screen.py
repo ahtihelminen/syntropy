@@ -59,6 +59,18 @@ async def test_belt_shows_the_breaker_and_each_projects_lanes_and_waiting_jobs()
         ]
 
 
+async def test_a_failed_command_shows_one_line_and_escape_returns_to_the_chat():
+    app = app_reading(RecordingRunner(exit_code=1, stderr="the daemon\nsaid [/no]"))
+    async with app.run_test() as pilot:
+        chat = app.screen
+        await open_belt(pilot)
+        message, keys = screen_lines(app)
+        assert message == "`conveyor status --json` exited with 1: the daemon said [/no]"
+        assert keys == "esc back"
+        await pilot.press("escape")
+        assert app.screen is chat
+
+
 async def test_belt_runs_the_status_command_the_footer_is_told_to_run():
     runner = RecordingRunner(stdout=json.dumps({"breaker": None, "belt": []}))
     client = Client(runner=runner, environ={"SYNTROPY_STATUS_COMMAND": "fake status"})

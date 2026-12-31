@@ -7,6 +7,8 @@ from textual.containers import VerticalScroll
 from textual.screen import Screen
 from textual.widgets import Static
 
+from syntropy.client import ClientError
+
 KEYS = "esc back"
 
 
@@ -48,5 +50,8 @@ class BeltScreen(Screen):
         self.run_worker(self.read_status())
 
     async def read_status(self):
-        widgets = await self.client.status(status_lines)
+        try:
+            widgets = await self.client.status(status_lines)
+        except ClientError as error:
+            widgets = [line(" ".join(str(error).split()), "belt-message")]
         await self.query_one("#belt-status").mount_all(widgets)
