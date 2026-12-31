@@ -5,9 +5,10 @@ from textual.widgets import Static
 WORKING_FRAMES = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 
 
-def working_text(tick, seconds):
-    """One frame of the working indicator: a spinner, a short word and the seconds elapsed."""
-    return f"{WORKING_FRAMES[tick % len(WORKING_FRAMES)]} working {seconds}s"
+def working_text(tick, seconds, step=""):
+    """One frame of the working indicator: a spinner, a short word, the seconds and the step."""
+    text = f"{WORKING_FRAMES[tick % len(WORKING_FRAMES)]} working {seconds}s"
+    return f"{text} · {step}" if step else text
 
 
 def chat_line(kind, text):
