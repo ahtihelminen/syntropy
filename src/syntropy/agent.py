@@ -133,6 +133,8 @@ class ClaudeAgent:
         try:
             async for message in self.client.receive_response():
                 if isinstance(message, StreamEvent):
+                    if message.parent_tool_use_id:  # a subagent's, not part of the reply
+                        continue
                     delta = message.event.get("delta", {})
                     if delta.get("type") == "text_delta":
                         streamed = True

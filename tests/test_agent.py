@@ -214,6 +214,26 @@ async def test_the_complete_block_that_follows_the_deltas_is_not_shown_a_second_
     ]
 
 
+def replying(*messages):
+    """An agent whose reply to a prompt is exactly these SDK messages."""
+
+    class Replies(StubClient):
+        async def receive_response(self):
+            for message in messages:
+                yield message
+
+    agent = stubbed_agent("auto")
+    agent.client = Replies()
+    return agent
+
+
+async def test_a_subagents_text_delta_adds_nothing_to_the_reply():
+    subagents = text_delta("sub")
+    subagents.parent_tool_use_id = "task-1"
+    agent = replying(text_delta("Hel"), subagents, text_delta("lo"))
+    assert await anext_all(agent) == [SayPart("Hel"), SayPart("lo")]
+
+
 def test_the_agent_asks_the_sdk_for_partial_messages():
     assert ClaudeAgent("/project").client.options.include_partial_messages
 
