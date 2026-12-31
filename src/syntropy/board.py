@@ -16,6 +16,8 @@ The input is a JSON list with one object per open issue:
 - Optional: status_role, a string naming the part the status plays, empty when
   missing. The morning screen cards the items whose role is "inbox".
 - Optional: epic (the item is a parent of others), a boolean, false when missing.
+- Optional: assignee and branch, strings, and labels, a list of strings, each
+  empty when missing or null. The item view shows them.
 - project is accepted and ignored, as is any other field.
 """
 
@@ -39,6 +41,9 @@ class Item:
     agent: bool
     status_role: str
     epic: bool
+    assignee: str
+    labels: tuple[str, ...]
+    branch: str
 
     @property
     def ready(self):
@@ -64,6 +69,9 @@ def parse_items(text):
             agent=entry.get("agent", False),
             status_role=entry.get("status_role", ""),
             epic=entry.get("epic", False),
+            assignee=entry.get("assignee") or "",
+            labels=tuple(entry.get("labels") or ()),
+            branch=entry.get("branch") or "",
         )
         for entry in entries
     ]

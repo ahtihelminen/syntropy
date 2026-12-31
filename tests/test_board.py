@@ -164,6 +164,26 @@ def test_epic_is_read_and_false_when_missing():
     assert [item.epic for item in items] == [True, False]
 
 
+def test_assignee_labels_and_branch_are_read_and_empty_when_missing_or_null():
+    entry = {"title": "t", "status": "Open", "group": ""}
+    full = {"assignee": "Sam Example", "labels": ["agent", "ui"], "branch": "sam/a-1"}
+    items = parse_items(
+        json.dumps(
+            [
+                {**entry, "key": "A-1", **full},
+                {**entry, "key": "A-2"},
+                {**entry, "key": "A-3", "assignee": None, "labels": None, "branch": None},
+            ]
+        )
+    )
+
+    assert [(item.assignee, item.labels, item.branch) for item in items] == [
+        ("Sam Example", ("agent", "ui"), "sam/a-1"),
+        ("", (), ""),
+        ("", (), ""),
+    ]
+
+
 def test_the_source_names_no_provider_and_no_status(tmp_path):
     assert find_forbidden_words(SOURCE) == []
 
