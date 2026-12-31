@@ -22,9 +22,12 @@ def notice(app, text):
 
 
 def run_command(app, line):
-    """Run the registered command the line names. Return False for any other line."""
+    """Run the registered command the line names. Return False for any other text.
+
+    Text with more on a later line is a prompt, even if it starts with a command's name.
+    """
     name, *_ = [*line.removeprefix("/").split(), ""]
-    if name not in COMMANDS:
+    if name not in COMMANDS or "".join(line.splitlines()[1:]).strip():
         return False
     COMMANDS[name].run(app)
     return True

@@ -2,6 +2,7 @@ import asyncio
 
 import pytest
 from test_chat import ScriptedAgent, transcript
+from textual import events
 
 from syntropy import commands
 from syntropy.app import SyntropyApp
@@ -55,6 +56,40 @@ async def test_a_registered_command_is_still_not_sent_to_the_agent():
         await send(pilot, "/ping now")
         assert agent.prompts == []
         assert len(pilot.app.query(".line.user")) == 0
+
+
+async def paste_and_send(pilot, text):
+    pilot.app.post_message(events.Paste(text))
+    await pilot.pause()
+    await pilot.press("enter")
+    await pilot.pause()
+
+
+async def test_a_pasted_text_starting_with_clear_is_sent_whole_and_the_log_stays():
+    agent = ScriptedAgent()
+    async with SyntropyApp(agent).run_test() as pilot:
+        await send(pilot, "hi")
+        await paste_and_send(pilot, "/clear\nkeep me")
+        assert agent.prompts == ["hi", "/clear\nkeep me"]
+        assert transcript(pilot.app) == ["> hi", "> /clear\nkeep me"]
+
+
+async def test_a_pasted_text_starting_with_help_is_sent_whole_and_shows_no_help():
+    agent = ScriptedAgent()
+    async with SyntropyApp(agent).run_test() as pilot:
+        await paste_and_send(pilot, "/help\nsecond")
+        assert agent.prompts == ["/help\nsecond"]
+        assert transcript(pilot.app) == ["> /help\nsecond"]
+
+
+@pytest.mark.parametrize("text", ["/clear", "/clear\n", "/clear\n \n\t\n"])
+async def test_clear_followed_only_by_blank_lines_runs_and_sends_nothing(text):
+    agent = ScriptedAgent()
+    async with SyntropyApp(agent).run_test() as pilot:
+        await send(pilot, "hi")
+        await paste_and_send(pilot, text)
+        assert transcript(pilot.app) == []
+        assert agent.prompts == ["hi"]
 
 
 async def test_clear_empties_the_log_and_quit_exits_the_app():
