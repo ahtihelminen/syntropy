@@ -31,6 +31,7 @@ class BoardScreen(Screen):
         self.client = client
         self.cursor = 0
         self.held_keys = set()
+        self.epic_keys = set()
 
     def compose(self):
         with VerticalScroll(id="board"):
@@ -56,6 +57,7 @@ class BoardScreen(Screen):
             return
         open_keys = {item.key for item in items}
         self.held_keys = {item.key for item in items if item.held}
+        self.epic_keys = {item.key for item in items if item.epic}
         titles = {item.key: item.title for item in items}
         widgets = []
         for position, (status, groups) in enumerate(board.group_items(items)):
@@ -108,6 +110,9 @@ class BoardScreen(Screen):
         key = rows[self.cursor].name
         if key in self.held_keys:
             self.say(f"The belt holds {key}.")
+            return
+        if key in self.epic_keys:
+            self.say(f"{key} is an epic: pick one of its items.")
             return
         self.app.pop_screen()
         self.app.call_later(self.app.open_item, key)
