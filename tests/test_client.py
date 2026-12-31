@@ -184,6 +184,30 @@ async def test_a_report_with_a_wrong_value_raises_the_client_error(night):
         await Client(runner=runner, environ={}).report()
 
 
+@pytest.mark.parametrize("job", [[1], {}, "231", True])
+async def test_a_report_with_a_wrong_job_value_raises_a_one_line_client_error(job):
+    runner = RecordingRunner(stdout=json.dumps(night_with_card_value("job", job)))
+
+    with pytest.raises(ClientError, match="a report that could not be read") as error:
+        await Client(runner=runner, environ={}).report()
+
+    assert "\n" not in str(error.value)
+
+
+@pytest.mark.parametrize(
+    "night",
+    [
+        night_with_card_value("job", 231),
+        night_with_card_value("job", None),
+        night_without_card_field("job"),
+    ],
+)
+async def test_a_report_accepts_an_integer_null_or_absent_job(night):
+    runner = RecordingRunner(stdout=json.dumps(night))
+
+    assert await Client(runner=runner, environ={}).report() == night
+
+
 async def test_a_report_keeps_extra_fields_of_a_waiting_entry():
     night = night_with_card_value("added_later", {"any": None})
 

@@ -58,6 +58,8 @@ def parse_report(text):
         for field in CARD_FIELDS:
             if not isinstance(card[field], str):
                 raise TypeError(f"{field} of a waiting entry is not text")
+        if type(card.get("job")) not in (int, type(None)):
+            raise TypeError("job of a waiting entry is not a number")
     return night
 
 
