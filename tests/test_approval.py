@@ -62,6 +62,17 @@ def test_a_command_preview_is_the_command_itself():
     assert preview("Bash", {"command": "rm -rf build"}) == ["rm -rf build"]
 
 
+def test_a_blank_command_with_a_file_path_is_previewed_as_a_command():
+    lines = preview("T", {"file_path": "a", "command": "\n" * 12})
+    assert lines == [*[""] * 8, "… 4 more lines"]
+
+
+def test_a_command_with_a_file_path_keeps_its_first_lines_in_order():
+    command = "\n".join("abbcdefghijk")
+    lines = preview("T", {"file_path": "a", "command": command})
+    assert lines == [*"abbcdefg", "… 4 more lines"]
+
+
 async def asking_app():
     approval = Approval("Edit", "a.py", EDIT)
     agent = ScriptedAgent(Say("before"), approval, Say("after"))

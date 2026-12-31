@@ -51,7 +51,7 @@ def preview(tool, tool_input, limit=PREVIEW_LINES):
     hidden = len(lines) - limit
     if hidden <= 0:
         return lines
-    if "file_path" in tool_input:  # the path, then both sides of the change
+    if "file_path" in tool_input and "command" not in tool_input:  # the path, then both sides
         kept = [lines[0], *take_in_turn(lines[1:], limit - 1)]
     else:
         kept = lines[:limit]
