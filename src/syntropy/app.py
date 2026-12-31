@@ -76,6 +76,7 @@ class SyntropyApp(App):
         self.sessions = [self.operator]
         self.active = self.operator
         self.log_numbers = itertools.count(2)
+        self.sent = []  # the prompts sent, oldest first, for `up` to bring back
 
     @property
     def agent(self):
@@ -287,6 +288,7 @@ class SyntropyApp(App):
         self.active.log.return_to_bottom()
         if prompt.startswith("/") and run_command(self, prompt):
             return
+        self.sent.append(prompt)
         self.active.prompts.put_nowait(prompt)
 
     def deny_pending_approvals(self):

@@ -664,3 +664,23 @@ async def test_escape_drops_the_queued_prompts_and_says_how_many():
         await pilot.pause()
         assert agent.prompts == ["one"]
         assert transcript(app) == ["> one", "first", "stopped, 2 queued prompts dropped"]
+
+
+async def send(pilot, *prompts):
+    for prompt in prompts:
+        await pilot.press(*prompt, "enter")
+        await pilot.pause()
+
+
+async def test_up_brings_back_the_previous_prompt_and_again_goes_further_back():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        box = app.query_one("PromptBox")
+        await send(pilot, "one", "two")
+        await pilot.press("up")
+        assert box.text == "two"
+        assert box.cursor_location == (0, 3)
+        await pilot.press("up")
+        assert box.text == "one"
+        await pilot.press("up")
+        assert box.text == "one"
