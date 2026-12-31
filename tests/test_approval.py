@@ -161,6 +161,16 @@ async def test_ctrl_o_on_another_screen_does_not_reach_a_hidden_card():
         assert app.query_one(Input).value == "try"
 
 
+async def test_switching_to_a_waiting_card_leaves_typed_text_and_its_focus_alone():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await app.add_session(ScriptedAgent(), "CON-140")
+        await ask_while_typing(pilot, app)
+        await pilot.press("alt+2", "alt+1", "y")
+        assert app.query_one(Input).value == "try"
+        assert not approval.answer.done()
+
+
 async def test_the_input_regains_focus_after_the_answer():
     approval, agent, app = await asking_app()
     async with app.run_test() as pilot:
