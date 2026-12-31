@@ -262,6 +262,51 @@ async def test_switching_to_a_waiting_card_leaves_typed_text_and_its_focus_alone
         assert not approval.answer.done()
 
 
+async def ask_in_a_background_tab(pilot, app):
+    approval = Approval("Bash", "rm -rf build", {"command": "rm -rf build"})
+    session = await app.add_session(ScriptedAgent(approval), "CON-140")
+    session.prompts.put_nowait("go")
+    await pilot.pause()
+    return approval, session
+
+
+async def test_a_card_in_a_background_tab_takes_no_focus_and_no_keys():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        approval, session = await ask_in_a_background_tab(pilot, app)
+        assert session.waiting_card()
+        assert session.attention
+        assert app.focused is app.query_one(PromptBox)
+        await pilot.press("y", "n")
+        assert app.query_one(PromptBox).text == "yn"
+        assert not approval.answer.done()
+
+
+async def test_switching_to_the_tab_of_a_waiting_card_focuses_it_and_y_allows():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        approval, session = await ask_in_a_background_tab(pilot, app)
+        await pilot.press("alt+2")
+        await pilot.pause()
+        assert app.focused is session.waiting_card()
+        await pilot.press("y")
+        await pilot.pause()
+        assert approval.answer.result() == (True, "")
+
+
+async def test_a_background_card_leaves_the_visible_card_focused():
+    visible, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        card = app.focused
+        hidden, session = await ask_in_a_background_tab(pilot, app)
+        assert app.focused is card
+        await pilot.press("y")
+        await pilot.pause()
+        assert agent.answers == [(True, "")]
+        assert not hidden.answer.done()
+
+
 async def test_the_input_regains_focus_after_the_answer():
     approval, agent, app = await asking_app()
     async with app.run_test() as pilot:
