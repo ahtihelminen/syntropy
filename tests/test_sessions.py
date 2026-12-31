@@ -3,11 +3,12 @@ import gc
 import warnings
 from pathlib import Path
 
+from claude_agent_sdk import ResultError
 from test_agent import SdkClient
 from test_chat import ScriptedAgent, transcript
 from test_main import start
 
-from syntropy.agent import Approval, Say, session_file
+from syntropy.agent import Approval, ClaudeAgent, Say, session_file
 from syntropy.app import SyntropyApp
 from syntropy.prompt_box import PromptBox
 
@@ -86,6 +87,68 @@ async def test_the_new_flag_resumes_an_items_conversation_from_this_run_when_reo
         assert not client.options.continue_conversation
         assert client.queries == []
         assert transcript(app) == ["continuing this item's conversation"]
+
+
+class ForgetfulClient(SdkClient):
+    """An SDK client that no longer has the conversation "gone", as the real one reports it."""
+
+    async def connect(self):
+        if self.options.resume == "gone":
+            raise ResultError(
+                "Claude Code returned an error result: "
+                "No conversation found with session ID: gone",
+                exit_code=1,
+            )
+        await super().connect()
+
+
+GONE_NOTICE = "the remembered conversation no longer exists, so this is a new one"
+
+
+def remember_a_gone_conversation(monkeypatch, tmp_path, client=ForgetfulClient, item=None):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    monkeypatch.setattr("syntropy.agent.ClaudeSDKClient", client)
+    remembered = session_file(Path.cwd(), item)
+    remembered.parent.mkdir(parents=True)
+    remembered.write_text("gone")
+    return remembered
+
+
+async def test_the_operators_prompt_is_answered_by_a_new_conversation_when_the_old_one_is_gone(
+    tmp_path, monkeypatch
+):
+    remember_a_gone_conversation(monkeypatch, tmp_path)
+    app = SyntropyApp(ClaudeAgent(Path.cwd(), operator=True))
+    async with app.run_test() as pilot:
+        await type_line(pilot, "hello")
+        client = app.agent.client
+        assert client.options.resume is None
+        assert not client.options.continue_conversation
+        assert client.queries == ["hello"]
+        assert transcript(app)[1:] == ["> hello", GONE_NOTICE]
+
+
+async def test_the_new_conversations_first_reply_replaces_the_gone_id(tmp_path, monkeypatch):
+    remembered = remember_a_gone_conversation(monkeypatch, tmp_path)
+    app = SyntropyApp(ClaudeAgent(Path.cwd(), operator=True))
+    async with app.run_test() as pilot:
+        await type_line(pilot, "hello")
+        assert remembered.read_text() == "session-1"
+
+
+class UnreachableClient(SdkClient):
+    async def connect(self):
+        raise ConnectionError("no network")
+
+
+async def test_a_connection_error_keeps_the_remembered_id(tmp_path, monkeypatch):
+    remembered = remember_a_gone_conversation(monkeypatch, tmp_path, UnreachableClient)
+    app = SyntropyApp(ClaudeAgent(Path.cwd(), operator=True))
+    async with app.run_test() as pilot:
+        await type_line(pilot, "hello")
+        assert transcript(app)[1:] == ["> hello", "! no network"]
+        assert app.agent.client.options.resume == "gone"
+        assert remembered.read_text() == "gone"
 
 
 async def test_a_prompt_typed_in_the_second_tab_reaches_only_its_agent():

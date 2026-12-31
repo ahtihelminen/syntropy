@@ -6,7 +6,7 @@ import time
 from textual.containers import VerticalScroll
 from textual.widgets import Markdown
 
-from syntropy.agent import Approval, Say, SayEnd, SayPart, UseTool
+from syntropy.agent import Approval, Say, SayEnd, SayPart, StartedAfresh, UseTool
 from syntropy.approval import ApprovalCard
 from syntropy.header import Header
 from syntropy.lines import chat_line
@@ -34,6 +34,9 @@ class ChatLog(VerticalScroll):
     def follow(self):
         if self.following:
             self.scroll_end(animate=False, immediate=True)
+
+
+GONE_NOTICE = "the remembered conversation no longer exists, so this is a new one"
 
 
 class Session:
@@ -95,6 +98,8 @@ class Session:
                             await reply.append(text)
                         case SayEnd():
                             reply = None
+                        case StartedAfresh():
+                            self.show(chat_line("notice", GONE_NOTICE))
                         case Say(text):
                             self.show(Markdown(text, classes="line agent"))
                         case UseTool(name, summary, subagent):
