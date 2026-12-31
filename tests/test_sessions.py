@@ -151,6 +151,55 @@ async def test_a_connection_error_keeps_the_remembered_id(tmp_path, monkeypatch)
         assert remembered.read_text() == "gone"
 
 
+async def test_opening_an_item_whose_conversation_is_gone_starts_a_new_one_and_sends_carry(
+    tmp_path, monkeypatch
+):
+    app = app_started_with(monkeypatch, tmp_path)
+    remembered = remember_a_gone_conversation(monkeypatch, tmp_path, item="CON-1")
+    async with app.run_test() as pilot:
+        client = await open_item(app, pilot, "CON-1")
+        assert client.options.resume is None
+        assert client.queries == ["/conveyor:carry CON-1"]
+        assert transcript(app) == [
+            "continuing this item's conversation",
+            GONE_NOTICE,
+            "> /conveyor:carry CON-1",
+        ]
+        assert remembered.read_text() == "session-1"
+
+
+async def test_an_item_that_could_not_connect_still_sends_carry_ahead_of_the_next_prompt(
+    tmp_path, monkeypatch
+):
+    failures = [ConnectionError("no network")]
+
+    class FailsOnce(ForgetfulClient):
+        async def connect(self):
+            if failures:
+                raise failures.pop()
+            await super().connect()
+
+    app = app_started_with(monkeypatch, tmp_path)
+    remembered = remember_a_gone_conversation(monkeypatch, tmp_path, FailsOnce, item="CON-1")
+    async with app.run_test() as pilot:
+        await open_item(app, pilot, "CON-1")
+        assert transcript(app) == ["continuing this item's conversation", "! no network"]
+        assert remembered.read_text() == "gone"
+        await type_line(pilot, "hello")
+        assert app.active.agent.client.queries == ["/conveyor:carry CON-1", "hello"]
+
+
+async def test_a_prompt_typed_while_the_item_cannot_connect_is_shown_with_the_error(
+    tmp_path, monkeypatch
+):
+    app = app_started_with(monkeypatch, tmp_path)
+    remember_a_gone_conversation(monkeypatch, tmp_path, UnreachableClient, item="CON-1")
+    async with app.run_test() as pilot:
+        await open_item(app, pilot, "CON-1")
+        await type_line(pilot, "hello")
+        assert transcript(app)[2:] == ["> hello", "! no network"]
+
+
 async def test_a_prompt_typed_in_the_second_tab_reaches_only_its_agent():
     operator, issue = ScriptedAgent(Say("operator here")), ScriptedAgent(Say("issue here"))
     app = SyntropyApp(operator)

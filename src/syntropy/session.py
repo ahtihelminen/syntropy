@@ -49,6 +49,7 @@ class Session:
         self.busy = False
         self.attention = False
         self.worker = None
+        self.carry_if_gone = None  # what to send first if the conversation to resume is gone
         self.ticks = 0
         self.turn_started = time.monotonic()
         self.step = ""  # the latest tool call, for the working line
@@ -82,44 +83,61 @@ class Session:
 
     async def answer_prompts(self):
         while True:
-            prompt = await self.prompts.get()
-            self.show(chat_line("user", f"> {prompt}"))
-            self.ticks = 0
-            self.turn_started = time.monotonic()
-            self.set_busy(True)
-            reply = None  # the line that the next part of the text grows
-            try:
-                async for event in self.agent.ask(prompt):
-                    match event:
-                        case SayPart(text):
-                            if reply is None or not reply.is_attached:  # /clear removed it
-                                reply = Markdown(classes="line agent")
-                                await self.show(reply)
-                            await reply.append(text)
-                        case SayEnd():
+            prompt = await self.prompts.get()  # None only asks for the check below
+            if self.carry_if_gone:
+                try:
+                    gone = await self.agent.connect()
+                except Exception as error:  # still to be checked, so the prompt is not sent
+                    if prompt:
+                        self.show(chat_line("user", f"> {prompt}"))
+                    self.show(chat_line("error", f"! {error}"))
+                    self.mark_attention()
+                    continue
+                carry, self.carry_if_gone = self.carry_if_gone, None
+                if gone:
+                    self.show(chat_line("notice", GONE_NOTICE))
+                    await self.answer(carry)
+            if prompt:
+                await self.answer(prompt)
+
+    async def answer(self, prompt):
+        self.show(chat_line("user", f"> {prompt}"))
+        self.ticks = 0
+        self.turn_started = time.monotonic()
+        self.set_busy(True)
+        reply = None  # the line that the next part of the text grows
+        try:
+            async for event in self.agent.ask(prompt):
+                match event:
+                    case SayPart(text):
+                        if reply is None or not reply.is_attached:  # /clear removed it
+                            reply = Markdown(classes="line agent")
+                            await self.show(reply)
+                        await reply.append(text)
+                    case SayEnd():
+                        reply = None
+                    case StartedAfresh():
+                        self.show(chat_line("notice", GONE_NOTICE))
+                    case Say(text):
+                        self.show(Markdown(text, classes="line agent"))
+                    case UseTool(name, summary, subagent):
+                        if not subagent:
                             reply = None
-                        case StartedAfresh():
-                            self.show(chat_line("notice", GONE_NOTICE))
-                        case Say(text):
-                            self.show(Markdown(text, classes="line agent"))
-                        case UseTool(name, summary, subagent):
-                            if not subagent:
-                                reply = None
-                            self.step = " ".join(f"{name} {summary}".split())
-                            self.app.show_working()
-                            self.show_step(chat_line("tool", f"· {name} {summary}"))
-                        case Approval():
-                            reply = None
-                            self.show(ApprovalCard(event, self))
-                            self.mark_attention()
-                            if len(self.app.screen_stack) > 1:  # another screen hides the chat
-                                self.app.notify(f"{self.name} waits for approval", markup=False)
-            except Exception as error:
-                self.show(chat_line("error", f"! {error}"))
-            self.deny_pending_approvals()
-            self.step = ""
-            self.set_busy(False)
-            self.mark_attention()
+                        self.step = " ".join(f"{name} {summary}".split())
+                        self.app.show_working()
+                        self.show_step(chat_line("tool", f"· {name} {summary}"))
+                    case Approval():
+                        reply = None
+                        self.show(ApprovalCard(event, self))
+                        self.mark_attention()
+                        if len(self.app.screen_stack) > 1:  # another screen hides the chat
+                            self.app.notify(f"{self.name} waits for approval", markup=False)
+        except Exception as error:
+            self.show(chat_line("error", f"! {error}"))
+        self.deny_pending_approvals()
+        self.step = ""
+        self.set_busy(False)
+        self.mark_attention()
 
     def show_step(self, line):
         """Show a line that is only a step on the way to the answer, unless focus hides it."""
