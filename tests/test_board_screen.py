@@ -273,14 +273,14 @@ async def test_movement_stops_at_the_first_and_last_item():
         assert highlighted_key(app) == keys[-1]
 
 
-async def test_the_board_names_the_move_start_and_back_keys_also_at_the_last_row():
+async def test_the_board_names_the_move_start_ready_and_back_keys_also_at_the_last_row():
     app = SyntropyApp(ScriptedAgent(), client=FakeClient(FIXTURE))
     async with app.run_test(size=(80, 10)) as pilot:
         await open_board(pilot)
 
         def assert_keys_named():
             hint = app.screen.query_one(".key-hint")
-            assert str(hint.render()) == "↑/↓ move · enter start · esc back"
+            assert str(hint.render()) == "↑/↓ move · enter start · r ready · esc back"
             assert app.screen.region.contains_region(hint.region) and hint.region.area
 
         assert_keys_named()
@@ -427,6 +427,25 @@ async def test_no_ready_item_gives_one_plain_line():
         await pilot.press("r")
         assert row_keys(app) == ["AB-1", "AB-2"]
         assert not app.screen.query(".board-message")
+
+
+async def test_the_highlight_stays_on_the_same_item_when_r_still_lists_it():
+    app = app_with_items({"key": "AB-1", "held": True}, {"key": "AB-2"}, {"key": "AB-3"})
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await pilot.press("down", "down")
+        await pilot.press("r")
+        assert highlighted_key(app) == "AB-3"
+        await pilot.press("r")
+        assert highlighted_key(app) == "AB-3"
+
+
+async def test_the_highlight_goes_to_the_first_item_when_r_hides_its_own():
+    app = app_with_items({"key": "AB-1"}, {"key": "AB-2"}, {"key": "AB-3", "held": True})
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await pilot.press("down", "down", "r")
+        assert highlighted_key(app) == "AB-1"
 
 
 @pytest.mark.parametrize("client", [FakeClient("[]"), FailingClient()], ids=["empty", "failed"])
