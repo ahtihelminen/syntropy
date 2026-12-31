@@ -8,6 +8,7 @@ from test_client import RecordingRunner
 
 from syntropy.app import SyntropyApp
 from syntropy.client import Client
+from syntropy.item_screen import ItemScreen
 from syntropy.morning_screen import MorningScreen
 
 NIGHT = json.loads((Path(__file__).parent / "fixtures" / "night.json").read_text())
@@ -846,6 +847,36 @@ async def test_a_job_read_late_does_not_reach_the_headline_of_another_card(moves
         arrived.set()
         await pilot.pause()
         assert shown(app, "card-headline") == headline
+
+
+async def view_item(pilot):
+    await pilot.press("v")
+    await pilot.pause()
+
+
+async def test_v_opens_the_item_behind_the_card():
+    app = app_with(NIGHT, [issue("CON-380", "Keep the [bold] log", None)])
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await view_item(pilot)
+        assert isinstance(app.screen, ItemScreen)
+        assert screen_text(app).splitlines()[0] == "CON-380 Keep the [bold] log"
+
+
+async def test_escape_returns_from_the_item_to_the_same_card():
+    app = app_with(NIGHT, [issue("CON-381", "Show the version", None)])
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("s")
+        morning = app.screen
+        before = screen_text(app)
+        await view_item(pilot)
+        assert app.screen is not morning
+        await pilot.press("escape")
+        await pilot.pause()
+        assert app.screen is morning
+        assert screen_text(app) == before
+        assert shown(app, "card-position") == "2 of 3"
 
 
 @pytest.mark.parametrize("make_app", [failing_app, lambda: app_with(EMPTY_NIGHT)])
