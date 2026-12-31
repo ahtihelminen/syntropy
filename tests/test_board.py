@@ -230,6 +230,26 @@ def test_a_blocker_outside_the_rows_does_not_indent():
     assert shape_of(rows) == [("A-1", 0, None), ("A-2", 1, "A-1")]
 
 
+def test_cycles_self_blocks_and_what_hangs_behind_them_are_each_listed_once():
+    rows = rows_of(
+        {"key": "A-1", "blocked_by": ["A-2"]},  # behind the cycle below
+        {"key": "A-2", "blocked_by": ["A-3"]},
+        {"key": "A-3", "blocked_by": ["A-2"]},
+        {"key": "A-4", "blocked_by": ["A-4"]},
+        {"key": "A-5", "blocked_by": ["A-4"]},
+        {"key": "A-6"},
+    )
+
+    assert shape_of(rows) == [
+        ("A-6", 0, None),
+        ("A-2", 0, None),
+        ("A-1", 1, "A-2"),
+        ("A-3", 1, "A-2"),
+        ("A-4", 0, None),
+        ("A-5", 1, "A-4"),
+    ]
+
+
 def test_the_source_names_no_provider_and_no_status(tmp_path):
     assert find_forbidden_words(SOURCE) == []
 
