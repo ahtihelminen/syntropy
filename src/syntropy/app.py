@@ -109,7 +109,8 @@ class SyntropyApp(App):
         tabs = self.query_one("#tabs")
         tabs.display = len(self.sessions) > 1
         for number, (tab, session) in enumerate(zip(tabs.children, self.sessions, strict=False), 1):
-            tab.update(f"{number} {session.name}{' ●' * session.attention}")
+            auto = " auto" * (session.mode == "auto")
+            tab.update(f"{number} {session.name}{auto}{' ●' * session.attention}")
             tab.set_class(session is self.active, "active")
 
     def sync_busy(self):
@@ -274,5 +275,6 @@ class SyntropyApp(App):
         session.mode = NEXT_MODE[session.mode]
         await session.agent.set_mode(session.mode)
         self.show_mode_badge()
+        self.refresh_tabs()
         if session in self.sessions:
             session.log.query_one(Header).show_mode(session.mode)
