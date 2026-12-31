@@ -30,10 +30,12 @@ class BoardScreen(Screen):
         super().__init__()
         self.client = client
         self.cursor = 0
+        self.held_keys = set()
 
     def compose(self):
         with VerticalScroll(id="board"):
             yield line(READING, "board-message")
+        yield line("", "board-notice")
         yield Static(KEYS, classes="key-hint", markup=False)
 
     def on_mount(self):
@@ -53,6 +55,7 @@ class BoardScreen(Screen):
             await self.query_one("#board").mount(line(EMPTY_BOARD, "board-message"))
             return
         open_keys = {item.key for item in items}
+        self.held_keys = {item.key for item in items if item.held}
         titles = {item.key: item.title for item in items}
         widgets = []
         for position, (status, groups) in enumerate(board.group_items(items)):
@@ -93,13 +96,21 @@ class BoardScreen(Screen):
             return
         self.cursor = max(0, min(len(rows) - 1, self.cursor + step))
         self.show_cursor()
+        self.say("")
+
+    def say(self, text):
+        self.query_one(".board-notice", Static).update(text)
 
     def action_start(self):
         rows = self.rows()
         if not rows:
             return
+        key = rows[self.cursor].name
+        if key in self.held_keys:
+            self.say(f"The belt holds {key}.")
+            return
         self.app.pop_screen()
-        self.app.call_later(self.app.open_item, rows[self.cursor].name)
+        self.app.call_later(self.app.open_item, key)
 
     def action_next(self):
         self.move(1)

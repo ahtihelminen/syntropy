@@ -326,6 +326,26 @@ async def test_enter_on_the_same_item_again_switches_to_its_tab_and_asks_nothing
         assert app.operator.agent.prompts == []
 
 
+async def test_enter_on_a_held_item_opens_no_tab_and_says_the_belt_holds_it():
+    entry = {"title": "t", "status": "Open", "group": ""}
+    items = [{**entry, "key": "AB-1", "held": True}, {**entry, "key": "AB-2"}]
+    made = []
+    app = SyntropyApp(
+        ScriptedAgent(), client=FakeClient(json.dumps(items)), new_agent=lambda: made.append(1)
+    )
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await pilot.press("enter")
+        await pilot.pause()
+        assert isinstance(app.screen, BoardScreen)
+        assert board_texts(app, ".board-notice") == ["The belt holds AB-1."]
+        assert app.screen.query_one(".board-notice").region.area
+        assert len(app.sessions) == 1 and not made
+        assert app.operator.agent.prompts == []
+        await pilot.press("down")
+        assert board_texts(app, ".board-notice") == [""]
+
+
 @pytest.mark.parametrize("client", [FakeClient("[]"), FailingClient()], ids=["empty", "failed"])
 async def test_enter_on_an_empty_or_failed_board_does_nothing(client):
     made = []
