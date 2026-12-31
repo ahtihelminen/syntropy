@@ -2,10 +2,11 @@
 
 from textual.binding import Binding
 from textual.widget import Widget
-from textual.widgets import Input, Static
+from textual.widgets import Static
 
 from syntropy.agent import Approval
 from syntropy.lines import chat_line
+from syntropy.prompt_box import PromptBox
 
 PREVIEW_LINES = 8
 ANSWER_HINT = "y allow · n deny"
@@ -55,7 +56,7 @@ class ApprovalCard(Widget, can_focus=True):
         yield self.hint
 
     def on_mount(self):
-        if not self.screen.query_one(Input).value:
+        if not self.screen.query_one(PromptBox).text:
             self.focus()
 
     def on_focus(self):
@@ -73,4 +74,4 @@ class ApprovalCard(Widget, can_focus=True):
         record = f"{verdict} {self.approval.tool} {self.approval.summary}"
         self.session.show_step(chat_line("decision", record))
         self.remove()
-        self.app.query_one(Input).focus()
+        self.app.query_one(PromptBox).focus()

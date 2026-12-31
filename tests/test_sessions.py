@@ -3,10 +3,10 @@ import gc
 import warnings
 
 from test_chat import ScriptedAgent, transcript
-from textual.widgets import Input
 
 from syntropy.agent import Approval, Say
 from syntropy.app import SyntropyApp
+from syntropy.prompt_box import PromptBox
 
 
 async def type_line(pilot, text):
@@ -157,7 +157,7 @@ async def test_mode_and_the_status_bar_belong_to_the_active_session():
         assert str(app.query_one("#mode").render()) == "auto"
         await pilot.press("alt+1")
         assert str(app.query_one("#mode").render()) == "manual"
-        assert app.query_one(Input).has_focus
+        assert app.query_one(PromptBox).has_focus
 
 
 async def test_the_hint_follows_a_tab_switch_and_only_tabs_in_auto_say_auto():

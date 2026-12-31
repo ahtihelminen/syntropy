@@ -8,7 +8,7 @@ from rich.text import Text
 from textual.app import App
 from textual.binding import Binding
 from textual.containers import Horizontal
-from textual.widgets import Input, OptionList, Static
+from textual.widgets import OptionList, Static
 from textual.widgets.option_list import Option
 
 from syntropy import commands
@@ -17,6 +17,7 @@ from syntropy.client import Client
 from syntropy.commands import run_command
 from syntropy.header import Header
 from syntropy.lines import chat_line, working_text
+from syntropy.prompt_box import PromptBox
 from syntropy.session import Session
 from syntropy.status_bar import StatusBar, mode_hint
 from syntropy.watch import DOWN_NOTICE, DOWN_TEXT, START, UP_NOTICE, next_state
@@ -28,7 +29,7 @@ NEXT_MODE ={"manual": "auto", "auto": "manual"}
 class SyntropyApp(App):
     CSS_PATH = "app.tcss"
     TITLE = "syntropy"
-    AUTO_FOCUS = "Input"
+    AUTO_FOCUS = "PromptBox"
     BINDINGS = [
         Binding("shift+tab", "toggle_mode", "manual/auto", priority=True),
         Binding("down", "move_highlight(1)", priority=True),
@@ -93,7 +94,7 @@ class SyntropyApp(App):
         yield self.operator.log
         yield Static(working_text(0, 0), id="working", markup=False)
         yield OptionList(id="suggestions")
-        yield Input(placeholder="Ask, or type / for commands", select_on_focus=False)
+        yield PromptBox(placeholder="Ask, or type / for commands", highlight_cursor_line=False)
         with self.status_bar:
             yield Static("manual", id="mode", classes="mode-manual")
             yield Static(mode_hint("manual"), id="mode-hint")
@@ -161,9 +162,9 @@ class SyntropyApp(App):
         self.show_mode_badge()
         self.sync_busy()
         self.refresh_tabs()
-        line = self.query_one(Input)
-        card = None if line.value else self.active.waiting_card()
-        (card or line).focus()
+        box = self.query_one(PromptBox)
+        card = None if box.text else self.active.waiting_card()
+        (card or box).focus()
 
     def action_reach_card(self):
         if card := self.active.waiting_card():
@@ -226,9 +227,9 @@ class SyntropyApp(App):
         for working in self.query("#working"):
             working.update(working_text(session.ticks, seconds))
 
-    def on_input_changed(self, changed):
+    def on_text_area_changed(self, changed):
         suggestions = self.query_one("#suggestions", OptionList)
-        line = changed.value
+        line = changed.text_area.text
         names = [name for name in commands.COMMANDS if f"/{name}".startswith(line)]
         rows = commands.command_rows()
         suggestions.clear_options()
@@ -255,16 +256,16 @@ class SyntropyApp(App):
         return "/" + suggestions.get_option_at_index(suggestions.highlighted or 0).id
 
     def action_complete(self):
-        line = self.query_one(Input)
-        line.value = self.highlighted_command()
-        line.cursor_position = len(line.value)
+        box = self.query_one(PromptBox)
+        box.text = self.highlighted_command()
+        box.move_cursor(box.document.end)
 
-    def on_input_submitted(self, submitted):
-        prompt = submitted.value
+    def on_prompt_box_submitted(self, submitted):
+        prompt = submitted.text
         one_word = prompt.startswith("/") and " " not in prompt
         if one_word and self.query_one("#suggestions").display:
             prompt = self.highlighted_command()
-        submitted.input.clear()
+        submitted.prompt_box.clear()
         self.active.log.return_to_bottom()
         if prompt.startswith("/") and run_command(self, prompt):
             return

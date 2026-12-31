@@ -3,6 +3,7 @@ import re
 from pathlib import Path
 
 import pytest
+from textual import events
 from textual.screen import Screen
 from textual.widgets import Markdown, Static
 
@@ -95,6 +96,20 @@ async def test_a_prompt_is_sent_to_the_agent_and_the_answer_is_shown():
         assert transcript(app) == ["> hi there", "hello", "· Read src/a.py"]
 
 
+@pytest.mark.parametrize("newline", ["\n", "\r", "\r\n"])
+async def test_a_pasted_three_line_text_reaches_the_agent_with_all_three_lines(newline):
+    agent = ScriptedAgent()
+    app = SyntropyApp(agent)
+    async with app.run_test() as pilot:
+        app.post_message(events.Paste(newline.join(["one", "two", "three"])))
+        await pilot.pause()
+        assert app.query_one("PromptBox").content_region.height == 3
+        await pilot.press("enter")
+        await pilot.pause()
+        assert agent.prompts == ["one\ntwo\nthree"]
+        assert app.query_one("PromptBox").content_region.height == 1
+
+
 async def test_an_agent_error_shows_one_line_and_the_chat_goes_on():
     agent = FailsOnce(Say("back"))
     app = SyntropyApp(agent)
@@ -119,7 +134,7 @@ async def test_the_first_event_is_shown_before_the_reply_ends():
         await pilot.pause()
         assert transcript(app) == ["> hi", "first"]
         await pilot.press(*"more")
-        assert app.query_one("Input").value == "more"
+        assert app.query_one("PromptBox").text == "more"
         gate.set()
         await pilot.pause()
         assert transcript(app) == ["> hi", "first", "second"]
@@ -164,7 +179,7 @@ async def test_pageup_and_pagedown_scroll_the_active_chat_while_the_prompt_keeps
         await pilot.press("pageup")
         await settle(pilot)
         assert session.log.scroll_y == bottom - page
-        assert app.focused is app.query_one("Input")
+        assert app.focused is app.query_one("PromptBox")
         await pilot.press("pagedown")
         await settle(pilot)
         assert session.log.scroll_y == bottom
@@ -386,7 +401,7 @@ async def test_the_input_is_cleared_after_sending():
     async with app.run_test() as pilot:
         await pilot.press(*"hi", "enter")
         await pilot.pause()
-        assert app.query_one("Input").value == ""
+        assert app.query_one("PromptBox").text == ""
 
 
 async def test_shift_tab_toggles_between_manual_and_auto():
