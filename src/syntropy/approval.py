@@ -1,4 +1,4 @@
-"""The card that asks the person to allow or deny a change."""
+"""The cards that ask the person to allow or deny a change, or to answer a question."""
 
 from collections import Counter
 
@@ -6,7 +6,7 @@ from textual.binding import Binding
 from textual.widget import Widget
 from textual.widgets import Static
 
-from syntropy.agent import Approval
+from syntropy.agent import QUESTION_TOOL, Approval
 from syntropy.lines import chat_line
 from syntropy.prompt_box import PromptBox
 
@@ -111,9 +111,70 @@ class ApprovalCard(Widget, can_focus=True):
         else:
             self.approval.deny("The person denied this change.")
         verdict = "✓ allowed" if allowed else "✗ denied"
-        record = f"{verdict} {self.approval.tool} {self.approval.summary}"
+        record = f"{verdict} {self.approval.tool} {self.summary}"
         self.session.show_step(chat_line("decision", record))
         had_focus = self.has_focus
         self.remove()
         if had_focus:
             self.app.query_one(PromptBox).focus()
+
+    @property
+    def summary(self):
+        return self.approval.summary
+
+
+class QuestionCard(ApprovalCard, inherit_bindings=False):
+    """The agent's multiple-choice questions, answered one at a time with the number keys."""
+
+    BINDINGS = [Binding(str(n), f"pick({n - 1})", show=False) for n in range(1, 10)]
+
+    @property
+    def questions(self):
+        return self.approval.tool_input["questions"]
+
+    @property
+    def current(self):
+        """The first question still to be answered, or the last one as the card closes."""
+        return self.questions[min(len(self.approval.answers), len(self.questions) - 1)]
+
+    @property
+    def summary(self):
+        return " · ".join(question["question"] for question in self.questions)
+
+    def compose(self):
+        yield Static(self.approval.tool, markup=False, classes="card-title")
+        for question in self.questions:
+            text = question["question"]
+            if text in self.approval.answers:
+                line = f"{text} → {self.approval.answers[text]}"
+                yield Static(line, markup=False, classes="card-line")
+                continue
+            current = " current" if question is self.current else ""
+            yield Static(text, markup=False, classes=f"card-line{current}")
+            for number, option in enumerate(question["options"], 1):
+                parts = (option["label"], option.get("description"))
+                line = f"  {number}. {' · '.join(filter(None, parts))}"
+                yield Static(line, markup=False, classes="card-line")
+        self.hint = Static(self.hint_text(self.has_focus), classes="card-hint")
+        yield self.hint
+
+    def hint_text(self, focused):
+        keys = f"1-{len(self.current['options'])} pick · esc deny"
+        return keys if focused else f"ctrl+o to answer · {keys}"
+
+    def action_pick(self, index):
+        if self.approval.answer.done():  # a key that was on its way when the card closed
+            return
+        question = self.current
+        if index >= len(question["options"]):
+            return
+        self.approval.answers[question["question"]] = question["options"][index]["label"]
+        if len(self.approval.answers) == len(self.questions):
+            self.action_decide(True)
+        else:
+            self.refresh(recompose=True)
+
+
+def card_for(approval, session):
+    card = QuestionCard if approval.tool == QUESTION_TOOL else ApprovalCard
+    return card(approval, session)

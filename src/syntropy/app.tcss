@@ -149,6 +149,11 @@ ApprovalCard:focus {
     color: $text-muted;
 }
 
+.card-line.current {
+    color: $text;
+    text-style: bold;
+}
+
 .removed {
     color: $error;
 }

@@ -1,4 +1,6 @@
 import pytest
+from claude_agent_sdk import PermissionResultDeny
+from test_agent import questioning_agent
 from test_chat import ScriptedAgent, transcript
 from test_morning_screen import NIGHT, NightRunner
 from textual.screen import Screen
@@ -458,6 +460,99 @@ async def test_escape_denies_a_pending_approval_and_removes_the_card():
         assert agent.interrupts == 1
         assert not app.query(ApprovalCard)
         assert transcript(app)[-1] == "stopped"
+
+
+def question_app(mode="manual"):
+    agent = questioning_agent(mode)
+    return agent, SyntropyApp(agent)
+
+
+@pytest.mark.parametrize("mode", ["manual", "auto"])
+async def test_a_question_card_shows_each_question_with_numbered_options(mode):
+    agent, app = question_app(mode)
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        assert card_lines(app) == [
+            "Which database?",
+            "  1. SQLite · a file",
+            "  2. Postgres",
+            "Which port?",
+            "  1. 5432",
+            "  2. 6543",
+        ]
+        assert isinstance(app.focused, ApprovalCard)
+        assert hint(app) == "1-2 pick · esc deny"
+        app.query_one(PromptBox).focus()
+        await pilot.pause()
+        assert hint(app) == "ctrl+o to answer · 1-2 pick · esc deny"
+
+
+@pytest.mark.parametrize("mode", ["manual", "auto"])
+async def test_a_number_key_picks_an_option_and_moves_to_the_next_question(mode):
+    agent, app = question_app(mode)
+    app.focus_mode = False
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        assert str(app.query_one(".card-line.current").render()) == "Which database?"
+        await pilot.press("2")
+        await pilot.pause()
+        assert card_lines(app) == [
+            "Which database? → Postgres",
+            "Which port?",
+            "  1. 5432",
+            "  2. 6543",
+        ]
+        assert str(app.query_one(".card-line.current").render()) == "Which port?"
+        assert hint(app) == "1-2 pick · esc deny"
+        await pilot.press("1")
+        await pilot.pause()
+        assert not app.query(ApprovalCard)
+        assert isinstance(app.focused, PromptBox)
+        assert "✓ allowed AskUserQuestion Which database? · Which port?" in transcript(app)
+
+
+async def test_keys_that_name_no_option_leave_the_question_unanswered():
+    agent, app = question_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        await pilot.press("3", "0", "y", "n", "e")
+        await pilot.pause()
+        assert agent.client.results == []
+        assert card_lines(app)[0] == "Which database?"
+
+
+async def test_a_number_pressed_after_the_last_answer_is_ignored():
+    agent, app = question_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        card = app.query_one(ApprovalCard)
+        await pilot.press("1", "1")
+        card.action_pick(1)
+        await pilot.pause()
+        assert agent.client.results[0].updated_input["answers"] == {
+            "Which database?": "SQLite",
+            "Which port?": "5432",
+        }
+
+
+async def test_escape_on_a_question_card_denies_the_call():
+    agent, app = question_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        await pilot.press("1", "escape")
+        await pilot.pause()
+        assert isinstance(agent.client.results[0], PermissionResultDeny)
+        assert not app.query(ApprovalCard)
+
+
+async def test_a_number_key_does_not_answer_another_tools_card():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        await pilot.press("1")
+        await pilot.pause()
+        assert not approval.answer.done()
+        assert len(app.query(ApprovalCard)) == 1
 
 
 async def test_answering_an_approval_twice_is_harmless():
