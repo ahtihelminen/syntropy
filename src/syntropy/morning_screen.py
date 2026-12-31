@@ -51,7 +51,8 @@ class MorningScreen(Screen):
         if self.night is None:
             yield line("night-message", self.message)
         else:
-            yield line("headline", f"{self.night['runs']} runs · ${self.night['cost_usd']:.2f}")
+            totals = f"{self.night['runs']} runs · ${self.night['cost_usd']:.2f}"
+            yield line("headline", f"last {self.window} · {totals}")
             yield line("card-headline")
             yield line("card-name")
             yield line("card-why")
