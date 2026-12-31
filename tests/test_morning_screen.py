@@ -73,6 +73,16 @@ def shown(app, name):
     return str(app.screen.query_one(f"#{name}").render())
 
 
+async def test_morning_with_a_window_reads_the_report_since_then():
+    runner = NightRunner(NIGHT)
+    app = app_reading(runner)
+    async with app.run_test() as pilot:
+        await pilot.press(*"/morning 7d", "enter")
+        await pilot.pause()
+        assert runner.calls[0] == ["conveyor", "report", "--since", "7d", "--json"]
+        assert isinstance(app.screen, MorningScreen)
+
+
 async def test_morning_says_it_is_reading_until_the_report_arrives():
     arrived = asyncio.Event()
 

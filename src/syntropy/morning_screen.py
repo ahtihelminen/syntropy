@@ -38,9 +38,10 @@ class MorningScreen(Screen):
         Binding("escape", "app.pop_screen", "back"),
     ]
 
-    def __init__(self, client):
+    def __init__(self, client, window="24h"):
         super().__init__()
         self.client = client
+        self.window = window
         self.night = None
         self.message = READING
         self.waiting = []
@@ -67,7 +68,7 @@ class MorningScreen(Screen):
 
     async def read_night(self):
         try:
-            night = await self.client.report()
+            night = await self.client.report(self.window)
             items = await self.client.items()
         except ClientError as error:
             self.message = " ".join(str(error).split())

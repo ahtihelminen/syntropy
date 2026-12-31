@@ -14,7 +14,13 @@ from syntropy.board import parse_items
 # Set the environment variable below to replace it.
 DEFAULT_COMMAND = ["conveyor", "issues", "--json"]
 ENV_VAR = "SYNTROPY_ITEMS_COMMAND"
-REPORT_COMMAND = ["conveyor", "report", "--since", "24h", "--json"]
+
+
+def report_command(window="24h"):
+    return ["conveyor", "report", "--since", window, "--json"]
+
+
+REPORT_COMMAND = report_command()
 REPORT_ENV_VAR = "SYNTROPY_REPORT_COMMAND"
 NUMBER_KEYS = ("merged", "runs", "cost_usd")
 REPORT_KEYS = (*NUMBER_KEYS, "waiting")
@@ -108,8 +114,8 @@ class Client:
     async def items(self):
         return await self.read(self.command(), parse_items, "items")
 
-    async def report(self):
-        args = self.command(REPORT_ENV_VAR, REPORT_COMMAND)
+    async def report(self, window="24h"):
+        args = self.command(REPORT_ENV_VAR, report_command(window))
         return await self.read(args, parse_report, "a report")
 
     async def job(self, number):

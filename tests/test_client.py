@@ -117,6 +117,15 @@ async def test_the_environment_variable_replaces_the_report_command():
     assert runner.calls == [["my-tool", "two words"]]
 
 
+async def test_a_replaced_report_command_runs_as_given_for_another_window():
+    runner = RecordingRunner(stdout=NIGHT.read_text())
+    environ = {"SYNTROPY_REPORT_COMMAND": "my-tool --since 1h"}
+
+    await Client(runner=runner, environ=environ).report("7d")
+
+    assert runner.calls == [["my-tool", "--since", "1h"]]
+
+
 @pytest.mark.parametrize(
     "runner",
     [
