@@ -325,6 +325,20 @@ async def test_enter_on_the_same_item_again_switches_to_its_tab_and_asks_nothing
         assert app.operator.agent.prompts == []
 
 
+@pytest.mark.parametrize("client", [FakeClient("[]"), FailingClient()], ids=["empty", "failed"])
+async def test_enter_on_an_empty_or_failed_board_does_nothing(client):
+    made = []
+    app = SyntropyApp(ScriptedAgent(), client=client, new_agent=lambda: made.append(1))
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await pilot.press("enter")
+        await pilot.pause()
+        assert app.is_running
+        assert isinstance(app.screen, BoardScreen)
+        assert len(app.sessions) == 1 and not made
+        assert app.operator.agent.prompts == []
+
+
 def test_the_board_screen_holds_no_style_literals():
     source = (Path(syntropy.__file__).parent / "board_screen.py").read_text()
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:red|green|yellow|blue|magenta|cyan)\b", source)

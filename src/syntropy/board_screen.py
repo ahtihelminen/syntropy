@@ -87,9 +87,11 @@ class BoardScreen(Screen):
         self.show_cursor()
 
     def action_start(self):
-        key = self.rows()[self.cursor].name
+        rows = self.rows()
+        if not rows:
+            return
         self.app.pop_screen()
-        self.app.call_later(self.app.open_item, key)
+        self.app.call_later(self.app.open_item, rows[self.cursor].name)
 
     def action_next(self):
         self.move(1)
