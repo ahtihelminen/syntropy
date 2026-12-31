@@ -127,13 +127,14 @@ class SyntropyApp(App):
         self.status_bar.fit_belt()
 
     def tab_label(self, number, session, short):
-        name, auto = session.name, " auto"
+        name, auto, state = session.name, " auto", tab_state(session)
+        dot = " ●" * session.attention
         if short:
             name = "op" if session is self.operator else name.rsplit("-", 1)[-1]
             auto = " »"
+            if state == " waits for you":
+                state, dot = " waits", ""
         auto = auto * (session.mode == "auto")
-        state = tab_state(session)
-        dot = " ●" * (session.attention and not (short and state == " waits for you"))
         return f"{number} {name}{auto}{state}{dot}"
 
     def refresh_tabs(self):
