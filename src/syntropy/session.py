@@ -22,9 +22,13 @@ class ChatLog(VerticalScroll):
         self.following = new >= self.max_scroll_y
 
     def watch_virtual_size(self):  # a line arrived or grew
-        self.call_after_refresh(self.follow)
+        self.call_next(self.follow)  # next, so that the new height is in place
 
     def on_resize(self):  # the chat got taller or shorter
+        self.follow()
+
+    def return_to_bottom(self):
+        self.following = True
         self.follow()
 
     def follow(self):

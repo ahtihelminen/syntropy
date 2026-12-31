@@ -62,6 +62,12 @@ def transcript(app):
     ]
 
 
+async def settle(pilot):
+    """One pause lays out the new lines, the next lets the chat scroll to them."""
+    await pilot.pause()
+    await pilot.pause()
+
+
 async def test_a_continuing_agent_gets_a_notice_at_start():
     app = SyntropyApp(ScriptedAgent(continues_conversation=True))
     async with app.run_test() as pilot:
@@ -137,7 +143,7 @@ async def test_the_log_follows_a_reply_that_grows_past_the_screen():
     app = SyntropyApp(ScriptedAgent(*parts))
     async with app.run_test() as pilot:
         await pilot.press(*"hi", "enter")
-        await pilot.pause()
+        await settle(pilot)
         log = app.operator.log
         assert log.max_scroll_y > 0
         assert log.scroll_y == log.max_scroll_y
@@ -152,15 +158,15 @@ async def test_pageup_and_pagedown_scroll_the_active_chat_while_the_prompt_keeps
         session = await app.add_session(ScriptedAgent(Say(LONG_REPLY)), "ABC-1")
         app.switch_to(1)
         await pilot.press(*"hi", "enter")
-        await pilot.pause()
+        await settle(pilot)
         bottom = session.log.max_scroll_y
         page = session.log.scrollable_content_region.height
         await pilot.press("pageup")
-        await pilot.pause()
+        await settle(pilot)
         assert session.log.scroll_y == bottom - page
         assert app.focused is app.query_one("Input")
         await pilot.press("pagedown")
-        await pilot.pause()
+        await settle(pilot)
         assert session.log.scroll_y == bottom
 
 
@@ -170,14 +176,13 @@ async def test_a_reply_that_arrives_while_the_chat_is_scrolled_up_leaves_the_vie
     app = SyntropyApp(ScriptedAgent(event(LONG_REPLY), event("\n\nlate"), gate=gate))
     async with app.run_test() as pilot:
         await pilot.press(*"hi", "enter")
-        await pilot.pause()
+        await settle(pilot)
         await pilot.press("pageup")
-        await pilot.pause()
+        await settle(pilot)
         log = app.operator.log
         place = log.scroll_y
         gate.set()
-        await pilot.pause()
-        await pilot.wait_for_scheduled_animations()
+        await settle(pilot)
         assert "late" in transcript(app)[-1]
         assert log.scroll_y == place
 
@@ -188,20 +193,70 @@ async def test_a_page_key_that_moves_nothing_keeps_the_chat_following(key):
     async with app.run_test() as pilot:
         log = app.operator.log
         await pilot.press(key)
-        await pilot.pause()
+        await settle(pilot)
         assert log.query_one(Header).region.y == log.content_region.y
         if key == "pagedown":
             await pilot.press(*"hi", "enter")
-            await pilot.pause()
+            await settle(pilot)
             await pilot.press(key)
         else:
             app.operator.prompts.put_nowait("hi")
-        await pilot.pause()
+        await settle(pilot)
         app.show(chat_line("notice", "more"))
-        await pilot.pause()
-        await pilot.wait_for_scheduled_animations()
+        await settle(pilot)
         assert log.max_scroll_y > 0
         assert log.scroll_y == log.max_scroll_y
+
+
+async def test_new_lines_follow_again_once_the_reader_pages_back_to_the_bottom():
+    app = SyntropyApp(ScriptedAgent(Say(LONG_REPLY)))
+    async with app.run_test() as pilot:
+        await pilot.press(*"hi", "enter")
+        await settle(pilot)
+        await pilot.press("pageup", "pagedown")
+        app.show(chat_line("notice", "more"))
+        await settle(pilot)
+        log = app.operator.log
+        assert log.scroll_y == log.max_scroll_y
+
+
+@pytest.mark.parametrize("prompt", ["again", "/help"])
+async def test_sending_a_prompt_returns_to_the_bottom(prompt):
+    gate = asyncio.Event()
+    app = SyntropyApp(ScriptedAgent(Say(LONG_REPLY), gate=gate))
+    async with app.run_test() as pilot:
+        await pilot.press(*"hi", "enter")
+        await settle(pilot)
+        await pilot.press("pageup")
+        await pilot.press(*prompt, "enter")  # the agent is busy, so "again" only queues
+        await settle(pilot)
+        log = app.operator.log
+        assert log.scroll_y == log.max_scroll_y
+        app.show(chat_line("notice", "more"))
+        await settle(pilot)
+        assert log.scroll_y == log.max_scroll_y
+
+
+async def test_a_reply_in_another_tab_leaves_its_scrolled_up_view():
+    gate = asyncio.Event()
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        agent = ScriptedAgent(Say(LONG_REPLY), Say("late"), gate=gate)
+        session = await app.add_session(agent, "ABC-1")
+        app.switch_to(1)
+        await pilot.press(*"hi", "enter")
+        await settle(pilot)
+        await pilot.press("pageup")
+        await settle(pilot)
+        place = session.log.scroll_y
+        app.switch_to(0)
+        await settle(pilot)
+        gate.set()
+        await settle(pilot)
+        app.switch_to(1)
+        await settle(pilot)
+        assert "late" in transcript(app)[-1]
+        assert session.log.scroll_y == place
 
 
 async def test_a_tool_step_after_some_text_starts_a_new_line_for_the_text_that_follows():
