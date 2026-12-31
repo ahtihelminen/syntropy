@@ -92,6 +92,7 @@ register("quit", "Leave Syntropy (or press ctrl+c twice).", lambda app: app.exit
 register("focus", "Switch between the answer only and every step.", toggle_focus)
 register("issues", "Show the open work as a board.", open_board)
 register("sessions", "List the open sessions (alt+1..9 to switch).", list_sessions)
-register("morning", "Decide what the night left for you.", open_morning, takes_argument=True)
+MORNING_SUMMARY = "Decide what waits for you (/morning 7d looks back 7 days)."
+register("morning", MORNING_SUMMARY, open_morning, takes_argument=True)
 register("belt", "Show the belt's lanes and what waits for you.", open_belt)
 register("close","Close this tab and return to the operator.", close_tab)
