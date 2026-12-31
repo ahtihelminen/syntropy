@@ -5,6 +5,7 @@ from textual.screen import Screen
 from textual.widgets import Static
 
 from syntropy.client import ClientError
+from syntropy.item_screen import ItemScreen
 from syntropy.job_screen import JobScreen, cost_text
 
 READING = "Reading the night…"
@@ -41,6 +42,7 @@ class MorningScreen(Screen):
         Binding("n,right", "move(1)", "next"),
         Binding("p,left", "move(-1)", "previous"),
         Binding("o", "open_job", "job"),
+        Binding("v", "view_item", "view"),
         Binding("escape", "app.pop_screen", "back"),
     ]
 
@@ -50,6 +52,7 @@ class MorningScreen(Screen):
         self.window = window
         self.night = None
         self.message = READING
+        self.items = []
         self.waiting = []
         self.position = 0
 
@@ -81,6 +84,7 @@ class MorningScreen(Screen):
             self.message = " ".join(str(error).split())
         else:
             self.night = night
+            self.items = items
             titles = {item.key: item.title for item in items}
             waiting = [{"title": titles.get(card["key"], ""), **card} for card in night["waiting"]]
             inbox = [inbox_card(item) for item in items if item.status_role == "inbox"]
@@ -98,6 +102,11 @@ class MorningScreen(Screen):
     def card_job(self):
         """The job behind the card on screen: an inbox card has none."""
         return self.waiting[self.position].get("job") if self.waiting else None
+
+    def card_item(self):
+        """The open item behind the card on screen, if the items list has its key."""
+        key = self.waiting[self.position]["key"] if self.waiting else None
+        return next((item for item in self.items if item.key == key), None)
 
     def undecided(self, positions):
         choices = self.app.morning_choices
@@ -159,6 +168,9 @@ class MorningScreen(Screen):
     def action_open_job(self):
         key = self.waiting[self.position]["key"]
         self.app.push_screen(JobScreen(self.client, self.card_job(), key))
+
+    def action_view_item(self):
+        self.app.push_screen(ItemScreen(self.card_item(), self.items))
 
     def action_choose(self, choice):
         """Mark the card and move to the next one still to decide, wrapping at the end."""
