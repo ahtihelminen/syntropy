@@ -77,6 +77,26 @@ def parse_items(text):
     ]
 
 
+def tree(rows):
+    """Return [(item, depth, parent_key), ...]: each item once, below its blocker among rows.
+
+    The parent is the blocker the item is indented under, None at depth 0.
+    """
+    keys = {item.key for item in rows}
+    placed = {}
+
+    def place(item, depth, parent):
+        placed[item.key] = (item, depth, parent)
+        for other in rows:
+            if other.key not in placed and item.key in other.blocked_by:
+                place(other, depth + 1, item.key)
+
+    for item in rows:
+        if item.key not in placed and not keys.intersection(item.blocked_by):
+            place(item, 0, None)
+    return list(placed.values())
+
+
 def group_items(items):
     """Return [(status, [(group, [item, ...]), ...]), ...], all in first-seen order."""
     by_status = {}
