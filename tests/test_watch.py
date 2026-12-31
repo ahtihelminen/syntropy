@@ -199,6 +199,12 @@ async def test_poll_tells_a_failed_command_from_junk():
     assert (await Watch(Runner("[]"), environ={}).poll()).text == "belt ?"
 
 
+async def test_an_override_that_cannot_be_split_is_a_failed_poll():
+    watch = Watch(Runner(BUSY), environ={ENV_VAR: "conveyor 'job"})
+
+    assert await watch.poll() == Result("belt ?", "failed")
+
+
 def notices(app):
     return [str(w.render()) for w in app.query(".line") if "belt" in str(w.render())]
 

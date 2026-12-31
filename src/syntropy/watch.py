@@ -111,7 +111,7 @@ class Watch:
         """Run the command once and say what came of it."""
         try:
             exit_code, stdout, _ = await self.runner(self.command())
-        except OSError:
+        except (OSError, ValueError):
             return Result(UNKNOWN, "failed")
         if exit_code != 0:
             return Result(UNKNOWN, "failed")
