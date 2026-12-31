@@ -12,6 +12,26 @@ from syntropy.header import Header
 from syntropy.lines import chat_line
 
 
+class ChatLog(VerticalScroll):
+    """Stays at the bottom as lines arrive, until the reader scrolls up."""
+
+    following = True  # not Textual's anchor(), which pushes a short chat to the bottom
+
+    def watch_scroll_y(self, old, new):
+        super().watch_scroll_y(old, new)
+        self.following = new >= self.max_scroll_y
+
+    def watch_virtual_size(self):  # a line arrived or grew
+        self.call_after_refresh(self.follow)
+
+    def on_resize(self):  # the chat got taller or shorter
+        self.follow()
+
+    def follow(self):
+        if self.following:
+            self.scroll_end(animate=False, immediate=True)
+
+
 class Session:
     def __init__(self, app, agent, name, folder, log_id):
         self.app = app
@@ -24,16 +44,14 @@ class Session:
         self.worker = None
         self.ticks = 0
         self.turn_started = time.monotonic()
-        self.log = VerticalScroll(Header(folder, self.mode), id=log_id, classes="log")
+        self.log = ChatLog(Header(folder, self.mode), id=log_id, classes="log")
 
     @property
     def active(self):
         return self.app.active is self
 
     def show(self, line):
-        mounted = self.log.mount(line)
-        self.log.scroll_end()
-        return mounted
+        return self.log.mount(line)
 
     def mark_attention(self):
         if not self.active:
@@ -70,7 +88,6 @@ class Session:
                                 reply = Markdown(classes="line agent")
                                 await self.show(reply)
                             await reply.append(text)
-                            self.log.scroll_end(animate=False)
                         case SayEnd():
                             reply = None
                         case Say(text):
