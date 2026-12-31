@@ -471,6 +471,21 @@ async def test_the_new_connection_resumes_the_last_finished_reply_and_keeps_the_
     assert agent.mode == "auto"
 
 
+async def test_the_ask_after_forget_connects_a_new_conversation(clients, tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    agent = ClaudeAgent("/project", operator=True)
+    await anext_all(agent)
+    await agent.forget()
+    assert not session_file("/project").exists()
+    await anext_all(agent)
+    old, new = clients
+    assert old.disconnected
+    assert new.connected
+    assert new.options.resume is None
+    assert not new.options.continue_conversation
+    assert new.queries == ["go"]
+
+
 async def test_a_failed_client_is_disconnected_when_no_other_ask_follows(clients):
     agent = ClaudeAgent("/project", new_conversation=True)
     clients[0].fails_in = "query"
