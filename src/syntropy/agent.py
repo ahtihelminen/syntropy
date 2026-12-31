@@ -1,7 +1,10 @@
 """The agent behind the chat: Claude Code, driven through the Agent SDK."""
 
 import asyncio
+import hashlib
+import os
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from claude_agent_sdk import (
     AssistantMessage,
@@ -9,6 +12,7 @@ from claude_agent_sdk import (
     ClaudeSDKClient,
     PermissionResultAllow,
     PermissionResultDeny,
+    ResultMessage,
     TextBlock,
     ToolUseBlock,
 )
@@ -50,10 +54,15 @@ class Approval:
 class ClaudeAgent:
     def __init__(self, project_dir, plugin_dir=None, new_conversation=False):
         plugins = [{"type": "local", "path": str(plugin_dir)}] if plugin_dir else []
+        self.session_file = session_file(project_dir)
+        remembered = None
+        if not new_conversation and self.session_file.exists():
+            remembered = self.session_file.read_text()
         options = ClaudeAgentOptions(
             cwd=project_dir,
             plugins=plugins,
-            continue_conversation=not new_conversation,
+            resume=remembered,
+            continue_conversation=not new_conversation and not remembered,
             setting_sources=["user", "project"],
             can_use_tool=self.can_use_tool,
         )
@@ -91,8 +100,14 @@ class ClaudeAgent:
                             await events.put(Say(block.text))
                         elif isinstance(block, ToolUseBlock):
                             await events.put(UseTool(block.name, summarize(block.input)))
+                elif isinstance(message, ResultMessage):
+                    self.remember(message.session_id)
         finally:
             await events.put(None)
+
+    def remember(self, session_id):
+        self.session_file.parent.mkdir(parents=True, exist_ok=True)
+        self.session_file.write_text(session_id)
 
     async def can_use_tool(self, tool, tool_input, context):
         if self.mode == "auto":
@@ -118,6 +133,13 @@ class ClaudeAgent:
             await self.client.set_permission_mode(PERMISSION_MODES[mode])
         else:
             self.client.options.permission_mode = PERMISSION_MODES[mode]
+
+
+def session_file(project_dir):
+    """Where the session id to resume in this project folder is kept."""
+    state = os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state"
+    name = hashlib.sha256(str(project_dir).encode()).hexdigest()
+    return Path(state) / "syntropy" / "sessions" / name
 
 
 def summarize(tool_input):

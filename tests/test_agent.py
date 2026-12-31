@@ -4,6 +4,7 @@ from claude_agent_sdk import (
     AssistantMessage,
     PermissionResultAllow,
     PermissionResultDeny,
+    ResultMessage,
     ToolUseBlock,
 )
 
@@ -133,6 +134,26 @@ async def test_leaving_the_app_disconnects_the_client():
     async with SyntropyApp(agent).run_test() as pilot:
         await pilot.press("ctrl+c", "ctrl+c")
     assert agent.client.disconnected
+
+
+class RepliesWithASessionId(StubClient):
+    async def receive_response(self):
+        yield ResultMessage("success", 1, 1, False, 1, "session-1")
+
+
+async def test_the_operators_session_id_is_written_after_a_reply_and_a_later_agent_resumes_it(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    agent = ClaudeAgent("/project")
+    agent.client = RepliesWithASessionId()
+    await anext_all(agent)
+    [remembered] = [path for path in tmp_path.rglob("*") if path.is_file()]
+    assert remembered.read_text() == "session-1"
+    later = ClaudeAgent("/project").client.options
+    assert later.resume == "session-1"
+    assert not later.continue_conversation
+    assert ClaudeAgent("/elsewhere").client.options.resume is None
 
 
 async def test_an_interrupt_after_the_reply_ended_is_harmless():
