@@ -1,5 +1,6 @@
 import json
 
+import pytest
 from test_chat import ScriptedAgent
 from test_client import RecordingRunner
 
@@ -66,6 +67,22 @@ async def test_a_failed_command_shows_one_line_and_escape_returns_to_the_chat():
         await open_belt(pilot)
         message, keys = screen_lines(app)
         assert message == "`conveyor status --json` exited with 1: the daemon said [/no]"
+        assert keys == "esc back"
+        await pilot.press("escape")
+        assert app.screen is chat
+
+
+@pytest.mark.parametrize("printed", ["[]", "null"])
+async def test_a_status_that_is_not_an_object_shows_one_line_and_escape_returns(printed):
+    app = app_reading(RecordingRunner(stdout=printed))
+    async with app.run_test() as pilot:
+        chat = app.screen
+        await open_belt(pilot)
+        message, keys = screen_lines(app)
+        assert message.startswith(
+            "`conveyor status --json` printed a status that could not be read"
+        )
+        assert "\n" not in message
         assert keys == "esc back"
         await pilot.press("escape")
         assert app.screen is chat
