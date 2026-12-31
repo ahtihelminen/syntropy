@@ -3,7 +3,7 @@ import re
 import tokenize
 from pathlib import Path
 
-from syntropy.board import group_items, parse_items
+from syntropy.board import group_items, parse_items, tree
 
 FIXTURE = Path(__file__).parent / "fixtures" / "items.json"
 SOURCE = Path(__file__).parent.parent / "src" / "syntropy"
@@ -182,6 +182,42 @@ def test_assignee_labels_and_branch_are_read_and_empty_when_missing_or_null():
         ("", (), ""),
         ("", (), ""),
     ]
+
+
+def rows_of(*entries):
+    base = {"title": "t", "status": "Open", "group": ""}
+    return parse_items(json.dumps([{**base, **entry} for entry in entries]))
+
+
+def shape_of(rows):
+    return [(item.key, depth, parent) for item, depth, parent in tree(rows)]
+
+
+def test_a_blocked_item_follows_its_blocker_one_level_deeper():
+    rows = rows_of(
+        {"key": "A-1", "blocked_by": ["A-2"]},
+        {"key": "A-2"},
+        {"key": "A-3"},
+        {"key": "A-4", "blocked_by": ["A-1"]},
+        {"key": "A-5", "blocked_by": ["A-2"]},
+    )
+
+    assert shape_of(rows) == [
+        ("A-2", 0, None),
+        ("A-1", 1, "A-2"),
+        ("A-4", 2, "A-1"),
+        ("A-5", 1, "A-2"),
+        ("A-3", 0, None),
+    ]
+
+
+def test_a_blocker_outside_the_rows_does_not_indent():
+    rows = rows_of(
+        {"key": "A-1", "blocked_by": ["B-1"]},
+        {"key": "A-2", "blocked_by": ["B-1", "A-1"]},
+    )
+
+    assert shape_of(rows) == [("A-1", 0, None), ("A-2", 1, "A-1")]
 
 
 def test_the_source_names_no_provider_and_no_status(tmp_path):
