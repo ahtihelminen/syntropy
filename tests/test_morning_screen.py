@@ -765,6 +765,31 @@ async def test_the_headline_of_a_card_without_a_job_says_the_kind_alone():
         assert [call[1] for call in runner.calls] == ["report", "issues"]
 
 
+@pytest.mark.parametrize(
+    "moves, headline",
+    [(("n",), "Awaiting merge"), (("n", "n", "n"), "Inbox")],
+)
+async def test_a_job_read_late_does_not_reach_the_headline_of_another_card(moves, headline):
+    arrived = asyncio.Event()
+    runner = JobRunner(job_view(1), issues=ISSUES)
+
+    async def first_job_is_slow(args):
+        if args[1] == "job":
+            if args[2] == "231":
+                await arrived.wait()
+            else:
+                await asyncio.Event().wait()
+        return await runner(args)
+
+    app = app_reading(first_job_is_slow)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press(*moves)
+        arrived.set()
+        await pilot.pause()
+        assert shown(app, "card-headline") == headline
+
+
 @pytest.mark.parametrize("make_app", [failing_app, lambda: app_with(EMPTY_NIGHT)])
 async def test_only_the_back_key_is_named_when_there_is_no_card(make_app):
     app = make_app()

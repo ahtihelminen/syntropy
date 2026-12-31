@@ -138,7 +138,8 @@ class MorningScreen(Screen):
             view = await self.client.job(number)
         except ClientError:
             return
-        self.query_one("#card-headline", Static).update(f"{kind} {took_text(view['runs'])}")
+        if number == self.card_job():
+            self.query_one("#card-headline", Static).update(f"{kind} {took_text(view['runs'])}")
 
     def say_sent(self, key):
         """Say where the step went, on a line that exists only once a step has been sent."""
