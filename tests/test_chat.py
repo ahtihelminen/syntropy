@@ -334,6 +334,7 @@ async def test_ctrl_c_while_busy_interrupts_the_agent_and_the_app_keeps_running(
 
 async def test_ctrl_c_once_when_idle_shows_the_hint_and_twice_quits():
     app = SyntropyApp(ScriptedAgent())
+    app.clock = lambda: 100.0
     async with app.run_test() as pilot:
         await pilot.press("ctrl+c")
         await pilot.pause()
@@ -361,6 +362,7 @@ async def test_a_ctrl_c_after_the_window_shows_the_hint_again_and_does_not_quit(
 async def test_ctrl_c_that_stopped_a_turn_counts_towards_quitting():
     agent = ScriptedAgent(Say("first"), gate=asyncio.Event())
     app = SyntropyApp(agent)
+    app.clock = lambda: 100.0
     async with app.run_test() as pilot:
         await pilot.press(*"go", "enter")
         await pilot.pause()
