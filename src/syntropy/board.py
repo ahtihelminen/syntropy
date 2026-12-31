@@ -94,7 +94,8 @@ def tree(rows):
     """Return [(item, depth, parent_key), ...]: each item once, below its blockers among rows.
 
     The parent is the blocker the item is indented under, None at depth 0. In a cycle of
-    blockers one item has to come first: it is listed at depth 0.
+    blockers one item has to come first: it is listed at depth 0, after every blocker
+    outside the cycle.
     """
     by_key = {item.key: item for item in rows}
     placed = {}
@@ -120,14 +121,38 @@ def tree(rows):
     for item in rows:
         if item.key not in placed and not waiting_on(item):
             place(item)
-    # What is left is in a cycle or behind one. Follow the blockers until one repeats,
-    # so that the item that starts the tree is in the cycle itself.
+    def in_cycle(item):
+        seen = set()
+        while item.key not in seen:
+            seen.add(item.key)
+            item = by_key[waiting_on(item)[0]]
+        return item
+
+    def upstream(item):
+        found, stack = set(), [item]
+        while stack:
+            for key in waiting_on(stack.pop()):
+                if key not in found:
+                    found.add(key)
+                    stack.append(by_key[key])
+        return found
+
+    def blocker_outside_cycle(item):
+        """Return what item's cycle waits on from outside it, None when nothing."""
+        above = upstream(item)
+        cycle = [other for other in rows if other.key in above and item.key in upstream(other)]
+        members = {other.key for other in cycle}
+        return next(
+            (by_key[key] for other in cycle for key in waiting_on(other) if key not in members),
+            None,
+        )
+
+    # What is left is in a cycle or behind one. Start a cycle that waits on nothing outside it.
     for item in rows:
         while item.key not in placed:
-            first, seen = item, set()
-            while first.key not in seen:
-                seen.add(first.key)
-                first = by_key[waiting_on(first)[0]]
+            first = in_cycle(item)
+            while outside := blocker_outside_cycle(first):
+                first = in_cycle(outside)
             place(first)
     return list(placed.values())
 

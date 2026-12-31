@@ -265,6 +265,47 @@ def test_cycles_self_blocks_and_what_hangs_behind_them_are_each_listed_once():
     ]
 
 
+def test_a_cycle_is_listed_after_the_cycle_that_blocks_it():
+    rows = rows_of(
+        {"key": "A", "blocked_by": ["B", "C"]},
+        {"key": "B", "blocked_by": ["A"]},
+        {"key": "C", "blocked_by": ["D"]},
+        {"key": "D", "blocked_by": ["C"]},
+    )
+
+    assert shape_of(rows) == [("C", 0, None), ("D", 1, "C"), ("A", 0, None), ("B", 1, "A")]
+
+
+def test_a_self_block_is_listed_after_the_self_block_that_blocks_it():
+    rows = rows_of(
+        {"key": "K0", "blocked_by": ["K0", "K1"]},
+        {"key": "K1", "blocked_by": ["K1"]},
+    )
+
+    assert shape_of(rows) == [("K1", 0, None), ("K0", 0, None)]
+
+
+def test_any_three_items_are_listed_once_with_a_blocker_above_as_parent():
+    keys = ["A", "B", "C"]
+    pairs = [(item, blocker) for item in keys for blocker in keys]
+    for mask in range(2 ** len(pairs)):
+        blockers = {key: [] for key in keys}
+        for bit, (item, blocker) in enumerate(pairs):
+            if mask >> bit & 1:
+                blockers[item].append(blocker)
+        shape = shape_of(rows_of(*({"key": k, "blocked_by": blockers[k]} for k in keys)))
+
+        assert sorted(key for key, _, _ in shape) == keys
+        above = {}
+        for key, depth, parent in shape:
+            if parent is None:
+                assert depth == 0
+            else:
+                assert parent in blockers[key]
+                assert depth == above[parent] + 1
+            above[key] = depth
+
+
 def test_a_chain_of_2000_blockers_is_ordered():
     links = [{"key": f"A-{n}", "blocked_by": [f"A-{n - 1}"]} for n in range(1, 2000 + 1)]
     rows = rows_of(*reversed(links), {"key": "A-0"})
