@@ -249,6 +249,32 @@ async def test_the_screen_says_in_one_line_that_the_accepted_step_went_to_the_op
             assert app.screen.region.contains_region(sent.region)
 
 
+async def reopen_morning(pilot):
+    await pilot.press("escape")
+    await pilot.pause()
+    await open_morning(pilot)
+
+
+async def test_a_reopened_queue_shows_each_choice_and_counts_only_the_undecided():
+    app = app_with(NIGHT, ISSUES)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("enter", "s", "d")
+        await reopen_morning(pilot)
+        assert shown(app, "still-to-decide") == "2 still to decide"
+        await pilot.press("p", "p", "p", "p")
+        positions = []
+        for _ in range(4):
+            positions.append(shown(app, "card-position"))
+            await pilot.press("n")
+        assert positions == [
+            "1 of 5 · handed back · accepted",
+            "2 of 5 · awaiting merge · skipped",
+            "3 of 5 · parked · deferred",
+            "4 of 5 · inbox",
+        ]
+
+
 @pytest.mark.parametrize("make_app", [failing_app, lambda: app_with(EMPTY_NIGHT)])
 async def test_the_card_keys_do_nothing_when_there_is_no_card(make_app):
     app = make_app()
