@@ -43,6 +43,18 @@ def test_a_long_preview_is_cut_with_a_count_of_hidden_lines():
     assert lines == ["a.py", "+ a", "+ b", "+ c", "… 7 more lines"]
 
 
+def test_a_truncated_edit_shows_both_removed_and_added_lines():
+    edit = {"file_path": "a.py", "old_string": "a\nb\nc\nd\ne", "new_string": "f\ng\nh"}
+    lines = preview("Edit", edit, limit=5)
+    assert lines == ["a.py", "- a", "- b", "+ f", "+ g", "… 4 more lines"]
+
+
+def test_a_truncated_edit_gives_the_room_one_side_leaves_to_the_other():
+    edit = {"file_path": "a.py", "old_string": "a\nb\nc\nd\ne", "new_string": "f"}
+    lines = preview("Edit", edit, limit=5)
+    assert lines == ["a.py", "- a", "- b", "- c", "+ f", "… 2 more lines"]
+
+
 def test_a_command_preview_is_the_command_itself():
     assert preview("Bash", {"command": "rm -rf build"}) == ["rm -rf build"]
 
