@@ -63,6 +63,7 @@ class Approval:
     answer: asyncio.Future = field(
         default_factory=lambda: asyncio.get_running_loop().create_future()
     )
+    subagent: bool = False  # a subagent's request does not interrupt the reply
 
     def allow(self):
         if not self.answer.done():
@@ -213,7 +214,8 @@ class ClaudeAgent:
     async def can_use_tool(self, tool, tool_input, context):
         if self.mode == "auto":
             return PermissionResultAllow()
-        approval = Approval(tool, summarize(tool_input), tool_input)
+        subagent = bool(context.agent_id)
+        approval = Approval(tool, summarize(tool_input), tool_input, subagent=subagent)
         await self.events.put(approval)
         allowed, reason = await approval.answer
         return PermissionResultAllow() if allowed else PermissionResultDeny(message=reason)
