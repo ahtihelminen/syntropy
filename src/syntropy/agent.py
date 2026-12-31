@@ -67,12 +67,20 @@ class Approval:
 
 class ClaudeAgent:
     def __init__(
-        self, project_dir, plugin_dir=None, new_conversation=False, operator=False, item=None
+        self,
+        project_dir,
+        plugin_dir=None,
+        new_conversation=False,
+        operator=False,
+        item=None,
+        written=None,  # the session files written in this run, shared between agents
     ):
         plugins = [{"type": "local", "path": str(plugin_dir)}] if plugin_dir else []
         self.session_file = session_file(project_dir, item) if operator or item else None
+        self.written = set() if written is None else written
         remembered = None
-        if self.session_file and not new_conversation and self.session_file.exists():
+        usable = not new_conversation or self.session_file in self.written
+        if self.session_file and usable and self.session_file.exists():
             remembered = self.session_file.read_text()
         options = ClaudeAgentOptions(
             cwd=project_dir,
@@ -169,6 +177,7 @@ class ClaudeAgent:
             return
         self.session_file.parent.mkdir(parents=True, exist_ok=True)
         self.session_file.write_text(session_id)
+        self.written.add(self.session_file)
 
     async def can_use_tool(self, tool, tool_input, context):
         if self.mode == "auto":
