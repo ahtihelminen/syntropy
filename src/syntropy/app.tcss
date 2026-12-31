@@ -299,6 +299,10 @@ JobScreen .key-hint {
     margin-left: 2;
 }
 
+ItemScreen .key-hint {
+    padding: 0 2;
+}
+
 #header {
     height: auto;
     margin-bottom: 1;

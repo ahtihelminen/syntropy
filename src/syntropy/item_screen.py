@@ -1,10 +1,13 @@
-"""The item view: one open item, read only."""
+"""The item view: one open item, read only. Escape goes back."""
 
+from textual.binding import Binding
 from textual.containers import VerticalScroll
 from textual.screen import Screen
 from textual.widgets import Static
 
 from syntropy import board
+
+KEYS = "esc back"
 
 
 def line(text, classes):
@@ -37,6 +40,7 @@ def item_lines(item, items):
 
 class ItemScreen(Screen):
     AUTO_FOCUS = "VerticalScroll"  # so that the arrows scroll a long item
+    BINDINGS = [Binding("escape", "app.pop_screen", "back")]
 
     def __init__(self, item, items):
         super().__init__()
@@ -46,3 +50,4 @@ class ItemScreen(Screen):
     def compose(self):
         with VerticalScroll(id="item"):
             yield from item_lines(self.item, self.items)
+        yield Static(KEYS, classes="key-hint", markup=False)

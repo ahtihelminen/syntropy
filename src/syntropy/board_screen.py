@@ -13,7 +13,7 @@ STATUS_CLASSES = 6
 READING = "Reading the board…"
 EMPTY_BOARD = "Nothing is open."
 NOTHING_READY = "Nothing is ready to start."
-KEYS = "↑/↓ move · enter start · r ready · esc back"
+KEYS = "↑/↓ move · enter start · v view · r ready · esc back"
 
 
 def line(text, classes, name=None):
