@@ -37,7 +37,6 @@ class MorningScreen(Screen):
         self.message = READING
         self.waiting = []
         self.position = 0
-        self.choices = {}
         self.handed_over = set()
 
     def compose(self):
@@ -76,15 +75,16 @@ class MorningScreen(Screen):
         return bool(self.waiting) or action not in ("choose", "move")
 
     def show_card(self):
-        undecided = len(self.waiting) - len(self.choices)
+        choices = self.app.morning_choices
+        undecided = len(self.waiting) - len(choices)
         status = f"{undecided} still to decide" if undecided else "Queue clear."
         self.query_one("#still-to-decide", Static).update(status)
         if not self.waiting:
             return
         card = self.waiting[self.position]
         heading = [f"{self.position + 1} of {len(self.waiting)}", card["kind"].replace("_", " ")]
-        if self.position in self.choices:
-            heading.append(self.choices[self.position])
+        if self.position in choices:
+            heading.append(choices[self.position])
         texts = {
             "card-position": " · ".join(heading),
             "card-name": f"{card['key']}  {card['title']}",
@@ -109,7 +109,8 @@ class MorningScreen(Screen):
 
     def action_choose(self, choice):
         """Mark the card and move to the next one still to decide, wrapping at the end."""
-        self.choices[self.position] = choice
+        choices = self.app.morning_choices
+        choices[self.position] = choice
         if choice == "accepted" and self.position not in self.handed_over:
             self.handed_over.add(self.position)
             card = self.waiting[self.position]
@@ -121,5 +122,5 @@ class MorningScreen(Screen):
             self.say_sent(card["key"])
         count = len(self.waiting)
         after = ((self.position + step) % count for step in range(1, count))
-        self.position = next((i for i in after if i not in self.choices), self.position)
+        self.position = next((i for i in after if i not in choices), self.position)
         self.show_card()

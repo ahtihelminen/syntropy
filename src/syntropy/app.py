@@ -64,6 +64,7 @@ class SyntropyApp(App):
         self.status_bar = StatusBar(id="status-bar")
         self.belt_state = START
         self.client = client or Client()
+        self.morning_choices = {}
         self.folder = folder or Path.cwd().name
         self.theme = "ansi-dark"
         self.focus_mode = True
