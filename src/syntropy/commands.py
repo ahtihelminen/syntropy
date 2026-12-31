@@ -73,7 +73,7 @@ def open_morning(app):
 
 
 def open_belt(app):
-    app.push_screen(BeltScreen())
+    app.push_screen(BeltScreen(app.client))
 
 
 register("help","List the commands.", show_help)
