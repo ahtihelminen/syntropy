@@ -698,6 +698,16 @@ async def test_the_place_in_the_queue_and_the_choice_show_below_the_card():
         assert place.region.bottom <= app.screen.query_one("#still-to-decide").region.y
 
 
+async def test_the_proposed_step_is_set_apart_by_a_gap_and_a_left_border():
+    app = app_with(NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        why = app.screen.query_one("#card-why")
+        proposed = app.screen.query_one("#card-proposed")
+        assert proposed.region.y - why.region.bottom == 1
+        assert proposed.styles.border_left[0] == "thick"
+
+
 @pytest.mark.parametrize("make_app", [failing_app, lambda: app_with(EMPTY_NIGHT)])
 async def test_only_the_back_key_is_named_when_there_is_no_card(make_app):
     app = make_app()
