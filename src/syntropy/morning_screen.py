@@ -120,8 +120,8 @@ class MorningScreen(Screen):
         texts = {
             "card-position": " · ".join(place),
             "card-name": f"{card['key']}  {card['title']}".rstrip(),
-            "card-why": f"Why you: {card['reason']}" if "reason" in card else "",
-            "card-proposed": f"Proposed: {card['proposed_step']}",
+            "card-why": card.get("reason", ""),
+            "card-proposed": card["proposed_step"],
         }
         for name, text in texts.items():
             self.query_one(f"#{name}", Static).update(text)
