@@ -51,6 +51,7 @@ class MorningScreen(Screen):
             yield line("night-message", self.message)
         else:
             yield line("headline", f"{self.night['runs']} runs · ${self.night['cost_usd']:.2f}")
+            yield line("card-headline")
             yield line("card-position")
             yield line("card-name")
             yield line("card-why")
@@ -104,11 +105,14 @@ class MorningScreen(Screen):
         proposed = [f"Proposed: {card['proposed_step']}"]
         if card.get("change") is not None:
             proposed.append(f"Change: {card['change']}")
-        heading =[f"{self.position + 1} of {len(self.waiting)}", card["kind"].replace("_", " ")]
+        place = [f"{self.position + 1} of {len(self.waiting)}"]
         if choice := self.app.morning_choices.get(card_id(card)):
-            heading.append(choice)
+            place.append(choice)
+        headline = self.query_one("#card-headline", Static)
+        headline.set_classes(f"kind-{card['kind']}")
+        headline.update(card["kind"].replace("_", " ").capitalize())
         texts = {
-            "card-position": " · ".join(heading),
+            "card-position": " · ".join(place),
             "card-name": f"{card['key']}  {card['title']}".rstrip(),
             "card-why": f"Why you: {card['reason']}" if "reason" in card else "",
             "card-proposed": "\n".join(proposed),
