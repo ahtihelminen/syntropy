@@ -43,6 +43,16 @@ PromptBox:ansi {
     text-overflow: ellipsis;
 }
 
+#trail {
+    display: none;
+    height: auto;
+    color: $text-disabled;
+    text-style: italic;
+    margin: 0 2;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
 #tabs {
     height: 1;
     display: none;

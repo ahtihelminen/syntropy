@@ -2,6 +2,7 @@
 
 import asyncio
 import time
+from collections import deque
 
 from textual.containers import VerticalScroll
 from textual.widgets import Markdown
@@ -56,7 +57,7 @@ class Session:
         self.unsent = False  # the running turn was stopped before its prompt was sent
         self.ticks = 0
         self.turn_started = time.monotonic()
-        self.step = ""  # the latest tool call, for the working line
+        self.steps = deque(maxlen=5)  # the turn's latest tool calls, newest last
         self.log = ChatLog(Header(folder, self.mode), id=log_id, classes="log")
 
     @property
@@ -153,7 +154,7 @@ class Session:
                     case UseTool(name, summary, subagent):
                         if not subagent:
                             reply = None
-                        self.step = " ".join(f"{name} {summary}".split())
+                        self.steps.append(" ".join(f"{name} {summary}".split()))
                         self.app.show_working()
                         self.show_step(chat_line("tool", f"· {name} {summary}"))
                     case Approval(subagent=subagent):
@@ -169,7 +170,7 @@ class Session:
             if prompt == self.carry and not self.unsent:
                 self.carry_due = False
         self.deny_pending_approvals()
-        self.step = ""
+        self.steps.clear()
         self.set_busy(False)
         self.mark_attention()
         return sent

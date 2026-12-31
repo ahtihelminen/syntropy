@@ -664,3 +664,69 @@ async def test_escape_drops_the_queued_prompts_and_says_how_many():
         await pilot.pause()
         assert agent.prompts == ["one"]
         assert transcript(app) == ["> one", "first", "stopped, 2 queued prompts dropped"]
+
+
+class HoldsAfterItsSteps(ScriptedAgent):
+    """Keeps the turn running after its events, until released."""
+
+    def __init__(self, *events):
+        super().__init__(*events)
+        self.release = asyncio.Event()
+
+    async def ask(self, prompt):
+        async for event in super().ask(prompt):
+            yield event
+        await self.release.wait()
+
+
+def reads(*numbers):
+    return [UseTool("Read", f"{number}.py") for number in numbers]
+
+
+def trail_rows(app):
+    """The rows of the trail as they are drawn, none while it is not shown."""
+    trail = app.query_one("#trail")
+    rows = range(trail.size.height) if trail.display else ()
+    return [trail.render_line(y).text.strip() for y in rows]
+
+
+async def test_the_trail_shows_the_latest_five_steps_under_the_working_line_newest_last():
+    app = SyntropyApp(HoldsAfterItsSteps(*reads(1, 2, 3, 4, 5, 6, 7)))
+    async with app.run_test() as pilot:
+        await pilot.press(*"hi", "enter")
+        await settle(pilot)
+        assert trail_rows(app) == [f"· Read {number}.py" for number in (3, 4, 5, 6, 7)]
+        assert app.query_one("#trail").region.y == app.query_one("#working").region.bottom
+
+
+async def test_the_trail_is_empty_once_the_turn_ends():
+    agent = HoldsAfterItsSteps(*reads(1, 2))
+    app = SyntropyApp(agent)
+    async with app.run_test() as pilot:
+        await pilot.press(*"hi", "enter")
+        await settle(pilot)
+        agent.release.set()
+        await settle(pilot)
+        assert trail_rows(app) == []
+        agent.release.clear()
+        agent.events = ()
+        await pilot.press(*"again", "enter")
+        await settle(pilot)
+        assert trail_rows(app) == []
+
+
+async def test_each_tab_has_its_own_trail():
+    app = SyntropyApp(HoldsAfterItsSteps(*reads(1)))
+    async with app.run_test() as pilot:
+        await pilot.press(*"one", "enter")
+        await settle(pilot)
+        await app.add_session(HoldsAfterItsSteps(*reads(2)), "CON-1")
+        app.switch_to(1)
+        await settle(pilot)
+        assert trail_rows(app) == []
+        await pilot.press(*"two", "enter")
+        await settle(pilot)
+        assert trail_rows(app) == ["· Read 2.py"]
+        app.switch_to(0)
+        await settle(pilot)
+        assert trail_rows(app) == ["· Read 1.py"]

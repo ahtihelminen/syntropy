@@ -93,6 +93,7 @@ class SyntropyApp(App):
         yield Horizontal(Static("1 operator", classes="tab active", markup=False), id="tabs")
         yield self.operator.log
         yield Static(working_text(0, 0), id="working", markup=False)
+        yield Static(id="trail", markup=False)
         yield OptionList(id="suggestions")
         yield PromptBox(placeholder="Ask, or type / for commands", highlight_cursor_line=False)
         with self.status_bar:
@@ -238,10 +239,14 @@ class SyntropyApp(App):
     def show_working(self):
         session = self.active
         seconds = int(time.monotonic() - session.turn_started)
-        step = session.step if self.focus_mode else ""  # with focus off the log shows every step
+        # with focus off the log shows every step
+        step = session.steps[-1] if self.focus_mode and session.steps else ""
         # A loop, not query_one: the timer can fire at shutdown, after the line is removed.
         for working in self.query("#working"):
             working.update(working_text(session.ticks, seconds, step))
+        for trail in self.query("#trail"):
+            trail.update("\n".join(f"· {step}" for step in session.steps))
+            trail.display = bool(session.steps)
 
     def on_text_area_changed(self, changed):
         suggestions = self.query_one("#suggestions", OptionList)
