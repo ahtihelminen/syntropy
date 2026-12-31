@@ -82,7 +82,7 @@ class Client:
             raise ClientError(f"`{shown}` exited with {exit_code}: {stderr.strip()}")
         try:
             return parse(stdout)
-        except (ValueError, KeyError, TypeError) as error:
+        except (ValueError, KeyError, TypeError, AttributeError) as error:
             raise ClientError(
                 f"`{shown}` printed {what} that could not be read ({error!r}): {stderr.strip()}"
             ) from error
