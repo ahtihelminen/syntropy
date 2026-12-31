@@ -39,8 +39,10 @@ class Session:
             self.attention = True
             self.app.refresh_tabs()
 
-    def waiting_for_approval(self):
-        return any(not card.approval.answer.done() for card in self.log.query(ApprovalCard))
+    def waiting_card(self):
+        """The oldest card still to be answered, or None."""
+        cards = self.log.query(ApprovalCard)
+        return next((card for card in cards if not card.approval.answer.done()), None)
 
     def deny_pending_approvals(self):
         for card in self.log.query(ApprovalCard):

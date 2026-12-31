@@ -8,6 +8,8 @@ from syntropy.agent import Approval
 from syntropy.lines import chat_line
 
 PREVIEW_LINES = 8
+ANSWER_HINT = "y allow · n deny"
+REACH_HINT = f"ctrl+o to answer · {ANSWER_HINT}"
 
 
 def change_lines(change):
@@ -49,11 +51,18 @@ class ApprovalCard(Widget, can_focus=True):
         for line in lines:
             kind = {"-": "removed", "+": "added"}.get(line[:1], "")
             yield Static(line, markup=False, classes=f"card-line {kind}")
-        yield Static("y allow · n deny", classes="card-hint")
+        self.hint = Static(REACH_HINT, classes="card-hint")
+        yield self.hint
 
     def on_mount(self):
         if not self.screen.query_one(Input).value:
             self.focus()
+
+    def on_focus(self):
+        self.hint.update(ANSWER_HINT)
+
+    def on_blur(self):
+        self.hint.update(REACH_HINT)
 
     def action_decide(self, allowed):
         if allowed:
