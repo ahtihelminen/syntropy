@@ -211,6 +211,16 @@ def test_a_blocked_item_follows_its_blocker_one_level_deeper():
     ]
 
 
+def test_an_item_with_two_blockers_is_listed_once_after_both():
+    rows = rows_of(
+        {"key": "A-1"},
+        {"key": "A-2", "blocked_by": ["A-1", "A-3"]},
+        {"key": "A-3"},
+    )
+
+    assert shape_of(rows) == [("A-1", 0, None), ("A-3", 0, None), ("A-2", 1, "A-3")]
+
+
 def test_a_blocker_outside_the_rows_does_not_indent():
     rows = rows_of(
         {"key": "A-1", "blocked_by": ["B-1"]},
