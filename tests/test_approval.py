@@ -1,4 +1,5 @@
 from test_chat import ScriptedAgent, transcript
+from textual.screen import Screen
 from textual.widgets import Input
 
 from syntropy.agent import Approval, Say
@@ -116,6 +117,48 @@ async def test_a_new_card_leaves_the_typed_text_and_its_focus_alone():
         await pilot.press("y", "n")
         assert app.query_one(Input).value == "tryn"
         assert not approval.answer.done()
+
+
+def hint(app):
+    return str(app.query_one(".card-hint").render())
+
+
+async def test_ctrl_o_reaches_a_waiting_card_from_the_prompt_box():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask_while_typing(pilot, app)
+        assert hint(app) == "ctrl+o to answer · y allow · n deny"
+        await pilot.press("ctrl+o")
+        assert isinstance(app.focused, ApprovalCard)
+        assert hint(app) == "y allow · n deny"
+        await pilot.press("y")
+        await pilot.pause()
+        assert agent.answers == [(True, "")]
+        await pilot.press("y")
+        assert app.query_one(Input).value == "try"
+
+
+async def test_a_card_left_for_the_prompt_box_names_the_key_again():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        app.query_one(Input).focus()
+        await pilot.pause()
+        assert hint(app) == "ctrl+o to answer · y allow · n deny"
+
+
+async def test_ctrl_o_on_another_screen_does_not_reach_a_hidden_card():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask_while_typing(pilot, app)
+        app.push_screen(Screen())
+        await pilot.pause()
+        await pilot.press("ctrl+o", "y")
+        app.pop_screen()
+        await pilot.pause()
+        await pilot.press("y")
+        assert not approval.answer.done()
+        assert app.query_one(Input).value == "try"
 
 
 async def test_the_input_regains_focus_after_the_answer():

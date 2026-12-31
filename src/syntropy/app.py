@@ -35,6 +35,7 @@ class SyntropyApp(App):
         Binding("up", "move_highlight(-1)", priority=True),
         Binding("tab", "complete", priority=True),
         Binding("escape", "interrupt"),
+        Binding("ctrl+o", "reach_card", show=False),
         Binding("ctrl+c", "stop_or_quit", priority=True),
         Binding("ctrl+q", "null", show=False),
         Binding("ctrl+pageup", "cycle(-1)", show=False, priority=True),
@@ -88,7 +89,7 @@ class SyntropyApp(App):
         yield self.operator.log
         yield Static(working_text(0, 0), id="working", markup=False)
         yield OptionList(id="suggestions")
-        yield Input(placeholder="Ask, or type / for commands")
+        yield Input(placeholder="Ask, or type / for commands", select_on_focus=False)
         with self.status_bar:
             yield Static("manual", id="mode", classes="mode-manual")
             yield Static(mode_hint("manual"), id="mode-hint")
@@ -149,16 +150,18 @@ class SyntropyApp(App):
             return
         leaving = self.active
         leaving.log.display = False
-        leaving.attention = leaving.attention or leaving.waiting_for_approval()
+        leaving.attention = leaving.attention or leaving.waiting_card() is not None
         self.active = self.sessions[index]
         self.active.log.display = True
         self.active.attention = False
         self.show_mode_badge()
         self.sync_busy()
         self.refresh_tabs()
-        cards = [card for card in self.active.log.query(ApprovalCard)
-                 if not card.approval.answer.done()]
-        (cards[0] if cards else self.query_one(Input)).focus()
+        (self.active.waiting_card() or self.query_one(Input)).focus()
+
+    def action_reach_card(self):
+        if card := self.active.waiting_card():
+            card.focus()
 
     def action_switch(self, index):
         self.switch_to(index)
@@ -225,6 +228,8 @@ class SyntropyApp(App):
     def check_action(self, action, parameters):
         if action in ("move_highlight", "complete"):
             return self.query_one("#suggestions").display
+        if action == "reach_card":
+            return len(self.screen_stack) == 1
         return True
 
     def action_move_highlight(self, step):
