@@ -50,8 +50,10 @@ class SyntropyApp(App):
         clock=time.monotonic,
         belt=None,
         belt_interval=15,
+        new_agent=None,
     ):
         super().__init__(ansi_color=True)
+        self.new_agent = new_agent
         self.belt = belt
         self.belt_interval = belt_interval
         self.belt_timer = None
@@ -129,6 +131,12 @@ class SyntropyApp(App):
         session.worker = self.run_worker(session.answer_prompts)
         self.refresh_tabs()
         return session
+
+    async def open_item(self, key):
+        """Open the item's tab, with a new agent that is asked to carry it."""
+        session = await self.add_session(self.new_agent(), key)
+        self.switch_to(self.sessions.index(session))
+        session.prompts.put_nowait(f"/conveyor:carry {key}")
 
     def switch_to(self, index):
         if not 0 <= index < len(self.sessions):
