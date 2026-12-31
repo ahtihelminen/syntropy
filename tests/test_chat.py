@@ -231,6 +231,20 @@ async def test_the_status_bar_shows_the_mode_and_follows_shift_tab():
         assert str(badge.render()) == "manual"
 
 
+async def test_the_hint_says_what_the_mode_means_and_follows_shift_tab():
+    app = SyntropyApp(ScriptedAgent())
+    keys = "shift+tab to switch · ctrl+c to stop, twice to quit"
+    async with app.run_test() as pilot:
+        hint = app.query_one("#mode-hint", Static)
+        assert str(hint.render()) == f"you approve each change · {keys}"
+        await pilot.press("shift+tab")
+        await pilot.pause()
+        assert str(hint.render()) == f"the agent goes on by itself · {keys}"
+        await pilot.press("shift+tab")
+        await pilot.pause()
+        assert str(hint.render()) == f"you approve each change · {keys}"
+
+
 async def test_each_kind_of_line_gets_its_own_class():
     app = SyntropyApp(ScriptedAgent(Say("hello"), UseTool("Read", "src/a.py")))
     app.focus_mode = False

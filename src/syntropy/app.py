@@ -18,7 +18,7 @@ from syntropy.commands import run_command
 from syntropy.header import Header
 from syntropy.lines import chat_line, working_text
 from syntropy.session import Session
-from syntropy.status_bar import StatusBar
+from syntropy.status_bar import StatusBar, mode_hint
 from syntropy.watch import DOWN_NOTICE, DOWN_TEXT, START, UP_NOTICE, next_state
 
 QUIT_WINDOW = 2.0
@@ -89,7 +89,7 @@ class SyntropyApp(App):
         yield Input(placeholder="Ask, or type / for commands")
         with self.status_bar:
             yield Static("manual", id="mode", classes="mode-manual")
-            yield Static("shift+tab to switch · ctrl+c to stop, twice to quit", id="mode-hint")
+            yield Static(mode_hint("manual"), id="mode-hint")
             if self.belt:
                 self.belt_segment = Static("belt …", id="belt", markup=False)
                 yield self.belt_segment
@@ -102,6 +102,7 @@ class SyntropyApp(App):
         badge = self.query_one("#mode", Static)
         badge.update(self.mode)
         badge.set_classes(f"mode-{self.mode}")
+        self.query_one("#mode-hint", Static).update(mode_hint(self.mode))
         self.status_bar.fit_belt()
 
     def refresh_tabs(self):
