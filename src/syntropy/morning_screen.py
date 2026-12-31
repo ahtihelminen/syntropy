@@ -37,7 +37,6 @@ class MorningScreen(Screen):
         self.message = READING
         self.waiting = []
         self.position = 0
-        self.handed_over = set()
 
     def compose(self):
         if self.night is None:
@@ -67,6 +66,8 @@ class MorningScreen(Screen):
             self.night = night
             inbox = [inbox_card(item) for item in items if item.status_role == "inbox"]
             self.waiting = night["waiting"] + inbox
+            cards = range(len(self.waiting))
+            self.position = next((i for i in cards if i not in self.app.morning_choices), 0)
         await self.recompose()
         if self.night:
             self.show_card()
@@ -111,8 +112,8 @@ class MorningScreen(Screen):
         """Mark the card and move to the next one still to decide, wrapping at the end."""
         choices = self.app.morning_choices
         choices[self.position] = choice
-        if choice == "accepted" and self.position not in self.handed_over:
-            self.handed_over.add(self.position)
+        if choice == "accepted" and self.position not in self.app.morning_handed_over:
+            self.app.morning_handed_over.add(self.position)
             card = self.waiting[self.position]
             why = f"Why it waits for me: {card['reason']} " if "reason" in card else ""
             self.app.operator.prompts.put_nowait(

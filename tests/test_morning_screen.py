@@ -275,6 +275,26 @@ async def test_a_reopened_queue_shows_each_choice_and_counts_only_the_undecided(
         ]
 
 
+async def test_a_reopened_queue_opens_on_the_first_undecided_card():
+    app = app_with(NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("enter")
+        await reopen_morning(pilot)
+        assert shown(app, "card-position") == "2 of 3 · awaiting merge"
+
+
+async def test_a_reopened_accepted_card_sends_nothing_more():
+    app = app_with(NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("enter")
+        await reopen_morning(pilot)
+        await pilot.press("p", "enter")
+        await pilot.pause()
+        assert app.agent.prompts == [step_prompt(NIGHT["waiting"][0])]
+
+
 @pytest.mark.parametrize("make_app", [failing_app, lambda: app_with(EMPTY_NIGHT)])
 async def test_the_card_keys_do_nothing_when_there_is_no_card(make_app):
     app = make_app()
