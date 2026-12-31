@@ -5,6 +5,7 @@ from test_chat import ScriptedAgent, transcript
 from textual import events
 
 from syntropy import commands
+from syntropy.agent import Say
 from syntropy.app import SyntropyApp
 from syntropy.board_screen import BoardScreen
 from syntropy.client import FakeClient
@@ -125,6 +126,28 @@ async def test_new_clears_the_current_tabs_chat_and_says_so():
         await send(pilot, "/new")
         assert [str(line.render()) for line in app.active.log.query(".line")] == [NEW_NOTICE]
         assert len(app.operator.log.query(".line")) == 1
+
+
+async def test_new_during_a_turn_changes_nothing_and_says_so():
+    class Remembers(ScriptedAgent):
+        forgotten = False
+
+        async def forget(self):
+            self.forgotten = True
+
+    gate = asyncio.Event()
+    agent = Remembers(Say("working"), gate=gate)
+    async with SyntropyApp(agent).run_test() as pilot:
+        await send(pilot, "hi")
+        await send(pilot, "/new")
+        assert transcript(pilot.app) == [
+            "> hi",
+            "working",
+            "a turn is running, so /new changed nothing (escape stops it)",
+        ]
+        gate.set()
+        await pilot.pause()
+        assert not agent.forgotten
 
 
 def suggested(app):
