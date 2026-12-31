@@ -1,5 +1,7 @@
 import ast
+import asyncio
 import json
+import os
 import shlex
 import sys
 from pathlib import Path
@@ -7,7 +9,14 @@ from pathlib import Path
 import pytest
 
 from syntropy.board import parse_items
-from syntropy.client import DEFAULT_COMMAND, ENV_VAR, Client, ClientError, FakeClient
+from syntropy.client import (
+    DEFAULT_COMMAND,
+    ENV_VAR,
+    Client,
+    ClientError,
+    FakeClient,
+    run_command,
+)
 
 FIXTURE = Path(__file__).parent / "fixtures" / "items.json"
 NIGHT = Path(__file__).parent / "fixtures" / "night.json"
@@ -283,6 +292,43 @@ async def test_the_real_runner_reads_the_fixture_through_the_python_interpreter(
     items = await Client(environ={ENV_VAR: command}).items()
 
     assert items == parse_items(FIXTURE.read_text())
+
+
+@pytest.fixture
+async def started(monkeypatch):
+    """The child processes run_command starts, in a queue. Any left running is killed."""
+    queue = asyncio.Queue()
+    processes = []
+    start = asyncio.create_subprocess_exec
+
+    async def recording_start(*args, **options):
+        process = await start(*args, **options)
+        processes.append(process)
+        queue.put_nowait(process)
+        return process
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", recording_start)
+    yield queue
+    for process in processes:
+        if process.returncode is None:
+            process.kill()
+            await process.wait()
+
+
+SLEEPER = [sys.executable, "-c", "import time; time.sleep(60)"]
+
+
+async def test_cancelling_a_command_read_kills_and_reaps_the_child(started):
+    task = asyncio.create_task(run_command(SLEEPER))
+    process = await started.get()
+
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    assert task.cancelled()
+    with pytest.raises(ProcessLookupError):
+        os.kill(process.pid, 0)
 
 
 def test_no_source_file_opens_a_database_or_imports_conveyor():
