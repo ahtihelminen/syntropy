@@ -4,6 +4,7 @@ import itertools
 import time
 from pathlib import Path
 
+from rich.cells import cell_len
 from rich.text import Text
 from textual.app import App
 from textual.binding import Binding
@@ -33,6 +34,20 @@ def tab_state(session):
     if session.busy:
         return f" {spinner_frame(session.ticks)} {session.seconds_running}s"
     return ""
+
+
+def tab_label(number, session):
+    auto = " auto" * (session.mode == "auto")
+    dot = " ●" * session.attention
+    return f"{number} {session.name}{auto}{tab_state(session)}{dot}"
+
+
+def short_tab_label(name, session):
+    """The label for a tab line too narrow for the whole ones."""
+    auto = "»" * (session.mode == "auto")
+    state = tab_state(session)
+    dot = " ●" * (session.attention and not state)
+    return f"{name}{auto}{state}{dot}"
 
 
 class SyntropyApp(App):
@@ -126,12 +141,18 @@ class SyntropyApp(App):
         # The chat screen, not the one on top: the timer also fires while another screen is open.
         for tabs in self.screen_stack[0].query("#tabs"):
             tabs.display = len(self.sessions) > 1
-            pairs = zip(tabs.children, self.sessions, strict=False)
-            for number, (tab, session) in enumerate(pairs, 1):
-                auto = " auto" * (session.mode == "auto")
-                dot = " ●" * session.attention
-                tab.update(f"{number} {session.name}{auto}{tab_state(session)}{dot}")
+            labels = [tab_label(number, s) for number, s in enumerate(self.sessions, 1)]
+            compact = sum(cell_len(label) + 3 for label in labels) > self.size.width  # 3: padding
+            if compact:
+                names = ["op", *(s.name.rsplit("-", 1)[-1] for s in self.sessions[1:])]
+                labels = [short_tab_label(*pair) for pair in zip(names, self.sessions, strict=True)]
+            tabs.set_class(compact, "compact")
+            for tab, session, label in zip(tabs.children, self.sessions, labels, strict=False):
+                tab.update(label)
                 tab.set_class(session is self.active, "active")
+
+    def on_resize(self):
+        self.call_after_refresh(self.refresh_tabs)  # after, so that the new width is in place
 
     def sync_busy(self):
         self.set_class(self.active.busy, "busy")

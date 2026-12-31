@@ -54,6 +54,10 @@ PromptBox:ansi {
     color: $text-muted;
 }
 
+#tabs.compact .tab {
+    padding: 0 1 0 0;
+}
+
 #tabs .tab.active {
     color: $text;
     text-style: bold;

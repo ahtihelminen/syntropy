@@ -586,6 +586,58 @@ async def test_a_tab_with_an_unanswered_approval_card_says_it_waits_for_you():
         assert tab_text(app, 1) == "2 CON-140"
 
 
+async def open_three_waiting_item_tabs(app, pilot):
+    """Leave the operator and three item tabs each with an unanswered card."""
+    await type_line(pilot, "work")
+    for number, key in enumerate(["CON-1001", "CON-1002", "CON-1003"], 2):
+        await app.add_session(ScriptedAgent(Approval("Edit", "a.py", {})), key)
+        await pilot.press(f"alt+{number}")
+        await type_line(pilot, "work")
+    await pilot.press("alt+1")
+    await pilot.pause()
+
+
+def labels_cut_off(app, width):
+    """The tab labels that do not show whole on the tab line."""
+    tabs = app.query_one("#tabs")
+    assert tabs.size.height == 1
+    return [
+        str(tab.render())
+        for tab in tabs.children
+        if tab.content_region.right > width
+        or tab.content_region.height != 1
+        or tab.content_region.width < len(str(tab.render()))
+    ]
+
+
+async def test_the_labels_stay_on_one_line_with_three_item_tabs_at_80_columns():
+    app = SyntropyApp(ScriptedAgent(Approval("Edit", "a.py", {})))
+    async with app.run_test(size=(80, 24)) as pilot:
+        await open_three_waiting_item_tabs(app, pilot)
+        assert labels_cut_off(app, 80) == []
+        for session in app.sessions:
+            session.mode = "auto"
+        app.refresh_tabs()
+        await pilot.pause()
+        assert labels_cut_off(app, 80) == []
+        assert [tab_text(app, n) for n in range(4)] == [
+            "op» waits for you",
+            "1001» waits for you",
+            "1002» waits for you",
+            "1003» waits for you",
+        ]
+
+
+async def test_the_tab_labels_are_whole_again_once_the_terminal_is_wide_enough():
+    app = SyntropyApp(ScriptedAgent(Approval("Edit", "a.py", {})))
+    async with app.run_test(size=(80, 24)) as pilot:
+        await open_three_waiting_item_tabs(app, pilot)
+        await pilot.resize_terminal(120, 24)
+        await pilot.pause()
+        assert tab_text(app, 1) == "2 CON-1001 waits for you ●"
+        assert labels_cut_off(app, 120) == []
+
+
 async def test_the_operator_cannot_be_closed_and_another_session_can():
     app = SyntropyApp(ScriptedAgent())
     async with app.run_test() as pilot:
