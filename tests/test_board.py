@@ -250,6 +250,15 @@ def test_cycles_self_blocks_and_what_hangs_behind_them_are_each_listed_once():
     ]
 
 
+def test_a_chain_of_2000_blockers_is_ordered():
+    links = [{"key": f"A-{n}", "blocked_by": [f"A-{n - 1}"]} for n in range(1, 2000 + 1)]
+    rows = rows_of(*reversed(links), {"key": "A-0"})
+
+    assert shape_of(rows) == [("A-0", 0, None)] + [
+        (f"A-{n}", n, f"A-{n - 1}") for n in range(1, 2000 + 1)
+    ]
+
+
 def test_the_source_names_no_provider_and_no_status(tmp_path):
     assert find_forbidden_words(SOURCE) == []
 
