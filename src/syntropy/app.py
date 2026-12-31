@@ -184,7 +184,7 @@ class SyntropyApp(App):
         self.refresh_tabs()
         box = self.query_one(PromptBox)
         if self.active is not leaving:
-            box.browsed = None  # what is in the box is now what is being typed in this tab
+            box.change_tab(self.active.name)
         card = None if box.text else self.active.waiting_card()
         (card or box).focus()
 

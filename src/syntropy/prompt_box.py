@@ -35,6 +35,14 @@ class PromptBox(TextArea):
             self.move_cursor(self.document.end)
         return True
 
+    def change_tab(self, name):
+        """Browse the prompts of tab `name` instead, keeping the box and what was being typed."""
+        if self.browsed and self.place < len(self.browsed) - 1:
+            self.browsed = [*self.app.sent[name], self.text, self.browsed[-1]]
+            self.place = len(self.browsed) - 2
+        else:
+            self.browsed = None  # what is in the box is what is being typed
+
     def action_cursor_up(self, select=False):
         first_row = self.navigator.is_first_wrapped_line(self.cursor_location)
         if select or not (first_row and self.recall(-1)):
