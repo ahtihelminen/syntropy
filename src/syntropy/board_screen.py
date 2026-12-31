@@ -77,8 +77,9 @@ class BoardScreen(Screen):
             for group, group_rows in groups:
                 heading = f"{group} {titles[group]}" if group in titles else group
                 widgets.append(line(heading, f"board-group {status_class}"))
-                for item in group_rows:
-                    text = f"{item.key} {item.title}"
+                for item, depth, _ in board.tree(group_rows):
+                    mark = "  " * (depth - 1) + "└ " if depth else ""
+                    text = f"{mark}{item.key} {item.title}"
                     if item.epic:
                         text += "  epic"
                     if item.held:
