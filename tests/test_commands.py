@@ -40,6 +40,12 @@ async def test_help_lists_every_registered_command():
         assert "Show the issue board." in help_text
 
 
+async def test_help_names_the_key_that_adds_a_line():
+    async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
+        await send(pilot, "/help")
+        assert "ctrl+j" in transcript(pilot.app)[0]
+
+
 async def test_an_unknown_slash_line_is_sent_to_the_agent_unchanged():
     agent = ScriptedAgent()
     async with SyntropyApp(agent).run_test() as pilot:
