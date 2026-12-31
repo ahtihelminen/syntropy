@@ -120,10 +120,12 @@ class MorningScreen(Screen):
 
     def show_history(self):
         """Drop the last history and read this card's: the card does not wait for it."""
+        # A read still running belongs to the card just left.
+        self.workers.cancel_group(self, "history")
         self.query(".card-history").remove()
         number = self.card_job()
         if number is not None:
-            self.run_worker(self.read_history(number))
+            self.run_worker(self.read_history(number), group="history")
 
     async def read_history(self, number):
         try:

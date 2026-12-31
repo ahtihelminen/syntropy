@@ -682,6 +682,59 @@ async def test_a_card_without_a_job_shows_no_history_and_keeps_its_keys():
         assert "queued" not in screen_text(app)
 
 
+class HeldJobRunner(JobRunner):
+    """Holds each job command until the test releases that job."""
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.released = {card["job"]: asyncio.Event() for card in NIGHT["waiting"]}
+
+    async def __call__(self, args):
+        if args[1] != "job":
+            return await super().__call__(args)
+        number = int(args[2])
+        await self.released[number].wait()
+        return 0, json.dumps(view_with_history([f"history of {number}"])), ""
+
+
+def history_lines(app):
+    return [line for line in screen_text(app).splitlines() if line.startswith("history of")]
+
+
+async def test_history_that_returns_after_moving_on_stays_off_the_next_card():
+    runner = HeldJobRunner()
+    app = app_reading(runner)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        assert shown(app, "card-position") == "1 of 3 · handed back"
+        assert history_lines(app) == []
+        await pilot.press("n")
+        runner.released[231].set()
+        await pilot.pause()
+        assert history_lines(app) == []
+        runner.released[NIGHT["waiting"][1]["job"]].set()
+        await pilot.pause()
+        assert history_lines(app) == [f"history of {NIGHT['waiting'][1]['job']}"]
+
+
+async def test_history_leaves_with_its_card_for_a_card_without_a_job():
+    runner = HeldJobRunner(night={**NIGHT, "waiting": NIGHT["waiting"][:1]}, issues=ISSUES)
+    app = app_reading(runner)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("n")
+        assert shown(app, "card-position") == "2 of 3 · inbox"
+        runner.released[231].set()
+        await pilot.pause()
+        assert history_lines(app) == []
+        await pilot.press("p")
+        await pilot.pause()
+        assert history_lines(app) == ["history of 231"]
+        await pilot.press("n")
+        await pilot.pause()
+        assert history_lines(app) == []
+
+
 @pytest.mark.parametrize("make_app", [failing_app, lambda: app_with(EMPTY_NIGHT)])
 async def test_only_the_back_key_is_named_when_there_is_no_card(make_app):
     app = make_app()
