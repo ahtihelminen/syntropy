@@ -81,6 +81,9 @@ def parse_job(text):
             raise TypeError(f"{field} is not text")
     if not isinstance(job["last_error"], str | None):
         raise TypeError("last_error is not text")
+    for field in ("outcome", "outcome_reason", "change_ref"):
+        if not isinstance(job.get(field), str | None):
+            raise TypeError(f"{field} is not text")
     history = job["history"]
     if not isinstance(history, list) or not all(isinstance(entry, str | dict) for entry in history):
         raise TypeError("history is not a list of entries")
