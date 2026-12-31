@@ -5,6 +5,7 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
+from rich.cells import cell_len
 from rich.text import Text
 from textual.app import App
 from textual.binding import Binding
@@ -125,16 +126,31 @@ class SyntropyApp(App):
         self.query_one("#mode-hint", Static).update(mode_hint(self.mode))
         self.status_bar.fit_belt()
 
+    def tab_label(self, number, session, short):
+        name, auto = session.name, " auto"
+        if short:
+            name = "op" if session is self.operator else name.rsplit("-", 1)[-1]
+            auto = " »"
+        auto = auto * (session.mode == "auto")
+        dot = " ●" * session.attention
+        return f"{number} {name}{auto}{tab_state(session)}{dot}"
+
     def refresh_tabs(self):
         # A loop, not query_one: the timer can fire at shutdown, after the line is removed.
         for tabs in self.query("#tabs"):
             tabs.display = len(self.sessions) > 1
-            pairs = zip(tabs.children, self.sessions, strict=False)
-            for number, (tab, session) in enumerate(pairs, 1):
-                auto = " auto" * (session.mode == "auto")
-                dot = " ●" * session.attention
-                tab.update(f"{number} {session.name}{auto}{tab_state(session)}{dot}")
+            pairs = list(enumerate(zip(tabs.children, self.sessions, strict=False), 1))
+            whole_width = sum(
+                cell_len(self.tab_label(number, session, False)) + tab.gutter.width
+                for number, (tab, session) in pairs
+            )
+            short = whole_width > self.size.width
+            for number, (tab, session) in pairs:
+                tab.update(self.tab_label(number, session, short))
                 tab.set_class(session is self.active, "active")
+
+    def on_resize(self):
+        self.call_after_refresh(self.refresh_tabs)  # self.size still has the old width here
 
     def sync_busy(self):
         self.set_class(self.active.busy, "busy")

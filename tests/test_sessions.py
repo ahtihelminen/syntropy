@@ -755,6 +755,19 @@ async def test_the_hint_follows_a_tab_switch_and_only_tabs_in_auto_say_auto():
         assert tab_text(app, 1) == "2 CON-140"
 
 
+async def test_the_labels_shorten_when_the_whole_ones_do_not_fit_and_go_back_when_it_widens():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        await app.add_session(ScriptedAgent(), "CON-140")
+        await pilot.press("alt+2", "shift+tab")
+        whole, short = ["1 operator", "2 CON-140 auto"], ["1 op", "2 140 »"]
+        # The whole labels take 30 columns with their padding.
+        for width, labels in [(30, whole), (29, short), (30, whole)]:
+            await pilot.resize_terminal(width, 24)
+            await pilot.pause()
+            assert [tab_text(app, 0), tab_text(app, 1)] == labels
+
+
 async def test_a_session_added_after_a_close_does_not_reuse_a_log_id():
     app = SyntropyApp(ScriptedAgent())
     async with app.run_test():
