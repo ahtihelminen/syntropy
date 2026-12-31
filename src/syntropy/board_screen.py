@@ -77,17 +77,19 @@ class BoardScreen(Screen):
             for group, group_rows in groups:
                 heading = f"{group} {titles[group]}" if group in titles else group
                 widgets.append(line(heading, f"board-group {status_class}"))
-                for item in group_rows:
-                    text = f"{item.key} {item.title}"
+                for item, depth, parent in board.tree(group_rows):
+                    mark = "  " * (depth - 1) + "└ " if depth else ""
+                    text = f"{mark}{item.key} {item.title}"
                     if item.epic:
                         text += "  epic"
                     if item.held:
                         text += "  on the belt"
                     elif item.agent:
                         text += "  for the belt"
-                    if item.blocked:
-                        blockers = ", ".join(key for key in item.blocked_by if key in open_keys)
-                        text += f"  ⊘ blocked by {blockers}"
+                    # The tree already shows the parent; the other open blockers are named.
+                    blockers = [k for k in item.blocked_by if k in open_keys and k != parent]
+                    if blockers:
+                        text += f"  ⊘ blocked by {', '.join(blockers)}"
                     if item.blocks:
                         text += f"  blocks {item.blocks}"
                     widgets.append(line(text, f"board-row {status_class}", item.key))

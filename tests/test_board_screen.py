@@ -88,11 +88,62 @@ async def test_blocked_items_show_the_blocked_marker_and_blocker_keys():
     app = SyntropyApp(ScriptedAgent(), client=FakeClient(FIXTURE))
     async with app.run_test() as pilot:
         await open_board(pilot)
-        rows = {text.split()[0]: text for text in board_texts(app, ".board-row")}
-        assert "blocked" in rows["AB-2"] and "AB-1" in rows["AB-2"]
+        rows = {row.name: str(row.render()) for row in app.screen.query(".board-row")}
+        assert rows["AB-2"].startswith("└ AB-2")  # the tree shows that AB-1 blocks it
+        assert "blocked" not in rows["AB-2"]
         assert "blocked" not in rows["AB-4"] and "AB-0" not in rows["AB-4"]
         assert "blocked" not in rows["AB-1"]
         assert "blocked" not in rows["AB-5"]
+
+
+async def test_a_blocked_item_is_indented_below_its_blocker_within_its_status_and_group():
+    app = app_with_items(
+        {"key": "AB-1", "blocked_by": ["AB-3"]},
+        {"key": "AB-2"},
+        {"key": "AB-3"},
+        {"key": "AB-4", "blocked_by": ["AB-1"]},
+        {"key": "AB-5", "blocked_by": ["AB-3"]},
+    )
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        assert board_texts(app, ".board-row") == [
+            "AB-2 t",
+            "AB-3 t  blocks 2",
+            "└ AB-1 t  blocks 1",
+            "  └ AB-4 t",
+            "└ AB-5 t",
+        ]
+
+
+async def test_a_blocker_in_another_status_or_group_is_still_named_in_the_row():
+    app = app_with_items(
+        {"key": "AB-1", "status": "Active"},
+        {"key": "AB-2", "group": "G"},
+        {"key": "AB-3", "blocked_by": ["AB-1"]},
+        {"key": "AB-4", "blocked_by": ["AB-2"]},
+        {"key": "AB-5", "blocked_by": ["AB-1", "AB-4"]},
+    )
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        rows = {row.name: str(row.render()) for row in app.screen.query(".board-row")}
+        assert rows["AB-3"] == "AB-3 t  ⊘ blocked by AB-1"
+        assert rows["AB-4"] == "AB-4 t  ⊘ blocked by AB-2  blocks 1"
+        assert rows["AB-5"] == "└ AB-5 t  ⊘ blocked by AB-1"
+
+
+async def test_an_item_with_two_blockers_in_its_group_is_listed_once_below_both():
+    app = app_with_items(
+        {"key": "AB-1", "blocked_by": ["AB-2", "AB-3"]},
+        {"key": "AB-2"},
+        {"key": "AB-3"},
+    )
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        assert board_texts(app, ".board-row") == [
+            "AB-2 t  blocks 1",
+            "AB-3 t  blocks 1",
+            "└ AB-1 t  ⊘ blocked by AB-2",
+        ]
 
 
 async def test_a_row_says_how_many_items_it_blocks():
@@ -107,8 +158,8 @@ async def test_a_row_says_how_many_items_it_blocks():
         await open_board(pilot)
         assert board_texts(app, ".board-row") == [
             "AB-1 t  blocks 2",
-            "AB-2 t  ⊘ blocked by AB-1",
-            "AB-3 t  ⊘ blocked by AB-1",
+            "└ AB-2 t",
+            "└ AB-3 t",
         ]
 
 
@@ -218,11 +269,11 @@ async def test_escape_returns_to_the_chat_with_the_log_intact():
 def highlighted_key(app):
     marked = list(app.screen.query(".board-row.highlighted"))
     assert len(marked) == 1
-    return str(marked[0].render()).split()[0]
+    return marked[0].name
 
 
 def row_keys(app):
-    return [text.split()[0] for text in board_texts(app, ".board-row")]
+    return [row.name for row in app.screen.query(".board-row")]
 
 
 async def test_the_highlight_starts_on_the_first_item():
@@ -573,6 +624,7 @@ async def test_v_lists_the_open_blockers_and_the_items_this_one_blocks_with_titl
     )
     async with app.run_test() as pilot:
         await open_board(pilot)
+        await pilot.press("down")  # AB-1 is listed below AB-2, which blocks it
         await view_item(pilot)
         assert board_texts(app, ".item-heading, .item-row") == [
             "Blocked by",
