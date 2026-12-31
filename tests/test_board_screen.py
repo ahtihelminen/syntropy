@@ -259,14 +259,14 @@ async def test_movement_stops_at_the_first_and_last_item():
         assert highlighted_key(app) == keys[-1]
 
 
-async def test_the_board_names_the_move_and_back_keys_also_at_the_last_row():
+async def test_the_board_names_the_move_start_and_back_keys_also_at_the_last_row():
     app = SyntropyApp(ScriptedAgent(), client=FakeClient(FIXTURE))
     async with app.run_test(size=(80, 10)) as pilot:
         await open_board(pilot)
 
         def assert_keys_named():
             hint = app.screen.query_one(".key-hint")
-            assert str(hint.render()) == "↑/↓ move · esc back"
+            assert str(hint.render()) == "↑/↓ move · enter start · esc back"
             assert app.screen.region.contains_region(hint.region) and hint.region.area
 
         assert_keys_named()
