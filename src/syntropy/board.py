@@ -80,13 +80,14 @@ def parse_items(text):
 def tree(rows):
     """Return [(item, depth, parent_key), ...]: each item once, below its blockers among rows.
 
-    The parent is the blocker the item is indented under, None at depth 0.
+    The parent is the blocker the item is indented under, None at depth 0. In a cycle of
+    blockers one item has to come first: it is listed at depth 0.
     """
-    keys = {item.key for item in rows}
+    by_key = {item.key: item for item in rows}
     placed = {}
 
     def waiting_on(item):
-        return [key for key in item.blocked_by if key in keys and key not in placed]
+        return [key for key in item.blocked_by if key in by_key and key not in placed]
 
     def place(item, depth, parent):
         placed[item.key] = (item, depth, parent)
@@ -97,6 +98,15 @@ def tree(rows):
     for item in rows:
         if item.key not in placed and not waiting_on(item):
             place(item, 0, None)
+    # What is left is in a cycle or behind one. Follow the blockers until one repeats,
+    # so that the item that starts the tree is in the cycle itself.
+    for item in rows:
+        while item.key not in placed:
+            first, seen = item, set()
+            while first.key not in seen:
+                seen.add(first.key)
+                first = by_key[waiting_on(first)[0]]
+            place(first, 0, None)
     return list(placed.values())
 
 

@@ -146,6 +146,25 @@ async def test_an_item_with_two_blockers_in_its_group_is_listed_once_below_both(
         ]
 
 
+async def test_a_cycle_of_blockers_lists_each_item_once():
+    app = app_with_items(
+        {"key": "AB-1", "blocked_by": ["AB-2"]},  # hangs off the cycle below
+        {"key": "AB-2", "blocked_by": ["AB-3"]},
+        {"key": "AB-3", "blocked_by": ["AB-2"]},
+        {"key": "AB-4", "blocked_by": ["AB-4"]},
+        {"key": "AB-5"},
+    )
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        assert board_texts(app, ".board-row") == [
+            "AB-5 t",
+            "AB-2 t  ⊘ blocked by AB-3  blocks 2",
+            "└ AB-1 t",
+            "└ AB-3 t  blocks 1",
+            "AB-4 t  ⊘ blocked by AB-4  blocks 1",
+        ]
+
+
 async def test_a_row_says_how_many_items_it_blocks():
     entry = {"title": "t", "status": "Open", "group": ""}
     items = [
