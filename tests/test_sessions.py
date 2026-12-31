@@ -488,6 +488,18 @@ async def test_a_prompt_typed_while_the_old_conversation_is_still_closing_goes_t
         assert app.active.agent.client.queries[-1] == "hello"
 
 
+async def test_after_new_in_an_item_tab_carry_is_sent_again_before_the_next_prompt(
+    tmp_path, monkeypatch
+):
+    app = app_started_with(monkeypatch, tmp_path)
+    async with app.run_test() as pilot:
+        await open_item(app, pilot, "CON-1")
+        await type_line(pilot, "/new")
+        assert app.active.agent.client.queries == []
+        await type_line(pilot, "hello")
+        assert app.active.agent.client.queries == ["/conveyor:carry CON-1", "hello"]
+
+
 async def test_a_prompt_typed_in_the_second_tab_reaches_only_its_agent():
     operator, issue = ScriptedAgent(Say("operator here")), ScriptedAgent(Say("issue here"))
     app = SyntropyApp(operator)

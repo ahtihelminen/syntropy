@@ -97,6 +97,7 @@ class Session:
             if prompt is FORGET:
                 await self.agent.forget()
                 self.unchecked = False  # there is no old conversation left to check
+                self.carry_due = bool(self.carry)
                 continue
             if self.unchecked:
                 try:
