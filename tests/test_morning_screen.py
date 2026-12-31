@@ -234,6 +234,21 @@ async def test_accepting_with_an_issue_tab_active_sends_the_step_to_the_operator
         assert issue_agent.prompts == []
 
 
+async def test_the_screen_says_in_one_line_that_the_accepted_step_went_to_the_operator():
+    app = app_with(NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("s")
+        assert not app.screen.query("#sent")
+        for key in ["CON-381", "CON-382"]:
+            await pilot.press("enter")
+            await pilot.pause()
+            sent = app.screen.query_one("#sent")
+            assert str(sent.render()) == f"Sent the step for {key} to the operator."
+            assert sent.region.height == 1
+            assert app.screen.region.contains_region(sent.region)
+
+
 @pytest.mark.parametrize("make_app", [failing_app, lambda: app_with(EMPTY_NIGHT)])
 async def test_the_card_keys_do_nothing_when_there_is_no_card(make_app):
     app = make_app()
