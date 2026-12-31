@@ -263,6 +263,7 @@ class SyntropyApp(App):
         if one_word and self.query_one("#suggestions").display:
             prompt = self.highlighted_command()
         submitted.input.clear()
+        self.active.log.return_to_bottom()
         if prompt.startswith("/") and run_command(self, prompt):
             return
         self.active.prompts.put_nowait(prompt)
