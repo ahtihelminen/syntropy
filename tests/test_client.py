@@ -3,6 +3,7 @@ import asyncio
 import json
 import os
 import shlex
+import signal
 import sys
 from pathlib import Path
 
@@ -351,6 +352,28 @@ async def test_cancelling_a_read_whose_child_has_already_exited_still_ends_cance
         await task
 
     assert task.cancelled()
+
+
+async def test_cancelling_a_read_does_not_wait_for_what_the_child_started(started, tmp_path):
+    ready = tmp_path / "ready"
+    os.mkfifo(ready)
+    program = (
+        "import pathlib, subprocess, sys, time\n"
+        "sleeper = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+        "pathlib.Path(sys.argv[1]).write_text(str(sleeper.pid))\n"
+        "time.sleep(60)\n"
+    )
+    task = asyncio.create_task(run_command([sys.executable, "-c", program, str(ready)]))
+    grandchild = int(await asyncio.to_thread(ready.read_text))
+
+    task.cancel()
+    try:
+        done, _ = await asyncio.wait([task], timeout=10)
+
+        assert task in done
+        assert task.cancelled()
+    finally:
+        os.kill(grandchild, signal.SIGKILL)
 
 
 def test_no_source_file_opens_a_database_or_imports_conveyor():
