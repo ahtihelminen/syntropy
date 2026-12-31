@@ -31,6 +31,8 @@ def job_lines(view):
     widgets = [
         line(f"Stage: {job['stage']}", "job-line"),
         line(f"Phase: {job['phase']}", "job-line"),
+        line(f"Outcome: {job.get('outcome') or 'none'}", "job-line"),
+        line(f"Reason: {job.get('outcome_reason') or 'none'}", "job-line"),
         line(f"Last error: {job['last_error'] or 'none'}", "job-line"),
         line("History", "job-heading"),
     ]
