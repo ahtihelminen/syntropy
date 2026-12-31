@@ -295,7 +295,7 @@ def app_with_new_agents():
     """An app on the fixture board, and the scripted agents it makes for new tabs."""
     made = []
 
-    def new_agent():
+    def new_agent(item):
         made.append(ScriptedAgent())
         return made[-1]
 

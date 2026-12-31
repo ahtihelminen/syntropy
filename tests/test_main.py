@@ -45,7 +45,7 @@ def test_the_new_flag_ignores_the_remembered_session_id(tmp_path, monkeypatch):
 def test_the_agent_made_for_a_new_tab_starts_a_fresh_conversation(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
     given = start(monkeypatch)
-    tab_agent = given["new_agent"]()
+    tab_agent = given["new_agent"](item="CON-1")
     assert given["agent"].client.options.continue_conversation
     assert tab_agent is not given["agent"]
     assert not tab_agent.client.options.continue_conversation
