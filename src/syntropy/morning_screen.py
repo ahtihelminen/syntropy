@@ -5,7 +5,7 @@ from textual.screen import Screen
 from textual.widgets import Static
 
 from syntropy.client import ClientError
-from syntropy.job_screen import JobScreen
+from syntropy.job_screen import JobScreen, cost_text
 
 READING = "Reading the night…"
 BACK_KEY = "esc back"
@@ -20,6 +20,12 @@ def line(name, text=""):
 
 def inbox_card(item):
     return {"key": item.key, "title": item.title, "kind": "inbox", "proposed_step": INBOX_STEP}
+
+
+def took_text(runs):
+    costs = [run["cost_usd"] for run in runs if run["cost_usd"] is not None]
+    noun = "run" if len(runs) == 1 else "runs"
+    return f"after {len(runs)} {noun}, {cost_text(sum(costs) if costs else None)}"
 
 
 def card_id(card):
@@ -112,7 +118,10 @@ class MorningScreen(Screen):
             place.append(choice)
         headline = self.query_one("#card-headline", Static)
         headline.set_classes(f"kind-{card['kind']}")
-        headline.update(card["kind"].replace("_", " ").capitalize())
+        kind = card["kind"].replace("_", " ").capitalize()
+        headline.update(kind)
+        if self.card_job() is not None:
+            self.run_worker(self.read_job(self.card_job(), kind))
         texts = {
             "card-position": " · ".join(place),
             "card-name": f"{card['key']}  {card['title']}".rstrip(),
@@ -124,6 +133,14 @@ class MorningScreen(Screen):
         job_keys = [JOB_KEY] if self.card_job() is not None else []
         keys = " · ".join([CARD_KEYS, *job_keys, BACK_KEY])
         self.query_one(".key-hint", Static).update(keys)
+
+    async def read_job(self, number, kind):
+        """Add what the job took to the headline, which says the kind alone until then."""
+        try:
+            view = await self.client.job(number)
+        except ClientError:
+            return
+        self.query_one("#card-headline", Static).update(f"{kind} {took_text(view['runs'])}")
 
     def say_sent(self, key):
         """Say where the step went, on a line that exists only once a step has been sent."""
