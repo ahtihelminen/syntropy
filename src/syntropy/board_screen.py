@@ -22,6 +22,17 @@ def line(text, classes, name=None):
     return Static(text, classes=classes, name=name, markup=False)
 
 
+def blocking_text(item, items):
+    """One line naming what blocks item and what it blocks, empty when neither."""
+    parts = []
+    headings = ("Blocked by", "Blocks")
+    for heading, related in zip(headings, board.relations(item, items), strict=True):
+        if related:
+            names = ", ".join(f"{other.key} {other.title}" for other in related)
+            parts.append(f"{heading} {names}")
+    return " · ".join(parts)
+
+
 class BoardScreen(Screen):
     BINDINGS = [
         Binding("escape", "app.pop_screen", "back"),
@@ -44,6 +55,7 @@ class BoardScreen(Screen):
     def compose(self):
         with VerticalScroll(id="board"):
             yield line(READING, "board-message")
+        yield line("", "board-blocking")
         yield line("", "board-notice")
         yield Static(KEYS, classes="key-hint", markup=False)
 
@@ -111,8 +123,14 @@ class BoardScreen(Screen):
         rows = self.rows()
         for position, row in enumerate(rows):
             row.set_class(position == self.cursor, "highlighted")
+        text = ""
         if rows:
-            rows[self.cursor].scroll_visible()
+            item = next(item for item in self.items if item.key == rows[self.cursor].name)
+            text = blocking_text(item, self.items)
+        self.query_one(".board-blocking", Static).update(text)
+        if rows:
+            # After the refresh, as a longer line under the board leaves the rows less room.
+            self.call_after_refresh(rows[self.cursor].scroll_visible)
 
     def move(self, step):
         rows = self.rows()

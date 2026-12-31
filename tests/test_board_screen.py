@@ -611,6 +611,80 @@ async def test_v_on_an_empty_or_failed_board_does_nothing(client):
         assert isinstance(app.screen, BoardScreen)
 
 
+def blocking_line(app):
+    return str(app.screen.query_one(".board-blocking").render())
+
+
+async def test_the_line_under_the_board_names_what_blocks_the_item_and_what_it_blocks():
+    app = app_with_items(
+        {"key": "AB-1", "title": "Middle", "blocked_by": ["AB-2", "AB-0", "AB-3"]},
+        {"key": "AB-2", "title": "First cause"},
+        {"key": "AB-3", "title": "Second [cause]"},
+        {"key": "AB-4", "title": "Effect", "blocked_by": ["AB-1"]},
+    )
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        assert blocking_line(app) == (
+            "Blocked by AB-2 First cause, AB-3 Second [cause] · Blocks AB-4 Effect"
+        )
+        shown = app.screen.query_one(".board-blocking").region
+        assert shown.area and shown.y >= app.screen.query_one("#board").region.bottom
+
+
+async def test_the_line_follows_the_cursor_and_is_empty_without_a_blocking_relation():
+    app = app_with_items(
+        {"key": "AB-1", "title": "Cause"},
+        {"key": "AB-2", "title": "Effect", "blocked_by": ["AB-1"]},
+        {"key": "AB-3", "title": "Alone", "blocked_by": ["AB-0"]},
+    )
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        assert blocking_line(app) == "Blocks AB-2 Effect"
+        await pilot.press("down")
+        assert blocking_line(app) == "Blocked by AB-1 Cause"
+        await pilot.press("down")
+        assert blocking_line(app) == ""
+        await pilot.press("up", "up")
+        assert blocking_line(app) == "Blocks AB-2 Effect"
+
+
+async def test_the_line_follows_the_highlight_through_r_and_is_empty_with_no_row():
+    app = app_with_items(
+        {"key": "AB-1", "title": "Cause", "held": True},
+        {"key": "AB-2", "title": "Effect", "blocked_by": ["AB-1"]},
+        {"key": "AB-3", "title": "Ready", "status": "Active"},
+        {"key": "AB-4", "title": "Waits", "blocked_by": ["AB-3"], "agent": True},
+    )
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        assert blocking_line(app) == "Blocks AB-2 Effect"
+        await pilot.press("r")
+        assert blocking_line(app) == "Blocks AB-4 Waits"
+
+    app = app_with_items({"key": "AB-1", "held": True}, {"key": "AB-2", "blocked_by": ["AB-1"]})
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await pilot.press("r")
+        assert blocking_line(app) == ""
+
+
+async def test_the_highlighted_row_stays_in_view_when_the_line_takes_more_room():
+    title = "A long title that has to wrap " * 8 + "to the very end"
+    app = app_with_items(
+        {"key": "AB-1", "title": title},
+        *({"key": f"AB-{number}"} for number in range(2, 9)),
+        {"key": "AB-9", "blocked_by": ["AB-1"]},
+    )
+    async with app.run_test(size=(80, 14)) as pilot:
+        await open_board(pilot)
+        await pilot.press(*["down"] * 8)
+        await pilot.pause()
+        assert blocking_line(app) == f"Blocked by AB-1 {title}"
+        assert app.screen.query_one(".board-blocking").region.height > 1
+        [row] = app.screen.query(".board-row.highlighted")
+        assert app.screen.query_one("#board").region.contains_region(row.region)
+
+
 def test_the_board_screen_holds_no_style_literals():
     source = (Path(syntropy.__file__).parent / "board_screen.py").read_text()
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:red|green|yellow|blue|magenta|cyan)\b", source)

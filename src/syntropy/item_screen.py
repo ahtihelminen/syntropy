@@ -29,9 +29,8 @@ def item_lines(item, items):
     ]
     widgets = [line(f"{item.key} {item.title}", "item-title")]
     widgets += [line(f"{name}: {value or 'none'}", "item-line") for name, value in fields]
-    blockers = [other for other in items if other.key in item.blocked_by]
-    blocked = [other for other in items if item.key in other.blocked_by]
-    for heading, related in (("Blocked by", blockers), ("Blocks", blocked)):
+    headings = ("Blocked by", "Blocks")
+    for heading, related in zip(headings, board.relations(item, items), strict=True):
         widgets.append(line(heading, "item-heading"))
         rows = [f"{other.key} {other.title}" for other in related] or ["none"]
         widgets += [line(row, "item-row") for row in rows]

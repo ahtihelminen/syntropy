@@ -77,6 +77,13 @@ def parse_items(text):
     ]
 
 
+def relations(item, items):
+    """The open items that block item, and the ones it blocks."""
+    blockers = [other for other in items if other.key in item.blocked_by]
+    blocked = [other for other in items if item.key in other.blocked_by]
+    return blockers, blocked
+
+
 def group_items(items):
     """Return [(status, [(group, [item, ...]), ...]), ...], all in first-seen order."""
     by_status = {}
