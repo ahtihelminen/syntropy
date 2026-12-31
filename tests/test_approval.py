@@ -1,3 +1,4 @@
+import pytest
 from test_chat import ScriptedAgent, transcript
 from test_morning_screen import NIGHT, NightRunner
 from textual.screen import Screen
@@ -318,13 +319,60 @@ async def test_a_background_card_leaves_the_visible_card_focused():
         assert not hidden.answer.done()
 
 
-async def test_the_input_regains_focus_after_the_answer():
+@pytest.mark.parametrize("key", ["y", "n"])
+async def test_the_input_regains_focus_after_the_answer(key):
     approval, agent, app = await asking_app()
     async with app.run_test() as pilot:
         await ask(pilot)
-        await pilot.press("y")
+        assert isinstance(app.focused, ApprovalCard)
+        await pilot.press(key)
         await pilot.pause()
         assert isinstance(app.focused, PromptBox)
+
+
+class EndsWithoutWaiting(ScriptedAgent):
+    """A reply that ends while its approvals are still pending."""
+
+    async def ask(self, prompt):
+        for event in self.events:
+            yield event
+
+
+async def test_a_background_reply_ending_leaves_the_visible_card_focused():
+    visible, agent, app = await asking_app()
+    hidden = Approval("Bash", "rm -rf build", {"command": "rm -rf build"})
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        card = app.focused
+        session = await app.add_session(EndsWithoutWaiting(hidden), "CON-140")
+        session.prompts.put_nowait("go")
+        await pilot.pause()
+        assert hidden.answer.result()[0] is False
+        assert app.focused is card
+        await pilot.press("y")
+        await pilot.pause()
+        assert agent.answers == [(True, "")]
+
+
+async def test_closing_a_tab_with_a_card_leaves_focus_on_the_operators_card():
+    visible, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        card = app.focused
+        await app.add_session(ScriptedAgent(), "CON-140")
+        await pilot.press("alt+2")
+        closing = Approval("Bash", "rm -rf build", {"command": "rm -rf build"})
+        app.active.agent.events = (closing,)
+        app.active.prompts.put_nowait("go")
+        await pilot.pause()
+        assert app.focused is app.active.waiting_card()
+        app.query_one(PromptBox).focus()
+        await pilot.press(*"/close", "enter")
+        await pilot.pause()
+        assert app.active is app.operator
+        assert closing.answer.result()[0] is False
+        assert app.focused is card
+        assert not visible.answer.done()
 
 
 class AsksOnlyInManualMode(ScriptedAgent):
