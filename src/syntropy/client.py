@@ -21,6 +21,9 @@ REPORT_KEYS = (*NUMBER_KEYS, "waiting")
 CARD_FIELDS = ("kind", "key", "title", "reason", "proposed_step")
 STATUS_COMMAND = ["conveyor", "status", "--json"]
 STATUS_ENV_VAR = "SYNTROPY_STATUS_COMMAND"
+# The job number and --json follow, also after a replacement.
+JOB_COMMAND = ["conveyor", "job"]
+JOB_ENV_VAR = "SYNTROPY_JOB_COMMAND"
 
 
 class ClientError(Exception):
@@ -67,6 +70,10 @@ class Client:
     async def report(self):
         args = self.command(REPORT_ENV_VAR, REPORT_COMMAND)
         return await self.read(args, parse_report, "a report")
+
+    async def job(self, number):
+        args = [*self.command(JOB_ENV_VAR, JOB_COMMAND), str(number), "--json"]
+        return await self.read(args, json.loads, "a job")
 
     async def status(self, parse):
         args = self.command(STATUS_ENV_VAR, STATUS_COMMAND)
