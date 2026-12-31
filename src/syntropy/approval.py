@@ -113,5 +113,7 @@ class ApprovalCard(Widget, can_focus=True):
         verdict = "✓ allowed" if allowed else "✗ denied"
         record = f"{verdict} {self.approval.tool} {self.approval.summary}"
         self.session.show_step(chat_line("decision", record))
+        had_focus = self.has_focus
         self.remove()
-        self.app.query_one(PromptBox).focus()
+        if had_focus:
+            self.app.query_one(PromptBox).focus()
