@@ -1,5 +1,6 @@
 from test_chat import ScriptedAgent, transcript
 from textual.screen import Screen
+from textual.widgets._toast import Toast
 
 from syntropy.agent import Approval, Say
 from syntropy.app import SyntropyApp
@@ -172,6 +173,31 @@ async def test_ctrl_o_on_another_screen_does_not_reach_a_hidden_card():
         await pilot.press("y")
         assert not approval.answer.done()
         assert app.query_one(PromptBox).text == "try"
+
+
+def notices(app):
+    return [str(toast.render()) for toast in app.screen.query(Toast)]
+
+
+async def ask_behind_another_screen(pilot, app, session):
+    app.push_screen(Screen())
+    session.prompts.put_nowait("go")
+    await pilot.pause()
+
+
+async def test_a_card_behind_another_screen_is_announced_once():
+    approval, agent, app = await asking_app()
+    async with app.run_test(notifications=True) as pilot:
+        await ask_behind_another_screen(pilot, app, app.operator)
+        assert notices(app) == ["operator waits for approval"]
+
+
+async def test_the_notice_names_the_tab_that_waits():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test(notifications=True) as pilot:
+        session = await app.add_session(ScriptedAgent(Approval("Edit", "a.py", EDIT)), "CON-140")
+        await ask_behind_another_screen(pilot, app, session)
+        assert notices(app) == ["CON-140 waits for approval"]
 
 
 async def test_switching_to_a_waiting_card_leaves_typed_text_and_its_focus_alone():
