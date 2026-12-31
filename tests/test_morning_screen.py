@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 
 import pytest
-from test_chat import ScriptedAgent
+from test_chat import ScriptedAgent, transcript
 from test_client import RecordingRunner
 
 from syntropy.app import SyntropyApp
@@ -140,6 +140,26 @@ async def test_escape_goes_back_from_the_morning_to_the_chat():
         await pilot.press("escape")
         await pilot.pause()
         assert not isinstance(app.screen, MorningScreen)
+
+
+def step_prompt(card):
+    return (
+        f"Carry out the proposed step for {card['key']}. "
+        f"Why it waits for me: {card['reason']} "
+        f"Proposed step: {card['proposed_step']}"
+    )
+
+
+async def test_accepting_a_card_asks_the_agent_once_to_carry_out_its_step():
+    app = app_with(NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("enter")
+        await pilot.pause()
+        assert app.agent.prompts == [step_prompt(NIGHT["waiting"][0])]
+        await pilot.press("escape")
+        await pilot.pause()
+        assert f"> {step_prompt(NIGHT['waiting'][0])}" in transcript(app)
 
 
 @pytest.mark.parametrize("make_app", [failing_app, lambda: app_with(EMPTY_NIGHT)])
