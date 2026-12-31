@@ -13,8 +13,8 @@ EMPTY_BOARD = "Nothing is open."
 KEYS = "↑/↓ move · esc back"
 
 
-def line(text, classes):
-    return Static(text, classes=classes, markup=False)
+def line(text, classes, name=None):
+    return Static(text, classes=classes, name=name, markup=False)
 
 
 class BoardScreen(Screen):
@@ -22,6 +22,7 @@ class BoardScreen(Screen):
         Binding("escape", "app.pop_screen", "back"),
         Binding("down,j", "next", "next", show=False),
         Binding("up,k", "previous", "previous", show=False),
+        Binding("enter", "start", "start"),
     ]
 
     def __init__(self, client):
@@ -63,7 +64,7 @@ class BoardScreen(Screen):
                         text += f"  ⊘ blocked by {blockers}"
                     if item.blocks:
                         text += f"  blocks {item.blocks}"
-                    widgets.append(line(text, f"board-row {status_class}"))
+                    widgets.append(line(text, f"board-row {status_class}", item.key))
         await self.query_one("#board").mount_all(widgets)
         self.cursor = 0
         self.show_cursor()
@@ -84,6 +85,11 @@ class BoardScreen(Screen):
             return
         self.cursor = max(0, min(len(rows) - 1, self.cursor + step))
         self.show_cursor()
+
+    def action_start(self):
+        key = self.rows()[self.cursor].name
+        self.app.pop_screen()
+        self.app.call_later(self.app.open_item, key)
 
     def action_next(self):
         self.move(1)
