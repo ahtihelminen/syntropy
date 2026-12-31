@@ -74,8 +74,10 @@ class Session:
                         case Say(text):
                             self.show(Markdown(text, classes="line agent"))
                         case UseTool(name, summary):
+                            reply = None
                             self.show_step(chat_line("tool", f"· {name} {summary}"))
                         case Approval():
+                            reply = None
                             self.show(ApprovalCard(event, self))
                             self.mark_attention()
             except Exception as error:

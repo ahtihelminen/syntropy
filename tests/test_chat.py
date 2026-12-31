@@ -141,6 +141,27 @@ async def test_the_log_follows_a_reply_that_grows_past_the_screen():
         assert log.scroll_y == log.max_scroll_y
 
 
+async def test_a_tool_step_after_some_text_starts_a_new_line_for_the_text_that_follows():
+    events = (SayPart("bef"), SayPart("ore"), UseTool("Read", "a.py"), SayPart("after"))
+    app = SyntropyApp(ScriptedAgent(*events))
+    async with app.run_test() as pilot:
+        assert app.focus_mode
+        await pilot.press(*"hi", "enter")
+        await pilot.pause()
+        assert transcript(app) == ["> hi", "before", "after"]
+
+
+async def test_an_approval_card_after_some_text_starts_a_new_line_for_the_text_that_follows():
+    approval = Approval("Edit", "a.py", {"file_path": "a.py", "new_string": "x"})
+    app = SyntropyApp(ScriptedAgent(SayPart("before"), approval, SayPart("after")))
+    async with app.run_test() as pilot:
+        await pilot.press(*"hi", "enter")
+        await pilot.pause()
+        await pilot.press("y")
+        await pilot.pause()
+        assert transcript(app) == ["> hi", "before", "after"]
+
+
 async def test_the_working_indicator_shows_only_while_the_agent_answers():
     gate = asyncio.Event()
     app = SyntropyApp(ScriptedAgent(Say("first"), gate=gate))
