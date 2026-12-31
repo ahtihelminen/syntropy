@@ -187,6 +187,34 @@ async def test_a_report_with_a_wrong_value_raises_the_client_error(night):
         await Client(runner=runner, environ={}).report()
 
 
+HELD_GROUP = {
+    "kind": "on_hold",
+    "job": 240,
+    "project": "syn",
+    "key": "CON-558",
+    "reason": "The review left the group to you.",
+    "proposed_step": "Read the review and decide.",
+}
+
+
+async def test_a_report_with_a_group_on_hold_without_a_title_is_read():
+    night = night_with(waiting=[HELD_GROUP])
+
+    read = await Client(runner=RecordingRunner(stdout=json.dumps(night)), environ={}).report()
+
+    assert read == night
+
+
+@pytest.mark.parametrize("title", [None, 3])
+async def test_a_group_on_hold_with_a_title_that_is_not_text_raises_a_one_line_error(title):
+    night = night_with(waiting=[{**HELD_GROUP, "title": title}])
+
+    with pytest.raises(ClientError, match="title of a waiting entry is not text") as error:
+        await Client(runner=RecordingRunner(stdout=json.dumps(night)), environ={}).report()
+
+    assert "\n" not in str(error.value)
+
+
 @pytest.mark.parametrize("job", [[1], {}, "231", True])
 async def test_a_report_with_a_wrong_job_value_raises_a_one_line_client_error(job):
     runner = RecordingRunner(stdout=json.dumps(night_with_card_value("job", job)))
