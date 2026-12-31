@@ -1,5 +1,6 @@
 """Slash commands: a registry, and the commands every session has."""
 
+import re
 from collections import namedtuple
 
 from syntropy.belt_screen import BeltScreen
@@ -74,7 +75,11 @@ def open_board(app):
 
 
 def open_morning(app, window="24h"):
-    app.push_screen(MorningScreen(app.client, window))
+    # A positive number: at least one of its digits is not zero.
+    if re.fullmatch(r"(?=[0.]*[1-9])[0-9]+(\.[0-9]+)?[hd]", window):
+        app.push_screen(MorningScreen(app.client, window))
+    else:
+        notice(app, f"`{window}` is not a window: give hours or days, such as 72h or 7d")
 
 
 def open_belt(app):
