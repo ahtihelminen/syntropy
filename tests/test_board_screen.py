@@ -131,6 +131,19 @@ async def test_rows_say_whether_the_belt_holds_them_or_they_are_for_it():
         ]
 
 
+async def test_an_epic_that_heads_a_group_is_marked_as_an_epic_in_its_own_row():
+    entry = {"title": "t", "status": "Open"}
+    items = [
+        {**entry, "key": "AB-9", "group": "", "epic": True},
+        {**entry, "key": "AB-1", "group": "AB-9"},
+    ]
+    app = SyntropyApp(ScriptedAgent(), client=FakeClient(json.dumps(items)))
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        assert board_texts(app, ".board-group") == ["no group", "AB-9 t"]
+        assert board_texts(app, ".board-row") == ["AB-9 t  epic", "AB-1 t"]
+
+
 async def test_each_status_heading_gets_a_status_class_by_position():
     for text, names in ((FIXTURE, ["Open", "Active", "Waiting"]), (SCRAMBLED, None)):
         app = SyntropyApp(ScriptedAgent(), client=FakeClient(text))

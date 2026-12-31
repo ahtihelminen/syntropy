@@ -68,6 +68,8 @@ class BoardScreen(Screen):
                 widgets.append(line(heading, f"board-group {status_class}"))
                 for item in group_rows:
                     text = f"{item.key} {item.title}"
+                    if item.epic:
+                        text += "  epic"
                     if item.held:
                         text += "  on the belt"
                     elif item.agent:
