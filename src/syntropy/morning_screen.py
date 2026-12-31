@@ -5,13 +5,14 @@ from textual.screen import Screen
 from textual.widgets import Static
 
 from syntropy.client import ClientError
-from syntropy.job_screen import JobScreen
+from syntropy.job_screen import JobScreen, history_text
 
 READING = "Reading the night…"
 BACK_KEY = "esc back"
 CARD_KEYS = "enter accept · s skip · d defer · n/p move"
 JOB_KEY = "o job"
 INBOX_STEP = "Accept it, or close it"
+HISTORY_LENGTH = 5
 
 
 def line(name, text=""):
@@ -115,6 +116,23 @@ class MorningScreen(Screen):
         job_keys = [JOB_KEY] if self.card_job() is not None else []
         keys = " · ".join([CARD_KEYS, *job_keys, BACK_KEY])
         self.query_one(".key-hint", Static).update(keys)
+        self.show_history()
+
+    def show_history(self):
+        """Drop the last history and read this card's: the card does not wait for it."""
+        self.query(".card-history").remove()
+        number = self.card_job()
+        if number is not None:
+            self.run_worker(self.read_history(number))
+
+    async def read_history(self, number):
+        try:
+            view = await self.client.job(number)
+        except ClientError:
+            return
+        if entries := view["job"]["history"][-HISTORY_LENGTH:]:
+            text = "\n".join(map(history_text, entries))
+            self.mount(Static(text, classes="card-history", markup=False), before="#card-why")
 
     def say_sent(self, key):
         """Say where the step went, on a line that exists only once a step has been sent."""

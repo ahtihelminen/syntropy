@@ -27,6 +27,8 @@ class NightRunner(RecordingRunner):
 
     async def __call__(self, args):
         self.calls.append(args)
+        if args[1] not in self.outputs:
+            return 1, "", f"no {args[1]} here"
         return 0, self.outputs[args[1]], ""
 
 
@@ -55,6 +57,7 @@ async def test_morning_shows_the_first_card_of_the_night():
         assert runner.calls == [
             ["conveyor", "report", "--since", "24h", "--json"],
             ["conveyor", "issues", "--json"],
+            ["conveyor", "job", "231", "--json"],
         ]
         assert screen_text(app).splitlines() == [
             "37 runs · $18.40",
@@ -624,6 +627,59 @@ async def test_o_shows_the_job_behind_a_group_on_hold():
         await open_job(pilot)
         assert runner.calls[-1] == ["conveyor", "job", "240", "--json"]
         assert screen_text(app).splitlines()[0] == "Job 240 · CON-558"
+
+
+def view_with_history(history):
+    return {**JOB_VIEW, "job": {**JOB_VIEW["job"], "history": history}}
+
+
+def card_lines(app):
+    """The lines of the card, from its title down to its reason."""
+    lines = screen_text(app).splitlines()
+    start = lines.index(shown(app, "card-name"))
+    return lines[start : lines.index(shown(app, "card-why")) + 1]
+
+
+async def test_a_card_shows_the_five_latest_history_entries_of_its_job_oldest_first():
+    history = ["one", "two", "three", "four", {"phase": "five", "by": None}, "[bold] six", "seven"]
+    runner = JobRunner(view_with_history(history))
+    app = app_reading(runner)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        assert runner.calls[-1] == ["conveyor", "job", "231", "--json"]
+        assert card_lines(app) == [
+            "CON-380  Keep the log open across restarts",
+            "three",
+            "four",
+            "five",
+            "[bold] six",
+            "seven",
+            "Why you: The gate failed twice on [/test_log].",
+        ]
+
+
+async def test_a_card_whose_job_command_fails_shows_no_history_and_keeps_its_keys():
+    app = app_with(NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        assert card_lines(app) == [
+            "CON-380  Keep the log open across restarts",
+            "Why you: The gate failed twice on [/test_log].",
+        ]
+        await pilot.press("n")
+        assert shown(app, "card-position") == "2 of 3 · awaiting merge"
+        await pilot.press("s")
+        assert shown(app, "card-position") == "3 of 3 · parked"
+
+
+async def test_a_card_without_a_job_shows_no_history_and_keeps_its_keys():
+    app = app_reading(JobRunner(night=EMPTY_NIGHT, issues=ISSUES))
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        assert "queued" not in screen_text(app)
+        await pilot.press("s")
+        assert shown(app, "card-position") == "2 of 2 · inbox"
+        assert "queued" not in screen_text(app)
 
 
 @pytest.mark.parametrize("make_app", [failing_app, lambda: app_with(EMPTY_NIGHT)])
