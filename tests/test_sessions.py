@@ -200,6 +200,44 @@ async def test_a_prompt_typed_while_the_item_cannot_connect_is_shown_with_the_er
         assert transcript(app)[2:] == ["> hello", "! no network"]
 
 
+def unreachable_once_after_gone():
+    """A client whose first attempt at the new conversation fails to connect."""
+    failures = [ConnectionError("no network")]
+
+    class UnreachableOnceAfterGone(ForgetfulClient):
+        async def connect(self):
+            if self.options.resume is None and failures:
+                raise failures.pop()
+            await super().connect()
+
+    return UnreachableOnceAfterGone
+
+
+async def test_an_item_whose_new_conversation_could_not_connect_still_gets_carry_and_the_notice(
+    tmp_path, monkeypatch
+):
+    app = app_started_with(monkeypatch, tmp_path)
+    client_class = unreachable_once_after_gone()
+    remember_a_gone_conversation(monkeypatch, tmp_path, client_class, item="CON-1")
+    async with app.run_test() as pilot:
+        await open_item(app, pilot, "CON-1")
+        await type_line(pilot, "hello")
+        assert app.active.agent.client.queries == ["/conveyor:carry CON-1", "hello"]
+        assert GONE_NOTICE in transcript(app)
+
+
+async def test_the_operator_is_told_of_the_new_conversation_once_it_has_connected(
+    tmp_path, monkeypatch
+):
+    remember_a_gone_conversation(monkeypatch, tmp_path, unreachable_once_after_gone())
+    app = SyntropyApp(ClaudeAgent(Path.cwd(), operator=True))
+    async with app.run_test() as pilot:
+        await type_line(pilot, "hello")
+        await type_line(pilot, "again")
+        assert app.agent.client.queries == ["again"]
+        assert transcript(app)[1:] == ["> hello", "! no network", "> again", GONE_NOTICE]
+
+
 async def test_a_prompt_typed_in_the_second_tab_reaches_only_its_agent():
     operator, issue = ScriptedAgent(Say("operator here")), ScriptedAgent(Say("issue here"))
     app = SyntropyApp(operator)

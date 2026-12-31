@@ -105,6 +105,7 @@ class ClaudeAgent:
         self.continues_conversation = bool(remembered) if item else not new_conversation
         self.connected = False
         self.failed = False  # the last turn raised, so the client is not to be used again
+        self.gone = False  # the conversation was found gone, and no new one has connected yet
         self.session_id = None  # of the last finished reply
         self.interrupt_requested = False
         self.mode = "manual"
@@ -136,16 +137,16 @@ class ClaudeAgent:
 
     async def connect(self):
         """Connect. True if the conversation to resume was gone and a new one was started."""
-        gone = False
         try:
             await self.client.connect()
         except ResultError as error:
             if MISSING_CONVERSATION not in str(error):
                 raise
+            self.gone = True  # kept until a new one has connected
             await self.forget()
             await self.client.connect()
-            gone = True
         self.connected = True
+        gone, self.gone = self.gone, False
         return gone
 
     async def forget(self):
