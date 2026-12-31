@@ -684,3 +684,29 @@ async def test_up_brings_back_the_previous_prompt_and_again_goes_further_back():
         assert box.text == "one"
         await pilot.press("up")
         assert box.text == "one"
+
+
+async def test_down_goes_forward_and_past_the_newest_brings_back_what_was_being_typed():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        box = app.query_one("PromptBox")
+        await send(pilot, "one", "two")
+        await pilot.press(*"draft", "up", "up", "down")
+        assert box.text == "two"
+        assert box.cursor_location == (0, 3)
+        await pilot.press("down")
+        assert box.text == "draft"
+        assert box.cursor_location == (0, 5)
+        await pilot.press("down")
+        assert box.text == "draft"
+        await pilot.press("up")
+        assert box.text == "two"
+
+
+async def test_a_correction_to_a_recalled_prompt_is_kept_while_the_arrows_go_on():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        box = app.query_one("PromptBox")
+        await send(pilot, "one", "two")
+        await pilot.press("up", "s", "up", "down")
+        assert box.text == "twos"
