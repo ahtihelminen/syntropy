@@ -240,6 +240,13 @@ async def test_an_error_message_after_a_cut_off_stream_is_shown():
     assert await anext_all(agent) == [SayPart("Hel"), SayEnd(), Say("API Error")]
 
 
+async def test_a_block_streamed_again_after_a_cut_off_stream_is_shown_once_on_its_own_line():
+    start = stream_event({"type": "message_start", "message": {}})
+    complete = AssistantMessage([TextBlock("Hello")], "model")
+    agent = replying(start, text_delta("Hel"), start, text_delta("Hello"), complete)
+    assert await anext_all(agent) == [SayPart("Hel"), SayEnd(), SayPart("Hello"), SayEnd()]
+
+
 def test_the_agent_asks_the_sdk_for_partial_messages():
     assert ClaudeAgent("/project").client.options.include_partial_messages
 
