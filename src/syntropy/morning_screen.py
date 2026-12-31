@@ -33,6 +33,7 @@ class MorningScreen(Screen):
         self.waiting = []
         self.position = 0
         self.choices = {}
+        self.handed_over = set()
 
     def compose(self):
         if self.night is None:
@@ -92,7 +93,8 @@ class MorningScreen(Screen):
     def action_choose(self, choice):
         """Mark the card and move to the next one still to decide, wrapping at the end."""
         self.choices[self.position] = choice
-        if choice == "accepted":
+        if choice == "accepted" and self.position not in self.handed_over:
+            self.handed_over.add(self.position)
             card = self.waiting[self.position]
             self.app.prompts.put_nowait(
                 f"Carry out the proposed step for {card['key']}. "
