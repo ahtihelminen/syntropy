@@ -172,6 +172,12 @@ async def test_a_morning_window_that_is_not_hours_or_days_shows_one_notice(value
         assert agent.prompts == []
 
 
+async def test_help_says_that_morning_takes_a_window():
+    async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
+        await send(pilot, "/help")
+        assert "/morning 7d" in transcript(pilot.app)[0]
+
+
 async def test_arrows_move_the_highlight_and_enter_runs_the_highlighted_command():
     ran = []
     commands.register("ping", "Ping.", lambda app: ran.append("ping"))
