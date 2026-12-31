@@ -20,7 +20,7 @@ class PromptBox(TextArea):
 
     def recall(self, step):
         """Show the older (-1) or newer (1) line. False if there is none."""
-        lines = self.browsed or [*self.app.sent, self.text]
+        lines = self.browsed or [*self.app.sent[self.app.active.name], self.text]
         place = self.place if self.browsed else len(lines) - 1
         if not 0 <= place + step < len(lines):
             return False

@@ -694,3 +694,50 @@ async def test_another_tab_can_be_opened_while_a_session_is_still_closing():
         assert len(app.query_one("#tabs").children) == 2
         released.set()
         await closing
+
+
+async def test_each_tab_brings_back_only_its_own_prompts():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        box = app.query_one(PromptBox)
+        await type_line(pilot, "first")
+        await type_line(pilot, "second")
+        await app.add_session(ScriptedAgent(), "CON-1")
+        app.switch_to(1)
+        await pilot.press("up")
+        assert box.text == ""
+        await type_line(pilot, "other")
+        await pilot.press("up", "up")
+        assert box.text == "other"
+        box.clear()
+        app.switch_to(0)
+        await pilot.press("up")
+        assert box.text == "second"
+
+
+async def test_switching_tabs_while_recalling_starts_again_in_the_new_tab():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        box = app.query_one(PromptBox)
+        await type_line(pilot, "first")
+        await app.add_session(ScriptedAgent(), "CON-1")
+        app.switch_to(1)
+        await type_line(pilot, "other")
+        app.switch_to(0)
+        await pilot.press("up")
+        app.switch_to(1)
+        await pilot.press("up")
+        assert box.text == "other"
+        await pilot.press("down")
+        assert box.text == "first"
+
+
+async def test_a_closed_items_history_is_there_when_it_is_opened_again():
+    app = SyntropyApp(ScriptedAgent(), new_agent=lambda item: ScriptedAgent())
+    async with app.run_test() as pilot:
+        await app.open_item("CON-1")
+        await type_line(pilot, "hello")
+        await app.close_session(app.active)
+        await app.open_item("CON-1")
+        await pilot.press("up")
+        assert app.query_one(PromptBox).text == "hello"

@@ -2,6 +2,7 @@
 
 import itertools
 import time
+from collections import defaultdict
 from pathlib import Path
 
 from rich.text import Text
@@ -76,7 +77,8 @@ class SyntropyApp(App):
         self.sessions = [self.operator]
         self.active = self.operator
         self.log_numbers = itertools.count(2)
-        self.sent = []  # the prompts sent, oldest first, for `up` to bring back
+        # Each tab name has the prompts sent from it, oldest first. A closed tab keeps its own.
+        self.sent = defaultdict(list)
 
     @property
     def agent(self):
@@ -171,6 +173,7 @@ class SyntropyApp(App):
         self.sync_busy()
         self.refresh_tabs()
         box = self.query_one(PromptBox)
+        box.browsed = None  # what is in the box is now what is being typed in this tab
         card = None if box.text else self.active.waiting_card()
         (card or box).focus()
 
@@ -288,7 +291,7 @@ class SyntropyApp(App):
         self.active.log.return_to_bottom()
         if prompt.startswith("/") and run_command(self, prompt):
             return
-        self.sent.append(prompt)
+        self.sent[self.active.name].append(prompt)
         self.active.prompts.put_nowait(prompt)
 
     def deny_pending_approvals(self):
