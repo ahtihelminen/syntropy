@@ -16,7 +16,8 @@ DEFAULT_COMMAND = ["conveyor", "issues", "--json"]
 ENV_VAR = "SYNTROPY_ITEMS_COMMAND"
 REPORT_COMMAND = ["conveyor", "report", "--since", "24h", "--json"]
 REPORT_ENV_VAR = "SYNTROPY_REPORT_COMMAND"
-REPORT_KEYS = ("merged", "runs", "cost_usd", "waiting")
+NUMBER_KEYS = ("merged", "runs", "cost_usd")
+REPORT_KEYS = (*NUMBER_KEYS, "waiting")
 CARD_FIELDS = ("kind", "key", "title", "reason", "proposed_step")
 STATUS_COMMAND = ["conveyor", "status", "--json"]
 STATUS_ENV_VAR = "SYNTROPY_STATUS_COMMAND"
@@ -38,11 +39,15 @@ async def run_command(args):
 def parse_report(text):
     report = json.loads(text)
     night = {key: report[key] for key in REPORT_KEYS}
-    if type(night["cost_usd"]) not in (int, float):
-        raise TypeError("cost_usd is not a number")
+    for key in NUMBER_KEYS:
+        if type(night[key]) not in (int, float):
+            raise TypeError(f"{key} is not a number")
+    if not isinstance(night["waiting"], list):
+        raise TypeError("waiting is not a list")
     for card in night["waiting"]:
-        if any(field not in card for field in CARD_FIELDS):
-            raise TypeError("a waiting entry lacks a field")
+        for field in CARD_FIELDS:
+            if not isinstance(card[field], str):
+                raise TypeError(f"{field} of a waiting entry is not text")
     return night
 
 
