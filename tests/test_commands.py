@@ -74,7 +74,8 @@ def suggested(app):
 async def test_typing_a_slash_lists_the_commands_and_filters_by_prefix():
     async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
         await pilot.press("/")
-        names = ["help", "clear", "quit", "focus", "issues", "sessions", "morning", "close"]
+        names = ["help", "clear", "quit", "focus", "issues", "sessions", "morning", "belt"]
+        names.append("close")
         assert suggested(pilot.app) == names
         await pilot.press("c")
         assert suggested(pilot.app) == ["clear", "close"]
@@ -111,6 +112,12 @@ async def test_help_lists_close():
     async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
         await send(pilot, "/help")
         assert "/close" in transcript(pilot.app)[0]
+
+
+async def test_help_lists_belt():
+    async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
+        await send(pilot, "/help")
+        assert "/belt" in transcript(pilot.app)[0]
 
 
 async def test_arrows_move_the_highlight_and_enter_runs_the_highlighted_command():

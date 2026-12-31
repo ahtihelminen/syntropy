@@ -2,6 +2,7 @@
 
 from collections import namedtuple
 
+from syntropy.belt_screen import BeltScreen
 from syntropy.board_screen import BoardScreen
 from syntropy.lines import chat_line
 from syntropy.morning_screen import MorningScreen
@@ -71,6 +72,10 @@ def open_morning(app):
     app.push_screen(MorningScreen(app.client))
 
 
+def open_belt(app):
+    app.push_screen(BeltScreen())
+
+
 register("help","List the commands.", show_help)
 register("clear", "Clear the conversation on screen.", clear_log)
 register("quit", "Leave Syntropy (or press ctrl+c twice).", lambda app: app.exit())
@@ -78,4 +83,5 @@ register("focus", "Switch between the answer only and every step.", toggle_focus
 register("issues", "Show the open work as a board.", open_board)
 register("sessions", "List the open sessions (alt+1..9 to switch).", list_sessions)
 register("morning", "Decide what the night left for you.", open_morning)
-register("close", "Close this tab and return to the operator.", close_tab)
+register("belt", "Show the belt's lanes and what waits for you.", open_belt)
+register("close","Close this tab and return to the operator.", close_tab)
