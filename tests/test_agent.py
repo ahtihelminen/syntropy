@@ -235,6 +235,10 @@ class SdkClient(StubClient):
             raise ConnectionError("the process died")
         yield ResultMessage("success", 1, 1, False, 1, "session-1")
 
+    async def set_permission_mode(self, mode):
+        if self.fails_in:
+            raise ConnectionError("the process died")
+
 
 @pytest.fixture
 def clients(monkeypatch):
@@ -262,6 +266,27 @@ async def test_the_ask_after_a_failed_turn_disconnects_the_old_client_and_connec
     assert old.disconnected
     assert new.connected
     assert new.queries == ["go"]
+
+
+@pytest.mark.parametrize("mode_set", ["before the failure", "after the failure"])
+async def test_the_new_connection_resumes_the_last_finished_reply_and_keeps_the_mode(
+    clients, mode_set
+):
+    agent = ClaudeAgent("/project", new_conversation=True)
+    await anext_all(agent)
+    if mode_set == "before the failure":
+        await agent.set_mode("auto")
+    clients[0].fails_in = "query"
+    with pytest.raises(ConnectionError):
+        await anext_all(agent)
+    if mode_set == "after the failure":
+        await agent.set_mode("auto")
+    await anext_all(agent)
+    options = clients[-1].options
+    assert options.resume == "session-1"
+    assert not options.continue_conversation
+    assert options.permission_mode == "acceptEdits"
+    assert agent.mode == "auto"
 
 
 async def test_a_failed_client_is_disconnected_when_no_other_ask_follows(clients):
