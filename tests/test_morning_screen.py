@@ -221,6 +221,19 @@ async def test_accepting_a_card_again_asks_the_agent_nothing_more():
         assert app.agent.prompts == [step_prompt(NIGHT["waiting"][0])]
 
 
+async def test_accepting_with_an_issue_tab_active_sends_the_step_to_the_operator_only():
+    app = app_with(NIGHT)
+    issue_agent = ScriptedAgent()
+    async with app.run_test() as pilot:
+        await app.add_session(issue_agent, "CON-140")
+        app.switch_to(1)
+        await open_morning(pilot)
+        await pilot.press("enter")
+        await pilot.pause()
+        assert app.operator.agent.prompts == [step_prompt(NIGHT["waiting"][0])]
+        assert issue_agent.prompts == []
+
+
 @pytest.mark.parametrize("make_app", [failing_app, lambda: app_with(EMPTY_NIGHT)])
 async def test_the_card_keys_do_nothing_when_there_is_no_card(make_app):
     app = make_app()
