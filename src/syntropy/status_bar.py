@@ -31,8 +31,9 @@ class StatusBar(Horizontal):
             widget.virtual_region_with_margin.width - widget.virtual_region.width
             for widget in (hint, belt)
         )
-        # The mode hint keeps one cell however little room there is.
-        room = self.content_size.width - badge_width - margins - 1
+        # The hint keeps room for the mode's meaning; the belt text shortens first.
+        meaning = MODE_MEANINGS[str(mode.render())]
+        room = self.content_size.width - badge_width - margins - cell_len(meaning)
         belt.update(text if cell_len(text) <= room else short)
 
     def on_resize(self):
