@@ -43,7 +43,7 @@ def command_rows():
 
 
 def show_help(app):
-    notice(app, "\n".join(command_rows().values()))
+    notice(app, "\n".join([*command_rows().values(), "ctrl+j adds a new line to the prompt."]))
 
 
 def clear_log(app):
