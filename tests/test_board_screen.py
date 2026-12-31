@@ -402,6 +402,33 @@ async def test_r_hides_the_items_that_are_not_ready_and_r_again_brings_them_back
         assert board_texts(app, ".board-row") == everything
 
 
+async def test_the_ready_board_shows_no_heading_without_a_ready_item():
+    app = app_with_items(
+        {"key": "AB-1", "group": "G"},
+        {"key": "AB-2", "group": "H", "held": True},
+        {"key": "AB-3", "status": "Active", "agent": True},
+    )
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await pilot.press("r")
+        assert board_texts(app, ".board-heading") == ["Open"]
+        assert board_texts(app, ".board-group") == ["G"]
+        assert not app.screen.query(".board-message")
+
+
+async def test_no_ready_item_gives_one_plain_line():
+    app = app_with_items({"key": "AB-1", "held": True}, {"key": "AB-2", "agent": True})
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await pilot.press("r")
+        assert board_texts(app, "#board > *") == ["Nothing is ready to start."]
+        await pilot.press("down", "enter")
+        assert isinstance(app.screen, BoardScreen)
+        await pilot.press("r")
+        assert row_keys(app) == ["AB-1", "AB-2"]
+        assert not app.screen.query(".board-message")
+
+
 @pytest.mark.parametrize("client", [FakeClient("[]"), FailingClient()], ids=["empty", "failed"])
 async def test_enter_on_an_empty_or_failed_board_does_nothing(client):
     made = []
