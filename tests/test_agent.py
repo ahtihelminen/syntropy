@@ -170,6 +170,20 @@ async def test_an_issue_tabs_reply_leaves_the_session_file_unchanged(tmp_path, m
     assert remembered.read_text() == "the-operators"
 
 
+async def test_an_issue_tabs_session_id_is_written_under_its_folder_and_key(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    operators = session_file("/project")
+    operators.parent.mkdir(parents=True)
+    operators.write_text("the-operators")
+    tab = ClaudeAgent("/project", item="CON-1")
+    tab.client = RepliesWithASessionId()
+    await anext_all(tab)
+    assert session_file("/project", "CON-1").read_text() == "session-1"
+    assert not session_file("/project", "CON-2").exists()
+    assert not session_file("/elsewhere", "CON-1").exists()
+    assert operators.read_text() == "the-operators"
+
+
 def stream_event(event):
     return StreamEvent("uuid", "session-1", event)
 

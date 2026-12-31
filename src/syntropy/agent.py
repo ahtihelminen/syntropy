@@ -65,9 +65,11 @@ class Approval:
 
 
 class ClaudeAgent:
-    def __init__(self, project_dir, plugin_dir=None, new_conversation=False, operator=False):
+    def __init__(
+        self, project_dir, plugin_dir=None, new_conversation=False, operator=False, item=None
+    ):
         plugins = [{"type": "local", "path": str(plugin_dir)}] if plugin_dir else []
-        self.session_file = session_file(project_dir) if operator else None
+        self.session_file = session_file(project_dir, item) if operator or item else None
         remembered = None
         if operator and not new_conversation and self.session_file.exists():
             remembered = self.session_file.read_text()
@@ -147,7 +149,7 @@ class ClaudeAgent:
             await events.put(None)
 
     def remember(self, session_id):
-        """Only the operator's conversation is resumed after a restart; issue tabs keep no file."""
+        """Keep the id for a reconnect, and on disk for the operator and for an item's tab."""
         self.session_id = session_id
         if not self.session_file:
             return
@@ -180,10 +182,11 @@ class ClaudeAgent:
             self.client.options.permission_mode = PERMISSION_MODES[mode]
 
 
-def session_file(project_dir):
-    """Where the session id to resume in this project folder is kept."""
+def session_file(project_dir, item=None):
+    """Where the session id to resume is kept: the operator's in this folder, or an item's."""
     state = os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state"
-    name = hashlib.sha256(str(project_dir).encode()).hexdigest()
+    owner = f"{project_dir}\0{item}" if item else str(project_dir)
+    name = hashlib.sha256(owner.encode()).hexdigest()
     return Path(state) / "syntropy" / "sessions" / name
 
 
