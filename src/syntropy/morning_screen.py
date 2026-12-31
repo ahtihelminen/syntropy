@@ -20,6 +20,11 @@ def inbox_card(item):
     return {"key": item.key, "title": item.title, "kind": "inbox", "proposed_step": INBOX_STEP}
 
 
+def card_id(card):
+    """A waiting card is its job, an inbox card its item key: positions change between reads."""
+    return card.get("job") or card["key"]
+
+
 class MorningScreen(Screen):
     BINDINGS = [
         Binding("enter", "choose('accepted')", "accept"),
@@ -66,8 +71,7 @@ class MorningScreen(Screen):
             self.night = night
             inbox = [inbox_card(item) for item in items if item.status_role == "inbox"]
             self.waiting = night["waiting"] + inbox
-            cards = range(len(self.waiting))
-            self.position = next((i for i in cards if i not in self.app.morning_choices), 0)
+            self.position = next(self.undecided(range(len(self.waiting))), 0)
         await self.recompose()
         if self.night:
             self.show_card()
@@ -75,17 +79,20 @@ class MorningScreen(Screen):
     def check_action(self, action, parameters):
         return bool(self.waiting) or action not in ("choose", "move")
 
-    def show_card(self):
+    def undecided(self, positions):
         choices = self.app.morning_choices
-        undecided = len(self.waiting) - len(choices)
+        return (i for i in positions if card_id(self.waiting[i]) not in choices)
+
+    def show_card(self):
+        undecided = len(list(self.undecided(range(len(self.waiting)))))
         status = f"{undecided} still to decide" if undecided else "Queue clear."
         self.query_one("#still-to-decide", Static).update(status)
         if not self.waiting:
             return
         card = self.waiting[self.position]
         heading = [f"{self.position + 1} of {len(self.waiting)}", card["kind"].replace("_", " ")]
-        if self.position in choices:
-            heading.append(choices[self.position])
+        if choice := self.app.morning_choices.get(card_id(card)):
+            heading.append(choice)
         texts = {
             "card-position": " · ".join(heading),
             "card-name": f"{card['key']}  {card['title']}",
@@ -110,11 +117,10 @@ class MorningScreen(Screen):
 
     def action_choose(self, choice):
         """Mark the card and move to the next one still to decide, wrapping at the end."""
-        choices = self.app.morning_choices
-        choices[self.position] = choice
-        if choice == "accepted" and self.position not in self.app.morning_handed_over:
-            self.app.morning_handed_over.add(self.position)
-            card = self.waiting[self.position]
+        card = self.waiting[self.position]
+        self.app.morning_choices[card_id(card)] = choice
+        if choice == "accepted" and card_id(card) not in self.app.morning_handed_over:
+            self.app.morning_handed_over.add(card_id(card))
             why = f"Why it waits for me: {card['reason']} " if "reason" in card else ""
             self.app.operator.prompts.put_nowait(
                 f"Carry out the proposed step for {card['key']}. "
@@ -123,5 +129,5 @@ class MorningScreen(Screen):
             self.say_sent(card["key"])
         count = len(self.waiting)
         after = ((self.position + step) % count for step in range(1, count))
-        self.position = next((i for i in after if i not in choices), self.position)
+        self.position = next(self.undecided(after), self.position)
         self.show_card()
