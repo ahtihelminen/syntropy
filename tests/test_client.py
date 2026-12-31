@@ -225,6 +225,31 @@ async def test_a_report_with_a_wrong_job_value_raises_a_one_line_client_error(jo
     assert "\n" not in str(error.value)
 
 
+@pytest.mark.parametrize("change", [[12], {}, True])
+async def test_a_report_with_a_wrong_change_value_raises_a_one_line_client_error(change):
+    runner = RecordingRunner(stdout=json.dumps(night_with_card_value("change", change)))
+
+    with pytest.raises(ClientError, match="change of a waiting entry is not") as error:
+        await Client(runner=runner, environ={}).report()
+
+    assert "\n" not in str(error.value)
+
+
+@pytest.mark.parametrize(
+    "night",
+    [
+        night_with_card_value("change", 12),
+        night_with_card_value("change", "https://example.test/pull/12"),
+        night_with_card_value("change", None),
+        night_without_card_field("change"),
+    ],
+)
+async def test_a_report_accepts_a_number_text_null_or_absent_change(night):
+    runner = RecordingRunner(stdout=json.dumps(night))
+
+    assert await Client(runner=runner, environ={}).report() == night
+
+
 @pytest.mark.parametrize(
     "night",
     [
