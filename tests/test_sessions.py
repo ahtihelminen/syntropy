@@ -1,5 +1,6 @@
 import asyncio
 import gc
+import json
 import warnings
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from test_main import start
 
 from syntropy.agent import Approval, ClaudeAgent, Say, session_file
 from syntropy.app import SyntropyApp
+from syntropy.board import parse_items
 from syntropy.prompt_box import PromptBox
 
 
@@ -439,6 +441,53 @@ async def test_escape_while_the_new_conversation_connects_leaves_the_carry_still
         assert app.active.agent.client.queries == []
         await type_line(pilot, "three")
         assert app.active.agent.client.queries == ["/conveyor:carry CON-1", "three"]
+
+
+def card_text(app):
+    return str(app.query_one("#item-card").render())
+
+
+async def test_an_item_tab_keeps_a_card_with_key_and_title_above_the_scrolling_chat():
+    long_answer = [Say(f"line {n}") for n in range(40)]
+    app = SyntropyApp(ScriptedAgent(), new_agent=lambda item: ScriptedAgent(*long_answer))
+    async with app.run_test() as pilot:
+        await app.open_item("CON-1", "Draw the outline")
+        await pilot.pause()
+        await pilot.pause()
+        card = app.query_one("#item-card")
+        assert card_text(app).splitlines()[0] == "CON-1 Draw the outline"
+        assert card.display and card.region.bottom <= app.active.log.region.y
+        top = card.region.y
+        assert app.active.log.scroll_y > 0
+        await pilot.press("pageup")
+        await pilot.pause()
+        assert card.region.y == top and card.display
+
+
+async def test_the_operator_tab_has_no_card():
+    app = SyntropyApp(ScriptedAgent(), new_agent=lambda item: ScriptedAgent())
+    async with app.run_test() as pilot:
+        assert not app.query_one("#item-card").display
+        await app.open_item("CON-1", "Draw the outline")
+        await pilot.press("alt+1")
+        assert not app.query_one("#item-card").display
+        await pilot.press("alt+2")
+        assert app.query_one("#item-card").display
+
+
+async def test_a_tab_opened_from_the_board_has_the_items_title_on_its_card():
+    class OneItem:
+        async def items(self):
+            entry = {"key": "AB-1", "title": "Draw the outline", "status": "Open", "group": ""}
+            return parse_items(json.dumps([entry]))
+
+    app = SyntropyApp(ScriptedAgent(), client=OneItem(), new_agent=lambda item: ScriptedAgent())
+    async with app.run_test() as pilot:
+        await type_line(pilot, "/issues")
+        await pilot.press("enter")
+        await pilot.pause()
+        await pilot.pause()
+        assert card_text(app).splitlines()[0] == "AB-1 Draw the outline"
 
 
 async def test_a_prompt_typed_in_the_second_tab_reaches_only_its_agent():

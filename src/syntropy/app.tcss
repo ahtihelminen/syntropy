@@ -59,6 +59,16 @@ PromptBox:ansi {
     text-style: bold;
 }
 
+#item-card {
+    display: none;
+    height: auto;
+    margin: 0 2;
+    padding: 0 1;
+    border: round $primary;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+}
+
 .busy #working {
     display: block;
 }

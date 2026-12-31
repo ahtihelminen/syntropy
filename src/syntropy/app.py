@@ -91,6 +91,7 @@ class SyntropyApp(App):
 
     def compose(self):
         yield Horizontal(Static("1 operator", classes="tab active", markup=False), id="tabs")
+        yield Static(id="item-card", markup=False)
         yield self.operator.log
         yield Static(working_text(0, 0), id="working", markup=False)
         yield OptionList(id="suggestions")
@@ -141,13 +142,14 @@ class SyntropyApp(App):
         self.refresh_tabs()
         return session
 
-    async def open_item(self, key):
+    async def open_item(self, key, title=""):
         """Go to the item's tab. A new one carries on the item's conversation, or starts to."""
         for index, session in enumerate(self.sessions):
             if session.name == key:
                 self.switch_to(index)
                 return
         session = await self.add_session(self.new_agent(item=key), key)
+        session.title = title
         self.switch_to(self.sessions.index(session))
         session.carry = f"/conveyor:carry {key}"
         if session.agent.continues_conversation:
@@ -242,6 +244,9 @@ class SyntropyApp(App):
         # A loop, not query_one: the timer can fire at shutdown, after the line is removed.
         for working in self.query("#working"):
             working.update(working_text(session.ticks, seconds, step))
+        for card in self.query("#item-card"):
+            card.display = session is not self.operator
+            card.update(f"{session.name} {session.title}")
 
     def on_text_area_changed(self, changed):
         suggestions = self.query_one("#suggestions", OptionList)

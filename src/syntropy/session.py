@@ -44,6 +44,7 @@ class Session:
         self.app = app
         self.agent = agent
         self.name = name
+        self.title = ""  # an item tab's title, for its card
         self.mode = "manual"
         self.prompts = asyncio.Queue()
         self.busy = False

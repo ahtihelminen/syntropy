@@ -138,8 +138,9 @@ class BoardScreen(Screen):
         if key in self.epic_keys:
             self.say(f"{key} is an epic: pick one of its items.")
             return
+        title = next(item.title for item in self.items if item.key == key)
         self.app.pop_screen()
-        self.app.call_later(self.app.open_item, key)
+        self.app.call_later(self.app.open_item, key, title)
 
     def action_view(self):
         rows = self.rows()
