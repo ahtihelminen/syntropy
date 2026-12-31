@@ -50,7 +50,8 @@ class MorningScreen(Screen):
             yield line("card-why")
             yield line("card-proposed")
             yield line("still-to-decide")
-            yield line("merged", f"{self.night['merged']} merged")
+            inbox = sum(card["kind"] == "inbox" for card in self.waiting)
+            yield line("merged", f"{self.night['merged']} merged · {inbox} in the inbox")
         yield Static(CARD_KEYS if self.waiting else BACK_KEY, classes="key-hint", markup=False)
 
     def on_mount(self):
