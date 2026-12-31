@@ -141,15 +141,19 @@ class SyntropyApp(App):
         # A loop, not query_one: the timer can fire at shutdown, after the line is removed.
         for tabs in self.query("#tabs"):
             tabs.display = len(self.sessions) > 1
+            tabs.remove_class("tight")  # measure with the usual gaps
             pairs = list(enumerate(zip(tabs.children, self.sessions, strict=False), 1))
-            whole_width = sum(
-                cell_len(self.tab_label(number, session, False)) + tab.gutter.width
-                for number, (tab, session) in pairs
-            )
-            short = whole_width > self.size.width
+            short = self.tabs_width(pairs, False) > self.size.width
             for number, (tab, session) in pairs:
                 tab.update(self.tab_label(number, session, short))
                 tab.set_class(session is self.active, "active")
+            tabs.set_class(self.tabs_width(pairs, True) > self.size.width, "tight")
+
+    def tabs_width(self, pairs, short):
+        return sum(
+            cell_len(self.tab_label(number, session, short)) + tab.gutter.width
+            for number, (tab, session) in pairs
+        )
 
     def on_resize(self):
         self.call_after_refresh(self.refresh_tabs)  # self.size still has the old width here

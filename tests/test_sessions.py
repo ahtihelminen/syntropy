@@ -782,7 +782,10 @@ OPERATOR_LABELS = {
 @pytest.mark.parametrize("operator", OPERATOR_LABELS)
 @pytest.mark.parametrize("mode", ["manual", "auto"])
 @pytest.mark.parametrize("state", ["waits", "finished"])
-async def test_three_item_tabs_keep_their_whole_short_labels_on_one_line(state, mode, operator):
+@pytest.mark.parametrize("items", [ITEMS, ["CON-1400", "CON-1401", "CON-1402"]])
+async def test_three_item_tabs_keep_their_whole_short_labels_on_one_line(
+    items, state, mode, operator
+):
     gate = asyncio.Event()
     operator_gate = asyncio.Event()
     reply = Approval("Edit", "a.py", {}) if operator == "waits" else Say("done")
@@ -794,7 +797,7 @@ async def test_three_item_tabs_keep_their_whole_short_labels_on_one_line(state, 
         if operator == "finished":
             operator_gate.set()
             await pilot.pause()
-        for number, key in enumerate(ITEMS, 2):
+        for number, key in enumerate(items, 2):
             reply = Approval("Edit", "a.py", {}) if state == "waits" else Say("done")
             await app.add_session(ScriptedAgent(reply, gate=gate), key)
             await pilot.press(f"alt+{number}", *["shift+tab"] * (mode == "auto"))
@@ -809,11 +812,11 @@ async def test_three_item_tabs_keep_their_whole_short_labels_on_one_line(state, 
         await pilot.pause()
         auto = " »" * (mode == "auto")
         labels = [OPERATOR_LABELS[operator].format(auto=auto)]
-        for number, key in enumerate(ITEMS, 2):
+        for number, key in enumerate(items, 2):
             # The tab on screen has been read.
             read = operator == "unread" and number == 4
             end = state if state == "waits" else "finished" + " ●" * (not read)
-            labels.append(f"{number} {key[-3:]}{auto} {end}")
+            labels.append(f"{number} {key.removeprefix('CON-')}{auto} {end}")
         tabs = app.query_one("#tabs").children
         assert [tab_text(app, index) for index in range(4)] == labels
         for tab, label in zip(tabs, labels, strict=True):
