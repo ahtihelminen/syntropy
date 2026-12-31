@@ -36,8 +36,6 @@ class BoardScreen(Screen):
         self.cursor = 0
         self.items = []
         self.ready_only = False
-        self.held_keys = set()
-        self.epic_keys = set()
 
     def compose(self):
         with VerticalScroll(id="board"):
@@ -62,8 +60,6 @@ class BoardScreen(Screen):
             await self.query_one("#board").mount(line(EMPTY_BOARD, "board-message"))
             return
         self.items = items
-        self.held_keys = {item.key for item in items if item.held}
-        self.epic_keys = {item.key for item in items if item.epic}
         await self.show_items()
 
     async def show_items(self):
@@ -127,26 +123,27 @@ class BoardScreen(Screen):
     def say(self, text):
         self.query_one(".board-notice", Static).update(text)
 
-    def action_start(self):
+    def highlighted_item(self):
+        """The item on the highlighted row, None when there are no rows."""
         rows = self.rows()
         if not rows:
+            return None
+        return next(item for item in self.items if item.key == rows[self.cursor].name)
+
+    def action_start(self):
+        item = self.highlighted_item()
+        if not item:
             return
-        key = rows[self.cursor].name
-        if key in self.held_keys:
-            self.say(f"The belt holds {key}.")
-            return
-        if key in self.epic_keys:
-            self.say(f"{key} is an epic: pick one of its items.")
+        if item.refusal:
+            self.say(item.refusal)
             return
         self.app.pop_screen()
-        self.app.call_later(self.app.open_item, key)
+        self.app.call_later(self.app.open_item, item.key)
 
     def action_view(self):
-        rows = self.rows()
-        if not rows:
+        item = self.highlighted_item()
+        if not item:
             return
-        key = rows[self.cursor].name
-        item = next(item for item in self.items if item.key == key)
         # The view dismisses itself to start the item; escape pops it and calls nothing.
         self.app.push_screen(ItemScreen(item, self.items), lambda _: self.action_start())
 

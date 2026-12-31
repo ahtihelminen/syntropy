@@ -53,6 +53,15 @@ class Item:
         """Whether the person can start it: nothing blocks it and it is not the belt's."""
         return not (self.blocked or self.held or self.agent or self.epic)
 
+    @property
+    def refusal(self):
+        """Why enter does not start it, empty when it does."""
+        if self.held:
+            return f"The belt holds {self.key}."
+        if self.epic:
+            return f"{self.key} is an epic: pick one of its items."
+        return ""
+
 
 def parse_items(text):
     """Read the JSON text into items, in the order given."""

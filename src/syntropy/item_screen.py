@@ -57,7 +57,11 @@ class ItemScreen(Screen):
     def compose(self):
         with VerticalScroll(id="item"):
             yield from item_lines(self.item, self.items)
+        yield line("", "item-notice")
         yield Static(KEYS, classes="key-hint", markup=False)
 
     def action_start(self):
+        if self.item.refusal:
+            self.query_one(".item-notice", Static).update(self.item.refusal)
+            return
         self.dismiss()
