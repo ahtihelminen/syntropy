@@ -291,6 +291,87 @@ async def test_an_item_whose_conversation_is_still_there_gets_no_carry_after_a_r
         assert GONE_NOTICE not in transcript(app)
 
 
+async def lose_the_conversation(monkeypatch, tmp_path, pilot, app, client_class):
+    """Open CON-1, fail a turn and lose its conversation, for the next prompt to find out."""
+    monkeypatch.setattr("syntropy.agent.ClaudeSDKClient", client_class)
+    client = await open_item(app, pilot, "CON-1")
+    await fail_a_turn(app, pilot)
+    client.lost.add("session-1")
+
+
+async def test_a_carry_that_did_not_get_through_is_sent_again_ahead_of_any_prompt(
+    tmp_path, monkeypatch
+):
+    failures = [ConnectionError("the process died")] * 2
+
+    class FailsTheCarry(LosingClient):
+        lost = set()
+
+        async def query(self, prompt):
+            if self.lost and failures and prompt.startswith("/conveyor:carry"):
+                raise failures.pop()
+            await super().query(prompt)
+
+    app = app_started_with(monkeypatch, tmp_path)
+    async with app.run_test() as pilot:
+        await lose_the_conversation(monkeypatch, tmp_path, pilot, app, FailsTheCarry)
+        await type_line(pilot, "two")
+        assert app.active.agent.client.queries == []
+        assert "! not sent: two" in transcript(app)
+        await type_line(pilot, "three")
+        assert app.active.agent.client.queries == []
+        await type_line(pilot, "four")
+        assert app.active.agent.client.queries == ["/conveyor:carry CON-1", "four"]
+
+
+async def test_escape_during_the_carry_drops_the_prompt_waiting_behind_it(tmp_path, monkeypatch):
+    class SlowCarry(LosingClient):
+        lost = set()
+
+        async def receive_response(self):
+            if self.lost:
+                await self.finish.wait()
+            async for message in super().receive_response():
+                yield message
+
+    app = app_started_with(monkeypatch, tmp_path)
+    async with app.run_test() as pilot:
+        await lose_the_conversation(monkeypatch, tmp_path, pilot, app, SlowCarry)
+        await type_line(pilot, "two")
+        await pilot.press("escape")
+        client = app.active.agent.client
+        client.finish.set()
+        await pilot.pause()
+        assert client.queries == ["/conveyor:carry CON-1"]
+        assert "stopped, 1 queued prompt dropped" in transcript(app)
+
+
+async def test_escape_while_the_new_conversation_connects_leaves_the_carry_still_to_send(
+    tmp_path, monkeypatch
+):
+    connected = asyncio.Event()
+
+    class SlowNewConversation(LosingClient):
+        lost = set()
+
+        async def connect(self):
+            if self.lost and self.options.resume is None:
+                await connected.wait()
+            await super().connect()
+
+    app = app_started_with(monkeypatch, tmp_path)
+    async with app.run_test() as pilot:
+        await lose_the_conversation(monkeypatch, tmp_path, pilot, app, SlowNewConversation)
+        await type_line(pilot, "two")
+        await pilot.press("escape")
+        connected.set()
+        await pilot.pause()
+        await pilot.pause()
+        assert app.active.agent.client.queries == []
+        await type_line(pilot, "three")
+        assert app.active.agent.client.queries == ["/conveyor:carry CON-1", "three"]
+
+
 async def test_a_prompt_typed_in_the_second_tab_reaches_only_its_agent():
     operator, issue = ScriptedAgent(Say("operator here")), ScriptedAgent(Say("issue here"))
     app = SyntropyApp(operator)
