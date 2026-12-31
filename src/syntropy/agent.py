@@ -84,6 +84,7 @@ class ClaudeAgent:
         self.continues_conversation = not new_conversation
         self.connected = False
         self.failed = False  # the last turn raised, so the client is not to be used again
+        self.session_id = None  # of the last finished reply
         self.interrupt_requested = False
         self.mode = "manual"
         self.events = asyncio.Queue()
@@ -113,8 +114,14 @@ class ClaudeAgent:
             raise
 
     async def replace_client(self):
+        """A new client, which takes up the conversation where the last finished reply left it."""
         await self.client.disconnect()
-        self.client = ClaudeSDKClient(self.client.options)
+        options = self.client.options
+        if self.session_id:
+            options.resume = self.session_id
+            options.continue_conversation = False
+        options.permission_mode = PERMISSION_MODES[self.mode]
+        self.client = ClaudeSDKClient(options)
         self.failed = False
 
     async def read_response(self, events):
@@ -140,7 +147,8 @@ class ClaudeAgent:
             await events.put(None)
 
     def remember(self, session_id):
-        """Only the operator's conversation is resumed later; issue tabs keep no file."""
+        """Only the operator's conversation is resumed after a restart; issue tabs keep no file."""
+        self.session_id = session_id
         if not self.session_file:
             return
         self.session_file.parent.mkdir(parents=True, exist_ok=True)
