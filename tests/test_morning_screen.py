@@ -655,6 +655,18 @@ async def test_a_card_without_a_change_shows_no_change_line(without):
         assert "Change:" not in screen_text(app)
 
 
+async def test_accepting_a_card_with_a_change_names_the_change_to_the_operator():
+    night = night_with_change("https://example.test/pull/12")
+    app = app_with(night)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("enter")
+        await pilot.pause()
+        assert app.operator.agent.prompts == [
+            f"{step_prompt(night['waiting'][0])} Change: https://example.test/pull/12"
+        ]
+
+
 @pytest.mark.parametrize("make_app", [failing_app, lambda: app_with(EMPTY_NIGHT)])
 async def test_only_the_back_key_is_named_when_there_is_no_card(make_app):
     app = make_app()

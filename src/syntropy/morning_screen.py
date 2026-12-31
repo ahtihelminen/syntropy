@@ -143,9 +143,10 @@ class MorningScreen(Screen):
         if choice == "accepted" and card_id(card) not in self.app.morning_handed_over:
             self.app.morning_handed_over.add(card_id(card))
             why = f"Why it waits for me: {card['reason']} " if "reason" in card else ""
+            change = f" Change: {card['change']}" if card.get("change") is not None else ""
             self.app.operator.prompts.put_nowait(
                 f"Carry out the proposed step for {card['key']}. "
-                f"{why}Proposed step: {card['proposed_step']}"
+                f"{why}Proposed step: {card['proposed_step']}{change}"
             )
             self.say_sent(card["key"])
         count = len(self.waiting)
