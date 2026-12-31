@@ -306,6 +306,25 @@ async def test_enter_opens_a_tab_for_the_highlighted_item_and_asks_its_agent_alo
         assert app.operator.agent.prompts == []
 
 
+async def test_enter_on_the_same_item_again_switches_to_its_tab_and_asks_nothing():
+    app, made = app_with_new_agents()
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await pilot.press("enter")
+        await pilot.pause()
+        tab = app.active
+        await pilot.press("alt+1")
+        await open_board(pilot)
+        await pilot.press("enter")
+        await pilot.pause()
+        assert not isinstance(app.screen, BoardScreen)
+        assert app.active is tab
+        assert len(app.sessions) == 2
+        [agent] = made
+        assert len(agent.prompts) == 1
+        assert app.operator.agent.prompts == []
+
+
 def test_the_board_screen_holds_no_style_literals():
     source = (Path(syntropy.__file__).parent / "board_screen.py").read_text()
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:red|green|yellow|blue|magenta|cyan)\b", source)

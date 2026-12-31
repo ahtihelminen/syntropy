@@ -135,7 +135,11 @@ class SyntropyApp(App):
         return session
 
     async def open_item(self, key):
-        """Open the item's tab, with a new agent that is asked to carry it."""
+        """Go to the item's tab. A new one gets a new agent that is asked to carry the item."""
+        for index, session in enumerate(self.sessions):
+            if session.name == key:
+                self.switch_to(index)
+                return
         session = await self.add_session(self.new_agent(), key)
         self.switch_to(self.sessions.index(session))
         session.prompts.put_nowait(f"/conveyor:carry {key}")
