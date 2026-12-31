@@ -94,6 +94,14 @@ class MorningScreen(Screen):
         for name, text in texts.items():
             self.query_one(f"#{name}", Static).update(text)
 
+    def say_sent(self, key):
+        """Say where the step went, on a line that exists only once a step has been sent."""
+        text = f"Sent the step for {key} to the operator."
+        if self.query("#sent"):
+            self.query_one("#sent", Static).update(text)
+        else:
+            self.mount(line("sent", text), after="#still-to-decide")
+
     def action_move(self, step):
         last = len(self.waiting) - 1
         self.position = max(0, min(last, self.position + step))
@@ -110,6 +118,7 @@ class MorningScreen(Screen):
                 f"Carry out the proposed step for {card['key']}. "
                 f"{why}Proposed step: {card['proposed_step']}"
             )
+            self.say_sent(card["key"])
         count = len(self.waiting)
         after = ((self.position + step) % count for step in range(1, count))
         self.position = next((i for i in after if i not in self.choices), self.position)
