@@ -112,6 +112,20 @@ async def test_morning_shows_the_error_of_a_failing_report_command():
         ]
 
 
+async def test_morning_shows_an_error_for_a_report_without_a_cost_and_esc_goes_back():
+    app = app_with({**NIGHT, "cost_usd": None})
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        message = shown(app, "night-message")
+        assert message.startswith(
+            "`conveyor report --since 24h --json` printed a report that could not be read"
+        )
+        assert "cost_usd is not a number" in message
+        await pilot.press("escape")
+        await pilot.pause()
+        assert not isinstance(app.screen, MorningScreen)
+
+
 async def test_the_screen_names_the_card_keys_when_a_card_is_shown():
     app = app_with(NIGHT)
     async with app.run_test() as pilot:
