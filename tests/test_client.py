@@ -118,6 +118,35 @@ async def test_a_failing_report_raises_the_client_error(runner):
         await Client(runner=runner, environ={}).report()
 
 
+def night_with(**values):
+    return {**json.loads(NIGHT.read_text()), **values}
+
+
+def night_without_card_field(field):
+    card = json.loads(NIGHT.read_text())["waiting"][0]
+    del card[field]
+    return night_with(waiting=[card])
+
+
+@pytest.mark.parametrize(
+    "night",
+    [
+        night_with(cost_usd=None),
+        night_with(waiting=None),
+        night_without_card_field("kind"),
+        night_without_card_field("key"),
+        night_without_card_field("title"),
+        night_without_card_field("reason"),
+        night_without_card_field("proposed_step"),
+    ],
+)
+async def test_a_report_with_a_missing_value_raises_the_client_error(night):
+    runner = RecordingRunner(stdout=json.dumps(night))
+
+    with pytest.raises(ClientError, match="a report that could not be read"):
+        await Client(runner=runner, environ={}).report()
+
+
 async def test_the_fake_client_and_the_real_client_return_the_same_items():
     text = FIXTURE.read_text()
     real = Client(runner=RecordingRunner(stdout=text), environ={})

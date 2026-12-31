@@ -17,6 +17,7 @@ ENV_VAR = "SYNTROPY_ITEMS_COMMAND"
 REPORT_COMMAND = ["conveyor", "report", "--since", "24h", "--json"]
 REPORT_ENV_VAR = "SYNTROPY_REPORT_COMMAND"
 REPORT_KEYS = ("merged", "runs", "cost_usd", "waiting")
+CARD_FIELDS = ("kind", "key", "title", "reason", "proposed_step")
 STATUS_COMMAND = ["conveyor", "status", "--json"]
 STATUS_ENV_VAR = "SYNTROPY_STATUS_COMMAND"
 
@@ -36,7 +37,13 @@ async def run_command(args):
 
 def parse_report(text):
     report = json.loads(text)
-    return {key: report[key] for key in REPORT_KEYS}
+    night = {key: report[key] for key in REPORT_KEYS}
+    if type(night["cost_usd"]) not in (int, float):
+        raise TypeError("cost_usd is not a number")
+    for card in night["waiting"]:
+        if any(field not in card for field in CARD_FIELDS):
+            raise TypeError("a waiting entry lacks a field")
+    return night
 
 
 class Client:
