@@ -741,6 +741,16 @@ async def test_v_shows_no_extra_block_for_an_item_without_an_excerpt():
         ]
 
 
+@pytest.mark.parametrize(("length", "end"), [(299, ""), (300, "…"), (301, "…")])
+async def test_v_ends_an_excerpt_of_300_characters_or_more_in_an_ellipsis(length, end):
+    excerpt = "x" * length
+    app = app_with_items({"key": "AB-1", "excerpt": excerpt})
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await view_item(pilot)
+        assert board_texts(app, ".item-excerpt") == [excerpt + end]
+
+
 @pytest.mark.parametrize("client", [FakeClient("[]"), FailingClient()], ids=["empty", "failed"])
 async def test_v_on_an_empty_or_failed_board_does_nothing(client):
     app = SyntropyApp(ScriptedAgent(), client=client)

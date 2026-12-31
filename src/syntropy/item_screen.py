@@ -8,6 +8,7 @@ from textual.widgets import Static
 from syntropy import board
 
 KEYS = "esc back"
+EXCERPT_LENGTH = 300  # conveyor cuts the body here, so an excerpt this long has more to it
 
 
 def line(text, classes):
@@ -30,7 +31,8 @@ def item_lines(item, items):
     widgets = [line(f"{item.key} {item.title}", "item-title")]
     widgets += [line(f"{name}: {value or 'none'}", "item-line") for name, value in fields]
     if item.excerpt:
-        widgets.append(line(item.excerpt, "item-excerpt"))
+        cut = "…" if len(item.excerpt) >= EXCERPT_LENGTH else ""
+        widgets.append(line(item.excerpt + cut, "item-excerpt"))
     blockers = [other for other in items if other.key in item.blocked_by]
     blocked = [other for other in items if item.key in other.blocked_by]
     for heading, related in (("Blocked by", blockers), ("Blocks", blocked)):
