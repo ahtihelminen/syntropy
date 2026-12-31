@@ -712,6 +712,24 @@ async def test_escape_returns_from_the_item_to_the_board_with_the_same_row_highl
         assert highlighted_key(app) == "AB-2"
 
 
+async def test_enter_in_the_item_view_starts_work_in_the_items_tab_as_on_its_row():
+    app, made = app_with_new_agents()
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await pilot.press("down")
+        key = highlighted_key(app)
+        await view_item(pilot)
+        await pilot.press("enter")
+        await pilot.pause()
+        assert app.screen is app.screen_stack[0]
+        assert [session.name for session in app.sessions] == ["operator", key]
+        assert app.active.name == key
+        [agent] = made
+        assert app.active.agent is agent
+        assert agent.prompts == [f"/conveyor:carry {key}"]
+        assert app.operator.agent.prompts == []
+
+
 async def test_v_shows_the_excerpt_below_the_fields_as_written_with_its_line_breaks():
     excerpt = "## Goal\n\n  [bold]Draw[/bold] the **map**.\n- [ ] every road"
     app = app_with_items({"key": "AB-1", "excerpt": excerpt})

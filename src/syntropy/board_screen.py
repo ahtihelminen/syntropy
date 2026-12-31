@@ -147,7 +147,8 @@ class BoardScreen(Screen):
             return
         key = rows[self.cursor].name
         item = next(item for item in self.items if item.key == key)
-        self.app.push_screen(ItemScreen(item, self.items))
+        # The view dismisses itself to start the item; escape pops it and calls nothing.
+        self.app.push_screen(ItemScreen(item, self.items), lambda _: self.action_start())
 
     async def action_toggle_ready(self):
         self.ready_only = not self.ready_only
