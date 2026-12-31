@@ -237,14 +237,29 @@ MorningScreen {
     color: $text-muted;
 }
 
+#card {
+    height: auto;
+    margin-top: 1;
+    padding: 0 1;
+    border: round $primary;
+}
+
 #card-position {
     color: $text-muted;
-    margin-top: 1;
 }
 
 #card-name {
     text-style: bold;
-    margin-bottom: 1;
+}
+
+.card-block {
+    height: auto;
+    margin-top: 1;
+}
+
+.block-label {
+    color: $accent;
+    text-style: bold;
 }
 
 #still-to-decide {

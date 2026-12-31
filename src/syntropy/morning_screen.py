@@ -1,6 +1,7 @@
 """The morning screen: the night's waiting work as a queue of cards."""
 
 from textual.binding import Binding
+from textual.containers import Vertical
 from textual.screen import Screen
 from textual.widgets import Static
 
@@ -12,6 +13,8 @@ BACK_KEY = "esc back"
 CARD_KEYS = "enter accept · s skip · d defer · n/p move"
 JOB_KEY = "o job"
 INBOX_STEP = "Accept it, or close it"
+BLOCKS = {"happened": "What happened", "why": "Why you", "next": "Next"}
+SENTENCES = {"handed_back": "The belt handed this back."}
 
 
 def line(name, text=""):
@@ -51,10 +54,13 @@ class MorningScreen(Screen):
             yield line("night-message", self.message)
         else:
             yield line("headline", f"{self.night['runs']} runs · ${self.night['cost_usd']:.2f}")
-            yield line("card-position")
-            yield line("card-name")
-            yield line("card-why")
-            yield line("card-proposed")
+            with Vertical(id="card"):
+                yield line("card-position")
+                yield line("card-name")
+                for name, label in BLOCKS.items():
+                    with Vertical(classes="card-block"):
+                        yield Static(label, classes="block-label")
+                        yield line(f"card-{name}")
             yield line("still-to-decide")
             inbox = sum(card["kind"] == "inbox" for card in self.waiting)
             yield line("merged", f"{self.night['merged']} merged · {inbox} in the inbox")
@@ -107,8 +113,9 @@ class MorningScreen(Screen):
         texts = {
             "card-position": " · ".join(heading),
             "card-name": f"{card['key']}  {card['title']}".rstrip(),
-            "card-why": f"Why you: {card['reason']}" if "reason" in card else "",
-            "card-proposed": f"Proposed: {card['proposed_step']}",
+            "card-happened": SENTENCES.get(card["kind"], ""),
+            "card-why": card.get("reason", ""),
+            "card-next": card["proposed_step"],
         }
         for name, text in texts.items():
             self.query_one(f"#{name}", Static).update(text)

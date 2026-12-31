@@ -60,8 +60,12 @@ async def test_morning_shows_the_first_card_of_the_night():
             "37 runs · $18.40",
             "1 of 3 · handed back",
             "CON-380  Keep the log open across restarts",
-            "Why you: The gate failed twice on [/test_log].",
-            "Proposed: Narrow the item to the [bold] writer and queue it again.",
+            "What happened",
+            "The belt handed this back.",
+            "Why you",
+            "The gate failed twice on [/test_log].",
+            "Next",
+            "Narrow the item to the [bold] writer and queue it again.",
             "3 still to decide",
             "4 merged · 0 in the inbox",
             "enter accept · s skip · d defer · n/p move · o job · esc back",
@@ -70,6 +74,31 @@ async def test_morning_shows_the_first_card_of_the_night():
 
 def shown(app, name):
     return str(app.screen.query_one(f"#{name}").render())
+
+
+def shown_blocks(app):
+    """The label and text of each block that is shown on the card."""
+    return [
+        [str(widget.render()) for widget in block.query("Static")]
+        for block in app.screen.query("#card .card-block")
+        if block.display
+    ]
+
+
+async def test_a_waiting_card_is_one_bordered_box_with_three_labelled_blocks():
+    app = app_with(NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        card = app.screen.query_one("#card")
+        assert card.styles.border_top[0] == "round"
+        for block in card.query(".card-block"):
+            assert block.region.area and card.region.contains_region(block.region)
+        first = NIGHT["waiting"][0]
+        assert shown_blocks(app) == [
+            ["What happened", "The belt handed this back."],
+            ["Why you", first["reason"]],
+            ["Next", first["proposed_step"]],
+        ]
 
 
 async def test_morning_says_it_is_reading_until_the_report_arrives():
@@ -392,7 +421,7 @@ async def test_inbox_cards_follow_the_waiting_cards_and_other_roles_get_none():
             ("5 of 5 · inbox", "CON-504  Show the [bold] cost"),
         ]
         assert shown(app, "card-why") == ""
-        assert shown(app, "card-proposed") == "Proposed: Accept it, or close it"
+        assert shown(app, "card-next") == "Accept it, or close it"
         assert shown(app, "still-to-decide") == "5 still to decide"
 
 
