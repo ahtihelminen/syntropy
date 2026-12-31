@@ -47,6 +47,7 @@ class Session:
         self.mode = "manual"
         self.prompts = asyncio.Queue()
         self.busy = False
+        self.ended = False  # a turn has run and is over
         self.attention = False
         self.worker = None
         self.carry = None  # an item tab's command that tells a new conversation its item
@@ -87,6 +88,7 @@ class Session:
 
     def set_busy(self, busy):
         self.busy = busy
+        self.ended = not busy
         self.app.sync_busy()
 
     async def answer_prompts(self):

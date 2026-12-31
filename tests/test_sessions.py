@@ -583,7 +583,28 @@ async def test_a_tab_with_an_unanswered_approval_card_says_it_waits_for_you():
         await pilot.press("y")
         await pilot.pause()
         await pilot.pause()
-        assert tab_text(app, 1) == "2 CON-140"
+        assert tab_text(app, 1) == "2 CON-140 finished"
+
+
+async def test_a_tab_whose_last_turn_has_ended_says_finished():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        gate = asyncio.Event()
+        session = await app.add_session(ScriptedAgent(Say("reply"), gate=gate), "CON-140")
+        assert tab_text(app, 1) == "2 CON-140"  # no turn has run yet
+        await pilot.press("alt+2")
+        await type_line(pilot, "work")
+        await pilot.press("alt+1")
+        gate.set()
+        await pilot.pause()
+        await pilot.pause()
+        assert tab_text(app, 1) == "2 CON-140 finished ●"
+        await pilot.press("alt+2")
+        assert tab_text(app, 1) == "2 CON-140 finished"
+        gate.clear()
+        await type_line(pilot, "more")
+        assert re.fullmatch(f"2 CON-140 [{WORKING_FRAMES}] 0s", tab_text(app, 1))
+        assert session.busy
 
 
 async def open_three_waiting_item_tabs(app, pilot):

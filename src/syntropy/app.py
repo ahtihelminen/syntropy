@@ -33,7 +33,7 @@ def tab_state(session):
         return " waits for you"
     if session.busy:
         return f" {spinner_frame(session.ticks)} {session.seconds_running}s"
-    return ""
+    return " finished" if session.ended else ""
 
 
 def tab_label(number, session):
