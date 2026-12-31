@@ -649,6 +649,27 @@ async def test_the_labels_stay_on_one_line_with_three_item_tabs_at_80_columns():
         ]
 
 
+async def test_a_narrow_tab_line_marks_the_finished_tabs_not_yet_read():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test(size=(80, 24)) as pilot:
+        for number, key in enumerate(["CON-1001", "CON-1002", "CON-1003"], 2):
+            gate = asyncio.Event()
+            await app.add_session(ScriptedAgent(Say("reply"), gate=gate), key)
+            await pilot.press(f"alt+{number}")
+            await type_line(pilot, "work")
+            await pilot.press("alt+1")
+            gate.set()  # the turn ends unread
+            await pilot.pause()
+        await pilot.pause()
+        await pilot.pause()
+        assert [tab_text(app, n) for n in range(1, 4)] == [
+            "1001 finished ●",
+            "1002 finished ●",
+            "1003 finished ●",
+        ]
+        assert labels_cut_off(app, 80) == []
+
+
 async def test_the_tab_labels_are_whole_again_once_the_terminal_is_wide_enough():
     app = SyntropyApp(ScriptedAgent(Approval("Edit", "a.py", {})))
     async with app.run_test(size=(80, 24)) as pilot:

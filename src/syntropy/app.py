@@ -45,9 +45,8 @@ def tab_label(number, session):
 def short_tab_label(name, session):
     """The label for a tab line too narrow for the whole ones."""
     auto = "»" * (session.mode == "auto")
-    state = tab_state(session)
-    dot = " ●" * (session.attention and not state)
-    return f"{name}{auto}{state}{dot}"
+    dot = " ●" * (session.attention and not session.waiting_card())  # waiting says it already
+    return f"{name}{auto}{tab_state(session)}{dot}"
 
 
 class SyntropyApp(App):
