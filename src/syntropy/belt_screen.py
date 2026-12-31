@@ -13,6 +13,9 @@ KEYS = "esc back"
 
 
 def line(text, classes):
+    # Static accepts any value and only fails at layout, which closes the app.
+    if not isinstance(text, str):
+        raise TypeError(f"{classes} is not text")
     return Static(text, classes=classes, markup=False)
 
 
@@ -20,8 +23,6 @@ def status_lines(text):
     """The widgets for the printed status: the breaker first, then each project."""
     status = json.loads(text)
     widgets = [line(status["breaker"], "error")] if status.get("breaker") else []
-    if not isinstance(status.get("breaker") or "", str):
-        raise TypeError("breaker is not text")
     for project in status["belt"]:
         widgets.append(line(project["project"], "belt-project"))
         for lane in project["lanes"]:
