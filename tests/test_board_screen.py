@@ -730,6 +730,38 @@ async def test_enter_in_the_item_view_starts_work_in_the_items_tab_as_on_its_row
         assert app.operator.agent.prompts == []
 
 
+@pytest.mark.parametrize(
+    ("flag", "why"),
+    [
+        ("held", "The belt holds AB-1."),
+        ("epic", "AB-1 is an epic: pick one of its items."),
+    ],
+)
+async def test_enter_in_the_view_of_an_item_that_cannot_start_says_why_there(flag, why):
+    entry = {"title": "t", "status": "Open", "group": ""}
+    items = [{**entry, "key": "AB-1", flag: True}, {**entry, "key": "AB-2"}]
+    made = []
+    app = SyntropyApp(
+        ScriptedAgent(), client=FakeClient(json.dumps(items)), new_agent=lambda: made.append(1)
+    )
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        board = app.screen
+        await view_item(pilot)
+        view = app.screen
+        await pilot.press("enter")
+        await pilot.pause()
+        assert app.screen is view
+        assert board_texts(app, ".item-notice") == [why]
+        assert app.screen.query_one(".item-notice").region.area
+        assert len(app.sessions) == 1 and not made
+        assert app.operator.agent.prompts == []
+        await pilot.press("escape")
+        await pilot.pause()
+        assert app.screen is board
+        assert highlighted_key(app) == "AB-1"
+
+
 async def test_v_shows_the_excerpt_below_the_fields_as_written_with_its_line_breaks():
     excerpt = "## Goal\n\n  [bold]Draw[/bold] the **map**.\n- [ ] every road"
     app = app_with_items({"key": "AB-1", "excerpt": excerpt})

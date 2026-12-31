@@ -192,7 +192,7 @@ ApprovalCard:focus {
     color: $text-muted;
 }
 
-.board-notice {
+.board-notice, .item-notice {
     padding: 0 2;
     color: $warning;
 }
