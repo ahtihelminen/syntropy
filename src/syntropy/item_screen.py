@@ -1,4 +1,4 @@
-"""The item view: one open item, read only. Escape goes back."""
+"""The item view: one open item, read only. Enter asks to start it, escape goes back."""
 
 from textual.binding import Binding
 from textual.containers import VerticalScroll
@@ -44,7 +44,10 @@ def item_lines(item, items):
 
 class ItemScreen(Screen):
     AUTO_FOCUS = "VerticalScroll"  # so that the arrows scroll a long item
-    BINDINGS = [Binding("escape", "app.pop_screen", "back")]
+    BINDINGS = [
+        Binding("escape", "app.pop_screen", "back"),
+        Binding("enter", "start", "start"),
+    ]
 
     def __init__(self, item, items):
         super().__init__()
@@ -55,3 +58,6 @@ class ItemScreen(Screen):
         with VerticalScroll(id="item"):
             yield from item_lines(self.item, self.items)
         yield Static(KEYS, classes="key-hint", markup=False)
+
+    def action_start(self):
+        self.dismiss()
