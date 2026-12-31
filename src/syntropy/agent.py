@@ -20,6 +20,7 @@ from claude_agent_sdk import (
 )
 
 PERMISSION_MODES = {"manual": "default", "auto": "acceptEdits"}
+QUESTION_TOOL = "AskUserQuestion"
 # the SDK has no error class of its own for this, only the text
 MISSING_CONVERSATION = "No conversation found with session ID"
 
@@ -55,7 +56,7 @@ class UseTool:
 
 @dataclass
 class Approval:
-    """A change the agent wants to make. `answer` resolves to (allowed, reason) once decided."""
+    """A change or a question of the agent's. `answer` resolves to (allowed, reason)."""
 
     tool: str
     summary: str
@@ -64,6 +65,7 @@ class Approval:
         default_factory=lambda: asyncio.get_running_loop().create_future()
     )
     subagent: bool = False  # a subagent's request does not interrupt the reply
+    answers: dict = field(default_factory=dict)  # of a question: its text to the chosen label
 
     def allow(self):
         if not self.answer.done():
@@ -213,13 +215,17 @@ class ClaudeAgent:
         self.written.add(self.session_file)
 
     async def can_use_tool(self, tool, tool_input, context):
-        if self.mode == "auto":
+        question = tool == QUESTION_TOOL  # only the person can answer it, in any mode
+        if self.mode == "auto" and not question:
             return PermissionResultAllow()
         subagent = bool(context.agent_id)
         approval = Approval(tool, summarize(tool_input), tool_input, subagent=subagent)
         await self.events.put(approval)
         allowed, reason = await approval.answer
-        return PermissionResultAllow() if allowed else PermissionResultDeny(message=reason)
+        if not allowed:
+            return PermissionResultDeny(message=reason)
+        answered = {**tool_input, "answers": approval.answers} if question else None
+        return PermissionResultAllow(updated_input=answered)
 
     async def interrupt(self):
         """Stop the turn. True if its prompt was not yet sent, and now will not be."""

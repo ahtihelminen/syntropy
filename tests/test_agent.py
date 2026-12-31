@@ -88,6 +88,36 @@ async def test_auto_mode_never_asks_for_approval():
     assert agent.events.empty()
 
 
+QUESTIONS = [
+    {
+        "question": "Which database?",
+        "header": "Database",
+        "options": [{"label": "SQLite", "description": "a file"}, {"label": "Postgres"}],
+        "multiSelect": False,
+    },
+    {
+        "question": "Which port?",
+        "header": "Port",
+        "options": [{"label": "5432"}, {"label": "6543"}],
+        "multiSelect": False,
+    },
+]
+
+
+@pytest.mark.parametrize("mode", ["manual", "auto"])
+async def test_a_question_is_asked_in_both_modes_and_returns_the_answers(mode):
+    agent = stubbed_agent(mode)
+    context = ToolPermissionContext()
+    tool_input = {"questions": QUESTIONS}
+    asking = asyncio.create_task(agent.can_use_tool("AskUserQuestion", tool_input, context))
+    approval = await asyncio.wait_for(first_approval(agent), 1)
+    answers = {"Which database?": "Postgres", "Which port?": "5432"}
+    approval.answers.update(answers)
+    approval.allow()
+    result = await asking
+    assert result.updated_input == {"questions": QUESTIONS, "answers": answers}
+
+
 async def anext_all(agent):
     return [event async for event in agent.ask("go")]
 
