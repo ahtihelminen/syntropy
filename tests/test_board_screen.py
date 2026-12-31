@@ -280,7 +280,7 @@ async def test_the_board_names_the_move_start_ready_and_back_keys_also_at_the_la
 
         def assert_keys_named():
             hint = app.screen.query_one(".key-hint")
-            assert str(hint.render()) == "↑/↓ move · enter start · r ready · esc back"
+            assert str(hint.render()) == "↑/↓ move · enter start · v view · r ready · esc back"
             assert app.screen.region.contains_region(hint.region) and hint.region.area
 
         assert_keys_named()
@@ -595,6 +595,21 @@ async def test_v_says_none_when_nothing_blocks_the_item_and_it_blocks_nothing():
             "Blocks",
             "none",
         ]
+
+
+async def test_escape_returns_from_the_item_to_the_board_with_the_same_row_highlighted():
+    app = app_with_items({"key": "AB-1"}, {"key": "AB-2"}, {"key": "AB-3"})
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await pilot.press("down")
+        board = app.screen
+        await view_item(pilot)
+        assert app.screen is not board
+        assert str(app.screen.query_one(".key-hint").render()) == "esc back"
+        await pilot.press("escape")
+        await pilot.pause()
+        assert app.screen is board
+        assert highlighted_key(app) == "AB-2"
 
 
 @pytest.mark.parametrize("client", [FakeClient("[]"), FailingClient()], ids=["empty", "failed"])
