@@ -72,8 +72,10 @@ class MorningScreen(Screen):
             self.message = " ".join(str(error).split())
         else:
             self.night = night
+            titles = {item.key: item.title for item in items}
+            waiting = [{"title": titles.get(card["key"], ""), **card} for card in night["waiting"]]
             inbox = [inbox_card(item) for item in items if item.status_role == "inbox"]
-            self.waiting = night["waiting"] + inbox
+            self.waiting = waiting + inbox
             self.position = next(self.undecided(range(len(self.waiting))), 0)
         await self.recompose()
         if self.night:
@@ -104,7 +106,7 @@ class MorningScreen(Screen):
             heading.append(choice)
         texts = {
             "card-position": " · ".join(heading),
-            "card-name": f"{card['key']}  {card['title']}",
+            "card-name": f"{card['key']}  {card['title']}".rstrip(),
             "card-why": f"Why you: {card['reason']}" if "reason" in card else "",
             "card-proposed": f"Proposed: {card['proposed_step']}",
         }
