@@ -1,10 +1,12 @@
 from test_chat import ScriptedAgent, transcript
+from test_morning_screen import NIGHT, NightRunner
 from textual.screen import Screen
 from textual.widgets._toast import Toast
 
 from syntropy.agent import Approval, Say
 from syntropy.app import SyntropyApp
 from syntropy.approval import ApprovalCard, preview
+from syntropy.client import Client
 from syntropy.prompt_box import PromptBox
 
 EDIT = {"file_path": "a.py", "old_string": "x = 1\ny = 2", "new_string": "x = 3"}
@@ -198,6 +200,56 @@ async def test_the_notice_names_the_tab_that_waits():
         session = await app.add_session(ScriptedAgent(Approval("Edit", "a.py", EDIT)), "CON-140")
         await ask_behind_another_screen(pilot, app, session)
         assert notices(app) == ["CON-140 waits for approval"]
+
+
+async def accept_a_morning_card(pilot):
+    await pilot.press(*"/morning", "enter")
+    await pilot.pause()
+    await pilot.press("enter")
+    await pilot.pause()
+
+
+def morning_app():
+    approval = Approval("Edit", "a.py", EDIT)
+    agent = ScriptedAgent(approval)
+    client = Client(runner=NightRunner(NIGHT), environ={})
+    return approval, agent, SyntropyApp(agent, client=client)
+
+
+async def test_escape_leads_from_the_notice_to_the_undecided_card():
+    approval, agent, app = morning_app()
+    async with app.run_test(notifications=True) as pilot:
+        await accept_a_morning_card(pilot)
+        assert notices(app) == ["operator waits for approval"]
+        await pilot.press("escape")
+        await pilot.pause()
+        assert len(app.screen_stack) == 1
+        assert not approval.answer.done()
+        assert agent.interrupts == 0
+        assert app.focused is app.query_one(ApprovalCard)
+        await pilot.press("y")
+        await pilot.pause()
+        assert agent.answers == [(True, "")]
+
+
+async def test_the_notice_does_not_follow_to_the_chat():
+    approval, agent, app = morning_app()
+    async with app.run_test(notifications=True) as pilot:
+        await accept_a_morning_card(pilot)
+        await pilot.press("escape")
+        await pilot.pause()
+        assert notices(app) == []
+
+
+async def test_a_card_that_arrives_on_the_chat_brings_no_notice():
+    approval, agent, app = await asking_app()
+    async with app.run_test(notifications=True) as pilot:
+        await ask(pilot)
+        session = await app.add_session(ScriptedAgent(Approval("Edit", "a.py", EDIT)), "CON-140")
+        session.prompts.put_nowait("go")
+        await pilot.pause()
+        assert len(app.query(ApprovalCard)) == 2
+        assert notices(app) == []
 
 
 async def test_switching_to_a_waiting_card_leaves_typed_text_and_its_focus_alone():
