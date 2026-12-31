@@ -162,6 +162,34 @@ async def test_accepting_a_card_asks_the_agent_once_to_carry_out_its_step():
         assert f"> {step_prompt(NIGHT['waiting'][0])}" in transcript(app)
 
 
+async def test_skip_and_defer_ask_the_agent_nothing():
+    app = app_with(NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("s", "d")
+        await pilot.pause()
+        assert shown(app, "still-to-decide") == "1 still to decide"
+        assert app.agent.prompts == []
+
+
+async def test_accepting_two_cards_asks_the_agent_in_order():
+    app = app_with(NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("enter", "enter")
+        await pilot.pause()
+        assert app.agent.prompts == [step_prompt(card) for card in NIGHT["waiting"][:2]]
+
+
+async def test_accepting_a_card_again_asks_the_agent_nothing_more():
+    app = app_with(NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("enter", "p", "enter", "p", "s", "p", "enter")
+        await pilot.pause()
+        assert app.agent.prompts == [step_prompt(NIGHT["waiting"][0])]
+
+
 @pytest.mark.parametrize("make_app", [failing_app, lambda: app_with(EMPTY_NIGHT)])
 async def test_the_card_keys_do_nothing_when_there_is_no_card(make_app):
     app = make_app()
