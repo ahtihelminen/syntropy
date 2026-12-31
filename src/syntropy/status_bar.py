@@ -12,19 +12,19 @@ def mode_hint(mode):
 
 
 class StatusBar(Horizontal):
-    """Shows the belt's full text when it fits beside the badge, else its short one."""
+    """Shows the longest form of the belt's text that fits beside the badge, else the last one."""
 
     belt_texts = None
 
-    def show_belt(self, text, short):
-        self.belt_texts = text, short
+    def show_belt(self, *texts):
+        """Take the forms of the belt's text, the longest first."""
+        self.belt_texts = texts
         self.fit_belt()
 
     def fit_belt(self):
         # No children: a poll or a resize can arrive after the app has closed.
         if not self.belt_texts or not self.children:
             return
-        text, short = self.belt_texts
         mode, hint, belt = (self.query_one(name) for name in ("#mode", "#mode-hint", "#belt"))
         badge_width = cell_len(str(mode.render())) + mode.gutter.width
         margins = sum(
@@ -34,7 +34,8 @@ class StatusBar(Horizontal):
         # The hint keeps room for the mode's meaning; the belt text shortens first.
         meaning = MODE_MEANINGS[str(mode.render())]
         room = self.content_size.width - badge_width - margins - cell_len(meaning)
-        belt.update(text if cell_len(text) <= room else short)
+        fitting = (text for text in self.belt_texts if cell_len(text) <= room)
+        belt.update(next(fitting, self.belt_texts[-1]))
 
     def on_resize(self):
         self.fit_belt()
