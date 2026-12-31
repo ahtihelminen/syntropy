@@ -159,6 +159,7 @@ class ClaudeAgent:
         self.client.options.resume = None
         self.client.options.continue_conversation = False
         await self.replace_client()
+        self.connected = False
 
     async def replace_client(self):
         """A new client, which takes up the conversation where the last finished reply left it."""
