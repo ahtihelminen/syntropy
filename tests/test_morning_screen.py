@@ -295,6 +295,48 @@ async def test_a_reopened_accepted_card_sends_nothing_more():
         assert app.agent.prompts == [step_prompt(NIGHT["waiting"][0])]
 
 
+async def test_a_choice_follows_its_card_when_the_nights_list_has_changed():
+    runner = NightRunner(NIGHT, ISSUES)
+    app = app_reading(runner)
+    first, second, third = NIGHT["waiting"]
+    requeued = {**second, "job": 240}
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        # Accept CON-380, skip CON-381, defer CON-382, skip the inbox item CON-501.
+        await pilot.press("enter", "s", "d", "s")
+        runner.outputs["report"] = json.dumps({**NIGHT, "waiting": [third, requeued, first]})
+        runner.outputs["issues"] = json.dumps([ISSUES[3], ISSUES[0]])
+        await reopen_morning(pilot)
+        assert shown(app, "still-to-decide") == "2 still to decide"
+        assert shown(app, "card-position") == "2 of 5 · awaiting merge"
+        cards = []
+        await pilot.press("p")
+        for _ in range(5):
+            cards.append((shown(app, "card-name").split()[0], shown(app, "card-position")))
+            await pilot.press("n")
+        assert cards == [
+            ("CON-382", "1 of 5 · parked · deferred"),
+            ("CON-381", "2 of 5 · awaiting merge"),
+            ("CON-380", "3 of 5 · handed back · accepted"),
+            ("CON-504", "4 of 5 · inbox"),
+            ("CON-501", "5 of 5 · inbox · skipped"),
+        ]
+        await pilot.press("p", "p", "enter")
+        await pilot.pause()
+        assert app.agent.prompts == [step_prompt(first)]
+
+
+async def test_a_choice_for_a_card_that_left_the_list_is_not_counted():
+    runner = NightRunner(NIGHT)
+    app = app_reading(runner)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("enter")
+        runner.outputs["report"] = json.dumps({**NIGHT, "waiting": NIGHT["waiting"][1:]})
+        await reopen_morning(pilot)
+        assert shown(app, "still-to-decide") == "2 still to decide"
+
+
 @pytest.mark.parametrize("make_app", [failing_app, lambda: app_with(EMPTY_NIGHT)])
 async def test_the_card_keys_do_nothing_when_there_is_no_card(make_app):
     app = make_app()
