@@ -112,6 +112,23 @@ async def test_a_row_names_the_items_it_blocks():
         ]
 
 
+@pytest.mark.parametrize(
+    ("count", "ending"),
+    [
+        (3, "blocks AB-2, AB-3, AB-4"),
+        (5, "blocks AB-2, AB-3, AB-4 and 2 more"),
+    ],
+)
+async def test_a_row_names_three_blocked_items_and_says_how_many_more(count, ending):
+    entry = {"title": "t", "status": "Open", "group": ""}
+    blocked = [{**entry, "key": f"AB-{n}", "blocked_by": ["AB-1"]} for n in range(2, 2 + count)]
+    items = [{**entry, "key": "AB-1"}, *blocked]
+    app = SyntropyApp(ScriptedAgent(), client=FakeClient(json.dumps(items)))
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        assert board_texts(app, ".board-row")[0] == f"AB-1 t  {ending}"
+
+
 async def test_rows_say_whether_the_belt_holds_them_or_they_are_for_it():
     entry = {"title": "t", "status": "Open", "group": ""}
     items = [

@@ -10,6 +10,7 @@ from syntropy.client import ClientError
 from syntropy.item_screen import ItemScreen
 
 STATUS_CLASSES = 6
+NAMED_BLOCKED = 3
 READING = "Reading the board…"
 EMPTY_BOARD = "Nothing is open."
 NOTHING_READY = "Nothing is ready to start."
@@ -90,7 +91,9 @@ class BoardScreen(Screen):
                         text += f"  ⊘ blocked by {blockers}"
                     if item.blocks:
                         names = [other.key for other in self.items if item.key in other.blocked_by]
-                        text += f"  blocks {', '.join(names)}"
+                        text += f"  blocks {', '.join(names[:NAMED_BLOCKED])}"
+                        if len(names) > NAMED_BLOCKED:
+                            text += f" and {len(names) - NAMED_BLOCKED} more"
                     widgets.append(line(text, f"board-row {status_class}", item.key))
         if not listed:
             widgets = [line(NOTHING_READY, "board-message")]
