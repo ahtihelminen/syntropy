@@ -60,13 +60,14 @@ class MorningScreen(Screen):
             yield line("night-message", self.message)
         else:
             yield line("headline", f"{self.night['runs']} runs · ${self.night['cost_usd']:.2f}")
-            with Vertical(id="card"):
-                yield line("card-position")
-                yield line("card-name")
-                for name, label in BLOCKS.items():
-                    with Vertical(classes="card-block"):
-                        yield Static(label, classes="block-label")
-                        yield line(f"card-{name}")
+            if self.waiting:
+                with Vertical(id="card"):
+                    yield line("card-position")
+                    yield line("card-name")
+                    for name, label in BLOCKS.items():
+                        with Vertical(classes="card-block"):
+                            yield Static(label, classes="block-label")
+                            yield line(f"card-{name}")
             yield line("still-to-decide")
             inbox = sum(card["kind"] == "inbox" for card in self.waiting)
             yield line("merged", f"{self.night['merged']} merged · {inbox} in the inbox")
@@ -126,6 +127,8 @@ class MorningScreen(Screen):
         }
         for name, text in texts.items():
             self.query_one(f"#{name}", Static).update(text)
+        for name in BLOCKS:
+            self.query_one(f"#card-{name}").parent.display = bool(texts[f"card-{name}"])
         job_keys = [JOB_KEY] if self.card_job() is not None else []
         keys = " · ".join([CARD_KEYS, *job_keys, BACK_KEY])
         self.query_one(".key-hint", Static).update(keys)

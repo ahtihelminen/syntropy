@@ -607,6 +607,26 @@ HELD_GROUP = {
 HELD_NIGHT = {**NIGHT, "waiting": [HELD_GROUP]}
 
 
+async def test_an_inbox_card_shows_no_why_you_block_until_a_waiting_card_returns():
+    app = app_with(NIGHT, ISSUES)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("n", "n", "n")
+        assert shown_blocks(app) == [
+            ["What happened", "This item arrived in the inbox."],
+            ["Next", "Accept it, or close it"],
+        ]
+        await pilot.press("p")
+        assert [label for label, _ in shown_blocks(app)] == ["What happened", "Why you", "Next"]
+
+
+async def test_a_night_with_nothing_waiting_shows_no_card_box():
+    app = app_with(EMPTY_NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        assert not app.screen.query("#card")
+
+
 @pytest.mark.parametrize(
     "kind, sentence",
     [
