@@ -89,15 +89,24 @@ def tree(rows):
     def waiting_on(item):
         return [key for key in item.blocked_by if key in by_key and key not in placed]
 
-    def place(item, depth, parent):
-        placed[item.key] = (item, depth, parent)
-        for other in rows:
-            if other.key not in placed and item.key in other.blocked_by and not waiting_on(other):
-                place(other, depth + 1, item.key)
+    def place(root):
+        # A stack, not recursion: a chain of blockers can be longer than Python recurses.
+        stack = [(root, 0, None)]
+        while stack:
+            item, depth, parent = stack.pop()
+            placed[item.key] = (item, depth, parent)
+            freed = [
+                other
+                for other in rows
+                if other.key not in placed
+                and item.key in other.blocked_by
+                and not waiting_on(other)
+            ]
+            stack += [(other, depth + 1, item.key) for other in reversed(freed)]
 
     for item in rows:
         if item.key not in placed and not waiting_on(item):
-            place(item, 0, None)
+            place(item)
     # What is left is in a cycle or behind one. Follow the blockers until one repeats,
     # so that the item that starts the tree is in the cycle itself.
     for item in rows:
@@ -106,7 +115,7 @@ def tree(rows):
             while first.key not in seen:
                 seen.add(first.key)
                 first = by_key[waiting_on(first)[0]]
-            place(first, 0, None)
+            place(first)
     return list(placed.values())
 
 
