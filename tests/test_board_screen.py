@@ -705,7 +705,7 @@ async def test_escape_returns_from_the_item_to_the_board_with_the_same_row_highl
         board = app.screen
         await view_item(pilot)
         assert app.screen is not board
-        assert str(app.screen.query_one(".key-hint").render()) == "esc back"
+        assert str(app.screen.query_one(".key-hint").render()) == "enter start · esc back"
         await pilot.press("escape")
         await pilot.pause()
         assert app.screen is board
