@@ -69,6 +69,19 @@ def test_two_projects_list_every_busy_lane_and_count_every_free_one():
     assert belt_text(TWO) == "belt CON-150 review, OTH-7 build · 3 free"
 
 
+def test_the_waiting_jobs_of_all_projects_are_counted():
+    waiting = status(("syntropy", [lane(1)]), ("other", [lane(1)]))
+    waiting["belt"][0]["waiting"] = [{}, {}]
+    waiting["belt"][1]["waiting"] = [{}]
+    assert belt_text(waiting) == belt_text(waiting, short=True) == "belt free · 3 for you"
+
+
+def test_no_waiting_jobs_add_no_text():
+    empty = status(("syntropy", [lane(1)]))
+    empty["belt"][0]["waiting"] = []
+    assert belt_text(empty) == "belt free"
+
+
 def test_the_command_is_the_environment_variable_else_the_default():
     assert Watch(environ={}).command() == DEFAULT_COMMAND == ["conveyor", "status", "--json"]
     assert Watch(environ={ENV_VAR: "fake status --x"}).command() == ["fake", "status", "--x"]
