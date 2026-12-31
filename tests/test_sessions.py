@@ -72,6 +72,22 @@ async def test_the_new_flag_leaves_an_items_conversation_fresh(tmp_path, monkeyp
         assert client.queries == ["/conveyor:carry CON-1"]
 
 
+async def test_the_new_flag_resumes_an_items_conversation_from_this_run_when_reopened(
+    tmp_path, monkeypatch
+):
+    app = app_started_with(monkeypatch, tmp_path, "--new")
+    async with app.run_test() as pilot:
+        first = await open_item(app, pilot, "CON-1")
+        assert first.queries == ["/conveyor:carry CON-1"]
+        await app.close_session(app.active)
+        client = await open_item(app, pilot, "CON-1")
+        assert client is not first
+        assert client.options.resume == "session-1"
+        assert not client.options.continue_conversation
+        assert client.queries == []
+        assert transcript(app) == ["continuing this item's conversation"]
+
+
 async def test_a_prompt_typed_in_the_second_tab_reaches_only_its_agent():
     operator, issue = ScriptedAgent(Say("operator here")), ScriptedAgent(Say("issue here"))
     app = SyntropyApp(operator)
