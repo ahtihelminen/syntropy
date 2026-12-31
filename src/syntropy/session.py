@@ -49,7 +49,8 @@ class Session:
         self.busy = False
         self.attention = False
         self.worker = None
-        self.carry_if_gone = None  # what to send first if the conversation to resume is gone
+        self.carry = None  # an item tab's command that tells a new conversation its item
+        self.unchecked = False  # connect before any prompt, to learn whether the old one is there
         self.ticks = 0
         self.turn_started = time.monotonic()
         self.step = ""  # the latest tool call, for the working line
@@ -84,7 +85,7 @@ class Session:
     async def answer_prompts(self):
         while True:
             prompt = await self.prompts.get()  # None only asks for the check below
-            if self.carry_if_gone:
+            if self.unchecked:
                 try:
                     gone = await self.agent.connect()
                 except Exception as error:  # still to be checked, so the prompt is not sent
@@ -93,15 +94,22 @@ class Session:
                     self.show(chat_line("error", f"! {error}"))
                     self.mark_attention()
                     continue
-                carry, self.carry_if_gone = self.carry_if_gone, None
+                self.unchecked = False
                 if gone:
                     self.show(chat_line("notice", GONE_NOTICE))
-                    await self.answer(carry)
+                    await self.answer(self.carry)
             if prompt:
                 await self.answer(prompt)
 
     async def answer(self, prompt):
         self.show(chat_line("user", f"> {prompt}"))
+        if not await self.turn(prompt):  # a new conversation gets the item ahead of the prompt
+            await self.answer(self.carry)
+            await self.turn(prompt)
+
+    async def turn(self, prompt):
+        """Show the agent's reply. False if the prompt was held back, unsent, for the carry."""
+        sent = True
         self.ticks = 0
         self.turn_started = time.monotonic()
         self.set_busy(True)
@@ -118,6 +126,9 @@ class Session:
                         reply = None
                     case StartedAfresh():
                         self.show(chat_line("notice", GONE_NOTICE))
+                        if self.carry and prompt != self.carry:
+                            sent = False
+                            break  # the agent has not sent the prompt yet
                     case Say(text):
                         self.show(Markdown(text, classes="line agent"))
                     case UseTool(name, summary, subagent):
@@ -139,6 +150,7 @@ class Session:
         self.step = ""
         self.set_busy(False)
         self.mark_attention()
+        return sent
 
     def show_step(self, line):
         """Show a line that is only a step on the way to the answer, unless focus hides it."""
