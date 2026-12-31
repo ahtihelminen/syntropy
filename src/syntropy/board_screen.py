@@ -89,7 +89,8 @@ class BoardScreen(Screen):
                         blockers = ", ".join(key for key in item.blocked_by if key in open_keys)
                         text += f"  ⊘ blocked by {blockers}"
                     if item.blocks:
-                        text += f"  blocks {item.blocks}"
+                        names = [other.key for other in self.items if item.key in other.blocked_by]
+                        text += f"  blocks {', '.join(names)}"
                     widgets.append(line(text, f"board-row {status_class}", item.key))
         if not listed:
             widgets = [line(NOTHING_READY, "board-message")]

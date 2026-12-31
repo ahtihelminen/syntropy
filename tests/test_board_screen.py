@@ -95,7 +95,7 @@ async def test_blocked_items_show_the_blocked_marker_and_blocker_keys():
         assert "blocked" not in rows["AB-5"]
 
 
-async def test_a_row_says_how_many_items_it_blocks():
+async def test_a_row_names_the_items_it_blocks():
     entry = {"title": "t", "status": "Open", "group": ""}
     items = [
         {**entry, "key": "AB-1"},
@@ -106,7 +106,7 @@ async def test_a_row_says_how_many_items_it_blocks():
     async with app.run_test() as pilot:
         await open_board(pilot)
         assert board_texts(app, ".board-row") == [
-            "AB-1 t  blocks 2",
+            "AB-1 t  blocks AB-2, AB-3",
             "AB-2 t  ⊘ blocked by AB-1",
             "AB-3 t  ⊘ blocked by AB-1",
         ]
