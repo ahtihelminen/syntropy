@@ -540,6 +540,25 @@ async def test_a_tab_whose_turn_is_running_shows_a_moving_spinner_and_the_second
         assert tab_text(app, 0) == "1 operator"
 
 
+async def test_a_tab_with_an_unanswered_card_says_it_waits_and_spins_again_once_answered():
+    gate = asyncio.Event()
+    approval = Approval("Edit", "a.py", {})
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        await app.add_session(ScriptedAgent(approval, gate=gate), "CON-140")
+        await pilot.press("alt+2")
+        await type_line(pilot, "work")
+        app.tick_working()
+        assert tab_text(app, 1) == "2 CON-140 waits for you"
+        await pilot.press("alt+1")
+        app.tick_working()
+        assert tab_text(app, 1) == "2 CON-140 waits for you ●"
+        await pilot.press("alt+2", "y")
+        app.tick_working()
+        assert approval.answer.done()
+        assert re.fullmatch(rf"2 CON-140 [{WORKING_FRAMES}] \d+s", tab_text(app, 1))
+
+
 def watch_ticks(monkeypatch):
     """An event that each tick of the app's own spinner timer sets. Call before the app starts."""
     ticked = asyncio.Event()
