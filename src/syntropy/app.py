@@ -128,6 +128,7 @@ class SyntropyApp(App):
             self.spinner.resume()
         else:
             self.spinner.pause()
+        self.show_working()
 
     async def add_session(self, agent, name, folder=None):
         """Open a tab with its own conversation and start answering its prompts."""

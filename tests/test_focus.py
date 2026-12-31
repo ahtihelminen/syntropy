@@ -45,6 +45,41 @@ async def test_the_working_line_names_the_latest_step_on_one_line_at_80_columns(
         assert line.endswith("…")
 
 
+async def test_the_step_is_gone_when_the_turn_ends():
+    gate = asyncio.Event()
+    app = SyntropyApp(ScriptedAgent(UseTool("Read", "src/a.py"), gate=gate))
+    async with app.run_test() as pilot:
+        await send(pilot, "hi")
+        gate.set()
+        await pilot.pause()
+        gate.clear()
+        assert "Read" not in str(app.query_one("#working").render())
+        app.agent.events = ()
+        await send(pilot, "again")
+        app.tick_working()
+        assert "Read" not in str(app.query_one("#working").render())
+
+
+async def test_switching_tabs_shows_the_step_of_that_tab():
+    gate = asyncio.Event()
+    app = SyntropyApp(ScriptedAgent(UseTool("Read", "src/a.py"), gate=gate))
+    async with app.run_test() as pilot:
+        await send(pilot, "one")
+        other = ScriptedAgent(UseTool("Bash", "ls"), gate=gate)
+        await app.add_session(other, "CON-1")
+        app.switch_to(1)
+        await send(pilot, "two")
+        app.spinner.pause()  # only the switch may redraw the line from here on
+        working = app.query_one("#working")
+        app.switch_to(0)
+        app.spinner.pause()
+        assert "· Read src/a.py" in str(working.render())
+        app.switch_to(1)
+        app.spinner.pause()
+        assert "· Bash ls" in str(working.render())
+        gate.set()
+
+
 async def test_focus_toggles_the_tool_line_back_and_forth():
     app = SyntropyApp(ScriptedAgent(*TURN))
     async with app.run_test() as pilot:
