@@ -14,6 +14,15 @@ class PromptBox(TextArea):
         prompt_box: "PromptBox"
         text: str
 
+    place = 0  # how many sent prompts back `up` has gone
+
+    def action_cursor_up(self, select=False):
+        sent = self.app.sent
+        if self.place < len(sent):
+            self.place += 1
+            self.text = sent[-self.place]
+            self.move_cursor(self.document.end)
+
     def check_action(self, action, parameters):
         # pageup and pagedown page the chat above the box, not the box itself.
         return not action.startswith("cursor_page")
@@ -23,4 +32,5 @@ class PromptBox(TextArea):
         if event.key == "enter":
             event.stop()
             event.prevent_default()
+            self.place = 0
             self.post_message(self.Submitted(self, self.text))
