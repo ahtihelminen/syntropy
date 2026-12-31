@@ -29,6 +29,8 @@ def item_lines(item, items):
     ]
     widgets = [line(f"{item.key} {item.title}", "item-title")]
     widgets += [line(f"{name}: {value or 'none'}", "item-line") for name, value in fields]
+    if item.excerpt:
+        widgets.append(line(item.excerpt, "item-excerpt"))
     blockers = [other for other in items if other.key in item.blocked_by]
     blocked = [other for other in items if item.key in other.blocked_by]
     for heading, related in (("Blocked by", blockers), ("Blocks", blocked)):

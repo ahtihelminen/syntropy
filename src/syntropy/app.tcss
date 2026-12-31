@@ -291,7 +291,7 @@ JobScreen .key-hint {
     margin-bottom: 1;
 }
 
-.item-heading {
+.item-heading, .item-excerpt {
     margin-top: 1;
 }
 
