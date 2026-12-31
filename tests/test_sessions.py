@@ -771,27 +771,49 @@ async def test_the_labels_shorten_when_the_whole_ones_do_not_fit_and_go_back_whe
 ITEMS = ["CON-140", "CON-141", "CON-142"]
 
 
+OPERATOR_LABELS = {
+    "idle": "1 op{auto}",
+    "finished": "1 op{auto} finished",
+    "unread": "1 op{auto} finished ●",
+    "waits": "1 op{auto} waits",
+}
+
+
+@pytest.mark.parametrize("operator", OPERATOR_LABELS)
 @pytest.mark.parametrize("mode", ["manual", "auto"])
-@pytest.mark.parametrize("state", ["waits for you", "finished"])
-async def test_three_item_tabs_keep_their_whole_short_labels_on_one_line(state, mode):
+@pytest.mark.parametrize("state", ["waits", "finished"])
+async def test_three_item_tabs_keep_their_whole_short_labels_on_one_line(state, mode, operator):
     gate = asyncio.Event()
-    app = SyntropyApp(ScriptedAgent())
+    operator_gate = asyncio.Event()
+    reply = Approval("Edit", "a.py", {}) if operator == "waits" else Say("done")
+    app = SyntropyApp(ScriptedAgent(reply, gate=operator_gate))
     async with app.run_test(size=(80, 24)) as pilot:
+        await pilot.press(*["shift+tab"] * (mode == "auto"))
+        if operator != "idle":
+            await type_line(pilot, "work")
+        if operator == "finished":
+            operator_gate.set()
+            await pilot.pause()
         for number, key in enumerate(ITEMS, 2):
-            waits = state == "waits for you"
-            reply = Approval("Edit", "a.py", {}) if waits else Say("done")
+            reply = Approval("Edit", "a.py", {}) if state == "waits" else Say("done")
             await app.add_session(ScriptedAgent(reply, gate=gate), key)
             await pilot.press(f"alt+{number}", *["shift+tab"] * (mode == "auto"))
             await type_line(pilot, "work")
-        await pilot.press("alt+1")
+        if operator == "unread":
+            operator_gate.set()
+        else:
+            await pilot.press("alt+1")
         if state == "finished":
             gate.set()
         await pilot.pause()
         await pilot.pause()
         auto = " »" * (mode == "auto")
-        end = state if state == "waits for you" else "finished ●"
-        labels = ["1 op"]
-        labels += [f"{n} {key[-3:]}{auto} {end}" for n, key in enumerate(ITEMS, 2)]
+        labels = [OPERATOR_LABELS[operator].format(auto=auto)]
+        for number, key in enumerate(ITEMS, 2):
+            # The tab on screen has been read.
+            read = operator == "unread" and number == 4
+            end = state if state == "waits" else "finished" + " ●" * (not read)
+            labels.append(f"{number} {key[-3:]}{auto} {end}")
         tabs = app.query_one("#tabs").children
         assert [tab_text(app, index) for index in range(4)] == labels
         for tab, label in zip(tabs, labels, strict=True):
@@ -814,7 +836,7 @@ async def test_a_short_label_keeps_the_unread_dot_unless_the_tab_waits_for_you()
         await pilot.pause()
         await pilot.pause()
         assert tab_text(app, 1) == "2 140 finished ●"
-        assert tab_text(app, 2) == "3 141 waits for you"
+        assert tab_text(app, 2) == "3 141 waits"
 
 
 async def test_a_session_added_after_a_close_does_not_reuse_a_log_id():
