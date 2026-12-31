@@ -1,5 +1,7 @@
 import asyncio
 import gc
+import re
+import time
 import warnings
 from pathlib import Path
 
@@ -11,6 +13,7 @@ from test_main import start
 
 from syntropy.agent import Approval, ClaudeAgent, Say, session_file
 from syntropy.app import SyntropyApp
+from syntropy.lines import WORKING_FRAMES
 from syntropy.prompt_box import PromptBox
 
 
@@ -510,6 +513,30 @@ async def test_the_tab_strip_shows_only_when_there_are_several_sessions():
         await app.add_session(ScriptedAgent(), "CON-140")
         assert app.query_one("#tabs").display
         assert [tab_text(app, 0), tab_text(app, 1)] == ["1 operator", "2 CON-140"]
+
+
+async def start_a_turn(app, pilot):
+    """Open a second tab, go there and send a prompt that is not answered until the gate opens."""
+    gate = asyncio.Event()
+    session = await app.add_session(ScriptedAgent(Say("late"), gate=gate), "CON-140")
+    await pilot.press("alt+2")
+    await type_line(pilot, "work")
+    return session, gate
+
+
+async def test_a_tab_whose_turn_is_running_shows_a_moving_spinner_and_the_seconds_it_has_run():
+    app = SyntropyApp(ScriptedAgent())
+    async with app.run_test() as pilot:
+        session, _ = await start_a_turn(app, pilot)
+        session.turn_started = time.monotonic() - 12.5
+        app.tick_working()
+        first = tab_text(app, 1)
+        app.tick_working()
+        second = tab_text(app, 1)
+        running = f"2 CON-140 [{WORKING_FRAMES}] 12s"
+        assert re.fullmatch(running, first) and re.fullmatch(running, second)
+        assert first != second
+        assert tab_text(app, 0) == "1 operator"
 
 
 async def test_the_operator_cannot_be_closed_and_another_session_can():
