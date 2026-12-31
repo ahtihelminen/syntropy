@@ -160,6 +160,18 @@ async def test_help_lists_belt():
         assert "/belt" in transcript(pilot.app)[0]
 
 
+@pytest.mark.parametrize("value", ["7", "d", "0d", "0.0h", "-2d", "7w", "7D", "7 d", "7d now"])
+async def test_a_morning_window_that_is_not_hours_or_days_shows_one_notice(value):
+    agent = ScriptedAgent()
+    async with SyntropyApp(agent).run_test() as pilot:
+        await send(pilot, f"/morning {value}")
+        assert transcript(pilot.app) == [
+            f"`{value}` is not a window: give hours or days, such as 72h or 7d"
+        ]
+        assert len(pilot.app.screen_stack) == 1
+        assert agent.prompts == []
+
+
 async def test_arrows_move_the_highlight_and_enter_runs_the_highlighted_command():
     ran = []
     commands.register("ping", "Ping.", lambda app: ran.append("ping"))
