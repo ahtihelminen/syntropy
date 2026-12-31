@@ -7,14 +7,14 @@ from syntropy.board_screen import BoardScreen
 from syntropy.lines import chat_line
 from syntropy.morning_screen import MorningScreen
 
-Command = namedtuple("Command", "summary run")
+Command = namedtuple("Command", "summary run takes_argument")
 
 COMMANDS = {}
 
 
-def register(name, summary, run):
-    """Add /name. `run` is called with the app."""
-    COMMANDS[name] = Command(summary, run)
+def register(name, summary, run, takes_argument=False):
+    """Add /name. `run` is called with the app, then any argument the command takes."""
+    COMMANDS[name] = Command(summary, run, takes_argument)
 
 
 def notice(app, text):
@@ -26,10 +26,12 @@ def run_command(app, line):
 
     Text with more on a later line is a prompt, even if it starts with a command's name.
     """
-    name, *_ = [*line.removeprefix("/").split(), ""]
+    name, *words = line.removeprefix("/").split() or [""]
     if name not in COMMANDS or "".join(line.splitlines()[1:]).strip():
         return False
-    COMMANDS[name].run(app)
+    command = COMMANDS[name]
+    argument = [" ".join(words)] if words and command.takes_argument else []
+    command.run(app, *argument)
     return True
 
 
@@ -71,8 +73,8 @@ def open_board(app):
     app.push_screen(BoardScreen(app.client))
 
 
-def open_morning(app):
-    app.push_screen(MorningScreen(app.client))
+def open_morning(app, window="24h"):
+    app.push_screen(MorningScreen(app.client, window))
 
 
 def open_belt(app):
@@ -85,6 +87,6 @@ register("quit", "Leave Syntropy (or press ctrl+c twice).", lambda app: app.exit
 register("focus", "Switch between the answer only and every step.", toggle_focus)
 register("issues", "Show the open work as a board.", open_board)
 register("sessions", "List the open sessions (alt+1..9 to switch).", list_sessions)
-register("morning", "Decide what the night left for you.", open_morning)
+register("morning", "Decide what the night left for you.", open_morning, takes_argument=True)
 register("belt", "Show the belt's lanes and what waits for you.", open_belt)
 register("close","Close this tab and return to the operator.", close_tab)
