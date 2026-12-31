@@ -51,6 +51,11 @@ def clear_log(app):
     app.active.log.remove_children(".line")
 
 
+def new_conversation(app):
+    clear_log(app)
+    notice(app, "new conversation: the next prompt starts it")
+
+
 def list_sessions(app):
     rows = [f"{n} {session.name}{' (here)' * (session is app.active)}"
             for n, session in enumerate(app.sessions, 1)]
@@ -88,7 +93,8 @@ def open_belt(app):
 
 register("help","List the commands.", show_help)
 register("clear", "Clear the conversation on screen.", clear_log)
-register("quit", "Leave Syntropy (or press ctrl+c twice).", lambda app: app.exit())
+register("new", "Start a new conversation in this tab.", new_conversation)
+register("quit","Leave Syntropy (or press ctrl+c twice).", lambda app: app.exit())
 register("focus", "Switch between the answer only and every step.", toggle_focus)
 register("issues", "Show the open work as a board.", open_board)
 register("sessions", "List the open sessions (alt+1..9 to switch).", list_sessions)
