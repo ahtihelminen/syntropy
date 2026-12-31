@@ -14,7 +14,7 @@ UNKNOWN = "belt ?"
 
 
 def belt_text(status, short=False):
-    """One short text for the parsed status: busy lanes, the free count, and a tripped breaker.
+    """One short text for the parsed status: lanes, jobs waiting for you, and a tripped breaker.
 
     The short form counts the busy lanes instead of listing them.
     """
@@ -27,6 +27,9 @@ def belt_text(status, short=False):
             parts.append(f"{free} free")
     else:
         parts = ["belt free"]
+    waiting = sum(len(project.get("waiting", [])) for project in status["belt"])
+    if waiting:
+        parts.append(f"{waiting} for you")
     if status.get("breaker"):
         parts.append("breaker")
     return " · ".join(parts)

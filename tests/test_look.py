@@ -85,6 +85,20 @@ async def test_the_belt_shows_the_longest_text_that_fits(belt_status, size, text
         assert app.screen.region.contains_region(belt.region)
 
 
+async def test_the_count_waiting_for_you_stays_on_an_80_column_screen():
+    belt_status = dict(FOUR, breaker="BREAKER TRIPPED")
+    belt_status["belt"] = [dict(FOUR["belt"][0], waiting=[{}, {}])]
+    watch = Watch(Runner(belt_status), environ={})
+    app = SyntropyApp(ScriptedAgent(), belt=watch, belt_interval=3600)
+    async with app.run_test(size=(80, 24)) as pilot:
+        await pilot.pause()
+        belt = app.query_one("#belt")
+        text = str(belt.render())
+        assert "2 for you" in text
+        assert belt.region.width == len(text)
+        assert app.screen.region.contains_region(belt.region)
+
+
 async def test_the_belt_text_follows_the_terminal_width_after_a_resize():
     watch = Watch(Runner(FOUR), environ={})
     app = SyntropyApp(ScriptedAgent(), belt=watch, belt_interval=3600)
