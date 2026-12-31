@@ -52,10 +52,10 @@ class MorningScreen(Screen):
         else:
             yield line("headline", f"{self.night['runs']} runs · ${self.night['cost_usd']:.2f}")
             yield line("card-headline")
-            yield line("card-position")
             yield line("card-name")
             yield line("card-why")
             yield line("card-proposed")
+            yield line("card-position")
             yield line("still-to-decide")
             inbox = sum(card["kind"] == "inbox" for card in self.waiting)
             yield line("merged", f"{self.night['merged']} merged · {inbox} in the inbox")
