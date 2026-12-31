@@ -12,7 +12,7 @@ from syntropy.prompt_box import PromptBox
 
 PREVIEW_LINES = 8
 ANSWER_HINT = "y allow · n deny"
-REACH_HINT = f"ctrl+o to answer · {ANSWER_HINT}"
+SHOW_ALL_HINT = "e every line"
 
 
 def change_lines(change):
@@ -32,17 +32,22 @@ def take_in_turn(changes, limit):
     return [changes[index] for index in sorted(index for _, index in sorted(turns)[:limit])]
 
 
-def preview(tool, tool_input, limit=PREVIEW_LINES):
+def every_line(tool_input):
     """What the tool call would do, as lines: the command, or the removed and added lines."""
     match tool_input:
         case {"command": command}:
-            lines = command.splitlines()
+            return command.splitlines()
         case {"file_path": path, "edits": edits}:
-            lines = [path, *(line for edit in edits for line in change_lines(edit))]
+            return [path, *(line for edit in edits for line in change_lines(edit))]
         case {"file_path": path}:
-            lines = [path, *change_lines(tool_input)]
+            return [path, *change_lines(tool_input)]
         case _:
-            lines = "\n".join(f"{name}: {value}" for name, value in tool_input.items()).splitlines()
+            return "\n".join(f"{name}: {value}" for name, value in tool_input.items()).splitlines()
+
+
+def preview(tool, tool_input, limit=PREVIEW_LINES):
+    """Every line of a short tool call, or `limit` of them and a count of the rest."""
+    lines = every_line(tool_input)
     hidden = len(lines) - limit
     if hidden <= 0:
         return lines
@@ -53,35 +58,52 @@ def preview(tool, tool_input, limit=PREVIEW_LINES):
     return [*kept, f"… {hidden} more lines"]
 
 
+def card_line(line):
+    kind = {"-": "removed", "+": "added"}.get(line[:1], "")
+    return Static(line, markup=False, classes=f"card-line {kind}")
+
+
 class ApprovalCard(Widget, can_focus=True):
     BINDINGS = [
         Binding("y", "decide(True)", "allow"),
         Binding("n", "decide(False)", "deny"),
+        Binding("e", "show_all", "every line"),
     ]
 
     def __init__(self, approval: Approval, session):
         super().__init__()
         self.approval = approval
         self.session = session
+        self.cut = len(every_line(approval.tool_input)) > PREVIEW_LINES
 
     def compose(self):
         yield Static(self.approval.tool, markup=False, classes="card-title")
         lines = preview(self.approval.tool, self.approval.tool_input) or [self.approval.summary]
-        for line in lines:
-            kind = {"-": "removed", "+": "added"}.get(line[:1], "")
-            yield Static(line, markup=False, classes=f"card-line {kind}")
-        self.hint = Static(REACH_HINT, classes="card-hint")
+        yield from map(card_line, lines)
+        self.hint = Static(self.hint_text(focused=False), classes="card-hint")
         yield self.hint
+
+    def hint_text(self, focused):
+        keys = f"{SHOW_ALL_HINT} · {ANSWER_HINT}" if self.cut else ANSWER_HINT
+        return keys if focused else f"ctrl+o to answer · {keys}"
 
     def on_mount(self):
         if not self.screen.query_one(PromptBox).text:
             self.focus()
 
     def on_focus(self):
-        self.hint.update(ANSWER_HINT)
+        self.hint.update(self.hint_text(focused=True))
 
     def on_blur(self):
-        self.hint.update(REACH_HINT)
+        self.hint.update(self.hint_text(focused=False))
+
+    def action_show_all(self):
+        if not self.cut:
+            return
+        self.cut = False
+        self.query(".card-line").remove()
+        self.mount_all(map(card_line, every_line(self.approval.tool_input)), before=self.hint)
+        self.hint.update(self.hint_text(focused=True))
 
     def action_decide(self, allowed):
         if allowed:

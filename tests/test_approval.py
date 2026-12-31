@@ -223,6 +223,49 @@ async def test_the_key_hint_is_its_own_line_below_the_preview():
         assert str(app.query_one(".card-hint").render()) == "y allow · n deny"
 
 
+LONG_EDIT = {"file_path": "a.py", "old_string": "a\nb\nc\nd\ne", "new_string": "f\ng\nh\ni\nj"}
+EVERY_LINE = ["a.py", "- a", "- b", "- c", "- d", "- e", "+ f", "+ g", "+ h", "+ i", "+ j"]
+
+
+def long_app():
+    return SyntropyApp(ScriptedAgent(Approval("Edit", "a.py", LONG_EDIT)))
+
+
+def card_lines(app):
+    return [str(line.render()) for line in app.query(".card-line")]
+
+
+async def test_e_on_a_focused_card_shows_every_line_and_the_hint_drops_the_key():
+    app = long_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        assert card_lines(app)[-1] == "… 3 more lines"
+        assert hint(app) == "e every line · y allow · n deny"
+        await pilot.press("e")
+        await pilot.pause()
+        assert card_lines(app) == EVERY_LINE
+        assert len(app.query(".card-line.removed")) == 5
+        assert len(app.query(".card-line.added")) == 5
+        assert hint(app) == "y allow · n deny"
+        assert isinstance(app.focused, ApprovalCard)
+
+
+async def test_the_hint_of_a_cut_card_left_for_the_prompt_box_names_every_key():
+    app = long_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        app.query_one(PromptBox).focus()
+        await pilot.pause()
+        assert hint(app) == "ctrl+o to answer · e every line · y allow · n deny"
+        await pilot.press("e")
+        assert app.query_one(PromptBox).text == "e"
+        assert card_lines(app)[-1] == "… 3 more lines"
+        await pilot.press("ctrl+o", "e")
+        app.query_one(PromptBox).focus()
+        await pilot.pause()
+        assert hint(app) == "ctrl+o to answer · y allow · n deny"
+
+
 async def test_escape_denies_a_pending_approval_and_removes_the_card():
     approval, agent, app = await asking_app()
     async with app.run_test() as pilot:
