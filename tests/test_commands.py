@@ -168,7 +168,7 @@ async def test_a_partial_line_with_no_match_is_sent_to_the_agent_unchanged():
 async def test_tab_completes_the_highlighted_command():
     async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
         await pilot.press("/", "q", "tab")
-        assert pilot.app.query_one("Input").value == "/quit"
+        assert pilot.app.query_one("PromptBox").text == "/quit"
 
 
 async def test_the_list_hides_when_the_line_no_longer_starts_with_a_slash():

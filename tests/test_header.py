@@ -10,7 +10,7 @@ async def test_the_app_opens_on_the_chat_with_the_header_as_the_first_child_of_t
     async with app.run_test() as pilot:
         await pilot.pause()
         assert len(app.screen_stack) == 1
-        assert app.focused is app.query_one("Input")
+        assert app.focused is app.query_one("PromptBox")
         header = app.query_one("#log").children[0]
         assert isinstance(header, Header)
         assert str(header.query_one(".logo").render()) == LOGO

@@ -1,10 +1,10 @@
 from test_chat import ScriptedAgent, transcript
 from textual.screen import Screen
-from textual.widgets import Input
 
 from syntropy.agent import Approval, Say
 from syntropy.app import SyntropyApp
 from syntropy.approval import ApprovalCard, preview
+from syntropy.prompt_box import PromptBox
 
 EDIT = {"file_path": "a.py", "old_string": "x = 1\ny = 2", "new_string": "x = 3"}
 
@@ -89,10 +89,10 @@ async def test_typing_in_the_input_does_not_answer_the_card():
     approval, agent, app = await asking_app()
     async with app.run_test() as pilot:
         await ask(pilot)
-        app.query_one(Input).focus()
+        app.query_one(PromptBox).focus()
         await pilot.press("y", "n")
         assert agent.answers == []
-        assert app.query_one(Input).value == "yn"
+        assert app.query_one(PromptBox).text == "yn"
 
 
 async def test_the_card_takes_focus_when_shown():
@@ -104,7 +104,8 @@ async def test_the_card_takes_focus_when_shown():
 
 async def ask_while_typing(pilot, app):
     app.operator.prompts.put_nowait("go")
-    app.query_one(Input).value = "tr"
+    box = app.query_one(PromptBox)
+    box.insert("tr")  # insert, not assign, so the cursor ends up after the text
     await pilot.pause()
 
 
@@ -113,9 +114,9 @@ async def test_a_new_card_leaves_the_typed_text_and_its_focus_alone():
     async with app.run_test() as pilot:
         await ask_while_typing(pilot, app)
         assert len(app.query(ApprovalCard)) == 1
-        assert app.focused is app.query_one(Input)
+        assert app.focused is app.query_one(PromptBox)
         await pilot.press("y", "n")
-        assert app.query_one(Input).value == "tryn"
+        assert app.query_one(PromptBox).text == "tryn"
         assert not approval.answer.done()
 
 
@@ -135,14 +136,14 @@ async def test_ctrl_o_reaches_a_waiting_card_from_the_prompt_box():
         await pilot.pause()
         assert agent.answers == [(True, "")]
         await pilot.press("y")
-        assert app.query_one(Input).value == "try"
+        assert app.query_one(PromptBox).text == "try"
 
 
 async def test_a_card_left_for_the_prompt_box_names_the_key_again():
     approval, agent, app = await asking_app()
     async with app.run_test() as pilot:
         await ask(pilot)
-        app.query_one(Input).focus()
+        app.query_one(PromptBox).focus()
         await pilot.pause()
         assert hint(app) == "ctrl+o to answer · y allow · n deny"
 
@@ -158,7 +159,7 @@ async def test_ctrl_o_on_another_screen_does_not_reach_a_hidden_card():
         await pilot.pause()
         await pilot.press("y")
         assert not approval.answer.done()
-        assert app.query_one(Input).value == "try"
+        assert app.query_one(PromptBox).text == "try"
 
 
 async def test_switching_to_a_waiting_card_leaves_typed_text_and_its_focus_alone():
@@ -167,7 +168,7 @@ async def test_switching_to_a_waiting_card_leaves_typed_text_and_its_focus_alone
         await app.add_session(ScriptedAgent(), "CON-140")
         await ask_while_typing(pilot, app)
         await pilot.press("alt+2", "alt+1", "y")
-        assert app.query_one(Input).value == "try"
+        assert app.query_one(PromptBox).text == "try"
         assert not approval.answer.done()
 
 
@@ -177,7 +178,7 @@ async def test_the_input_regains_focus_after_the_answer():
         await ask(pilot)
         await pilot.press("y")
         await pilot.pause()
-        assert isinstance(app.focused, Input)
+        assert isinstance(app.focused, PromptBox)
 
 
 class AsksOnlyInManualMode(ScriptedAgent):
@@ -236,7 +237,7 @@ async def test_clear_with_a_pending_card_denies_it_and_the_next_prompt_is_answer
     approval, agent, app = await asking_app()
     async with app.run_test() as pilot:
         await ask(pilot)
-        app.query_one(Input).focus()
+        app.query_one(PromptBox).focus()
         await pilot.press(*"/clear", "enter")
         await pilot.pause()
         assert agent.answers[0][0] is False
@@ -265,7 +266,7 @@ async def test_quitting_denies_a_pending_approval():
     approval, agent, app = await asking_app()
     async with app.run_test() as pilot:
         await ask(pilot)
-        app.query_one(Input).focus()
+        app.query_one(PromptBox).focus()
         await pilot.press(*"/quit", "enter")
         await pilot.pause()
     assert approval.answer.result()[0] is False

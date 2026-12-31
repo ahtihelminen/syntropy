@@ -22,8 +22,16 @@
     text-style: italic;
 }
 
-Input {
+PromptBox {
+    height: auto;
+    max-height: 10;
+    padding: 0 2;
     margin: 0 2 1 2;
+}
+
+PromptBox:ansi {
+    background: ansi_default;
+    color: ansi_default;
 }
 
 #working {
