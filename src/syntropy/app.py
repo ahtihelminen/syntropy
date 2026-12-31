@@ -142,14 +142,17 @@ class SyntropyApp(App):
         return session
 
     async def open_item(self, key):
-        """Go to the item's tab. A new one gets a new agent that is asked to carry the item."""
+        """Go to the item's tab. A new one carries on the item's conversation, or starts to."""
         for index, session in enumerate(self.sessions):
             if session.name == key:
                 self.switch_to(index)
                 return
-        session = await self.add_session(self.new_agent(), key)
+        session = await self.add_session(self.new_agent(item=key), key)
         self.switch_to(self.sessions.index(session))
-        session.prompts.put_nowait(f"/conveyor:carry {key}")
+        if session.agent.continues_conversation:
+            session.show(chat_line("notice", "continuing this item's conversation"))
+        else:
+            session.prompts.put_nowait(f"/conveyor:carry {key}")
 
     def switch_to(self, index):
         if not 0 <= index < len(self.sessions):

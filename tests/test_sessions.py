@@ -2,11 +2,43 @@ import asyncio
 import gc
 import warnings
 
+from test_agent import SdkClient
 from test_chat import ScriptedAgent, transcript
+from test_main import start
 
 from syntropy.agent import Approval, Say
 from syntropy.app import SyntropyApp
 from syntropy.prompt_box import PromptBox
+
+
+def app_started_with(monkeypatch, tmp_path, *arguments):
+    """An app that makes its item agents as `syntropy` does, over a stand-in SDK client."""
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    monkeypatch.setattr("syntropy.agent.ClaudeSDKClient", SdkClient)
+    new_agent = start(monkeypatch, *arguments)["new_agent"]
+    return SyntropyApp(ScriptedAgent(), new_agent=new_agent)
+
+
+async def open_item(app, pilot, key):
+    """Open the item's tab and give its agent's reply time to end."""
+    await app.open_item(key)
+    await pilot.pause()
+    await pilot.pause()
+    return app.active.agent.client
+
+
+async def test_opening_an_item_with_a_remembered_id_resumes_it_says_so_and_sends_no_carry(
+    tmp_path, monkeypatch
+):
+    app = app_started_with(monkeypatch, tmp_path)
+    async with app.run_test() as pilot:
+        await open_item(app, pilot, "CON-1")
+        await app.close_session(app.active)
+        client = await open_item(app, pilot, "CON-1")
+        assert client.options.resume == "session-1"
+        assert not client.options.continue_conversation
+        assert client.queries == []
+        assert transcript(app) == ["continuing this item's conversation"]
 
 
 async def type_line(pilot, text):

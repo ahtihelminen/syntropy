@@ -19,5 +19,5 @@ def main():
     arguments = read_arguments(sys.argv[1:])
     plugin_dir = os.environ.get("SYNTROPY_PLUGIN_DIR")
     agent = ClaudeAgent(Path.cwd(), plugin_dir, arguments.new, operator=True)
-    new_agent = partial(ClaudeAgent, Path.cwd(), plugin_dir, new_conversation=True)
+    new_agent = partial(ClaudeAgent, Path.cwd(), plugin_dir)
     SyntropyApp(agent, belt=Watch(), new_agent=new_agent).run()

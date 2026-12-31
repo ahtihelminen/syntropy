@@ -71,19 +71,20 @@ class ClaudeAgent:
         plugins = [{"type": "local", "path": str(plugin_dir)}] if plugin_dir else []
         self.session_file = session_file(project_dir, item) if operator or item else None
         remembered = None
-        if operator and not new_conversation and self.session_file.exists():
+        if self.session_file and not new_conversation and self.session_file.exists():
             remembered = self.session_file.read_text()
         options = ClaudeAgentOptions(
             cwd=project_dir,
             plugins=plugins,
             resume=remembered,
-            continue_conversation=not new_conversation and not remembered,
+            # never for an item: the folder's last conversation is not the item's
+            continue_conversation=not (item or new_conversation or remembered),
             setting_sources=["user", "project"],
             can_use_tool=self.can_use_tool,
             include_partial_messages=True,
         )
         self.client = ClaudeSDKClient(options)
-        self.continues_conversation = not new_conversation
+        self.continues_conversation = bool(remembered) if item else not new_conversation
         self.connected = False
         self.failed = False  # the last turn raised, so the client is not to be used again
         self.session_id = None  # of the last finished reply
