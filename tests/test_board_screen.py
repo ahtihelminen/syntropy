@@ -89,7 +89,8 @@ async def test_blocked_items_show_the_blocked_marker_and_blocker_keys():
     async with app.run_test() as pilot:
         await open_board(pilot)
         rows = {row.name: str(row.render()) for row in app.screen.query(".board-row")}
-        assert "blocked" in rows["AB-2"] and "AB-1" in rows["AB-2"]
+        assert rows["AB-2"].startswith("└ AB-2")  # the tree shows that AB-1 blocks it
+        assert "blocked" not in rows["AB-2"]
         assert "blocked" not in rows["AB-4"] and "AB-0" not in rows["AB-4"]
         assert "blocked" not in rows["AB-1"]
         assert "blocked" not in rows["AB-5"]
@@ -108,6 +109,55 @@ async def test_a_blocked_item_is_indented_below_its_blocker_within_its_status_an
         assert row_starts(app) == ["AB-2", "AB-3", "└ AB-1", "  └ AB-4", "└ AB-5"]
 
 
+async def test_a_blocker_in_another_status_is_still_named_in_the_row():
+    app = app_with_items(
+        {"key": "AB-1", "status": "Active"},
+        {"key": "AB-2"},
+        {"key": "AB-3", "blocked_by": ["AB-1"]},
+        {"key": "AB-4", "blocked_by": ["AB-1", "AB-2"]},
+    )
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        assert board_texts(app, ".board-row") == [
+            "AB-1 t  blocks 2",
+            "AB-2 t  blocks 1",
+            "└ AB-4 t  ⊘ blocked by AB-1",
+            "AB-3 t  ⊘ blocked by AB-1",
+        ]
+
+
+async def test_a_blocker_in_another_group_is_still_named_in_the_row():
+    app = app_with_items(
+        {"key": "AB-1", "group": "G"},
+        {"key": "AB-2", "group": "H", "blocked_by": ["AB-1"]},
+    )
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        assert board_texts(app, ".board-row") == [
+            "AB-1 t  blocks 1",
+            "AB-2 t  ⊘ blocked by AB-1",
+        ]
+
+
+async def test_a_blocker_the_tree_does_not_show_is_still_named_in_the_row():
+    app = app_with_items(
+        {"key": "AB-1", "blocked_by": ["AB-2", "AB-3"]},  # sits under only one of the two
+        {"key": "AB-2"},
+        {"key": "AB-3"},
+        {"key": "AB-4", "blocked_by": ["AB-5"]},  # a cycle: one of them has to come first
+        {"key": "AB-5", "blocked_by": ["AB-4"]},
+    )
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        assert board_texts(app, ".board-row") == [
+            "AB-2 t  blocks 1",
+            "AB-3 t  blocks 1",
+            "└ AB-1 t  ⊘ blocked by AB-2",
+            "AB-4 t  ⊘ blocked by AB-5  blocks 1",
+            "└ AB-5 t  blocks 1",
+        ]
+
+
 async def test_a_row_says_how_many_items_it_blocks():
     entry = {"title": "t", "status": "Open", "group": ""}
     items = [
@@ -120,8 +170,8 @@ async def test_a_row_says_how_many_items_it_blocks():
         await open_board(pilot)
         assert board_texts(app, ".board-row") == [
             "AB-1 t  blocks 2",
-            "└ AB-2 t  ⊘ blocked by AB-1",
-            "└ AB-3 t  ⊘ blocked by AB-1",
+            "└ AB-2 t",
+            "└ AB-3 t",
         ]
 
 
