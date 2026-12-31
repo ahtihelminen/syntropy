@@ -303,6 +303,24 @@ async def test_a_job_without_an_error_history_runs_or_cost_is_read(view):
     assert await Client(runner=runner, environ={}).job(231) == view
 
 
+@pytest.mark.parametrize(
+    ("env_var", "read"),
+    [
+        ("SYNTROPY_ITEMS_COMMAND", lambda client: client.items()),
+        ("SYNTROPY_REPORT_COMMAND", lambda client: client.report()),
+        ("SYNTROPY_JOB_COMMAND", lambda client: client.job(231)),
+        ("SYNTROPY_STATUS_COMMAND", lambda client: client.status(json.loads)),
+    ],
+)
+async def test_an_override_that_cannot_be_split_raises_a_one_line_error(env_var, read):
+    client = Client(runner=RecordingRunner(), environ={env_var: "conveyor 'job"})
+
+    with pytest.raises(ClientError, match=env_var) as error:
+        await read(client)
+
+    assert "\n" not in str(error.value)
+
+
 async def test_the_fake_client_and_the_real_client_return_the_same_items():
     text = FIXTURE.read_text()
     real = Client(runner=RecordingRunner(stdout=text), environ={})
