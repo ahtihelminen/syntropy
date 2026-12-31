@@ -5,6 +5,8 @@ from textual.containers import VerticalScroll
 from textual.screen import Screen
 from textual.widgets import Static
 
+from syntropy.client import ClientError
+
 READING = "Reading the job…"
 KEYS = "esc back"
 
@@ -61,6 +63,9 @@ class JobScreen(Screen):
         self.run_worker(self.read_job())
 
     async def read_job(self):
-        widgets = job_lines(await self.client.job(self.number))
+        try:
+            widgets = job_lines(await self.client.job(self.number))
+        except ClientError as error:
+            widgets = [line(" ".join(str(error).split()), "job-message")]
         await self.query_one(".job-message").remove()
         await self.query_one("#job").mount_all(widgets)
