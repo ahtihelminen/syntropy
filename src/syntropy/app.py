@@ -203,10 +203,15 @@ class SyntropyApp(App):
             self.show(chat_line("notice", notice))
         self.spinner = self.set_interval(0.1, self.tick_working, pause=True)
         self.refresh_tabs()
+        self.screen_change_signal.subscribe(self, self.on_screen_change)
         self.operator.worker = self.run_worker(self.operator.answer_prompts())
         if self.belt:
             self.belt_timer = self.set_interval(self.belt_interval, self.tick_belt)
             self.run_worker(self.tick_belt())
+
+    def on_screen_change(self, screen):
+        if len(self.screen_stack) == 1:  # back on the chat, where the card itself shows
+            self.clear_notifications()
 
     async def tick_belt(self):
         result = await self.belt.poll()
