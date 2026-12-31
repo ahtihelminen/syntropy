@@ -1,4 +1,4 @@
-"""The board screen: open items grouped by status, read-only. Escape goes back to the chat."""
+"""The board screen: open items by status. Enter starts work on one, escape goes back."""
 
 from textual.binding import Binding
 from textual.containers import VerticalScroll
@@ -10,7 +10,7 @@ from syntropy.client import ClientError
 
 STATUS_CLASSES = 6
 EMPTY_BOARD = "Nothing is open."
-KEYS = "↑/↓ move · esc back"
+KEYS = "↑/↓ move · enter start · esc back"
 
 
 def line(text, classes, name=None):
