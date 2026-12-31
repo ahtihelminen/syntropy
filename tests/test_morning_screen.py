@@ -57,6 +57,7 @@ async def test_morning_shows_the_first_card_of_the_night():
         assert runner.calls == [
             ["conveyor", "report", "--since", "24h", "--json"],
             ["conveyor", "issues", "--json"],
+            ["conveyor", "job", "231", "--json"],
         ]
         assert screen_text(app).splitlines() == [
             "37 runs · $18.40",
@@ -647,6 +648,46 @@ async def test_the_headline_says_the_kind_alone_when_the_job_cannot_be_read():
             await pilot.press("n")
             await pilot.pause()
         assert headlines == ["Handed back", "Awaiting merge", "Parked", "Inbox"]
+
+
+def job_view(*costs):
+    runs = [{"role": "implementer", "status": "failed", "cost_usd": cost} for cost in costs]
+    return {**JOB_VIEW, "runs": runs}
+
+
+@pytest.mark.parametrize(
+    "costs, headline",
+    [
+        ((1.5, 2.7, None), "Handed back after 3 runs, $4.20"),
+        ((0.5,), "Handed back after 1 run, $0.50"),
+        ((None, None), "Handed back after 2 runs, no cost"),
+    ],
+)
+async def test_the_headline_says_what_happened_and_what_the_job_took(costs, headline):
+    runner = JobRunner(job_view(*costs))
+    app = app_reading(runner)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        assert runner.calls[-1] == ["conveyor", "job", "231", "--json"]
+        assert shown(app, "card-headline") == headline
+
+
+async def test_a_job_read_late_does_not_reach_the_headline_of_another_card():
+    arrived = asyncio.Event()
+    runner = JobRunner(job_view(1), issues=ISSUES)
+
+    async def slow_job(args):
+        if args[1] == "job":
+            await arrived.wait()
+        return await runner(args)
+
+    app = app_reading(slow_job)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("n", "n", "n")
+        arrived.set()
+        await pilot.pause()
+        assert shown(app, "card-headline") == "Inbox"
 
 
 async def test_the_headline_opens_the_card_in_the_colour_of_its_kind():

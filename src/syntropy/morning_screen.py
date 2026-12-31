@@ -5,7 +5,7 @@ from textual.screen import Screen
 from textual.widgets import Static
 
 from syntropy.client import ClientError
-from syntropy.job_screen import JobScreen
+from syntropy.job_screen import JobScreen, cost_text
 
 READING = "Reading the night…"
 BACK_KEY = "esc back"
@@ -20,6 +20,12 @@ def line(name, text=""):
 
 def inbox_card(item):
     return {"key": item.key, "title": item.title, "kind": "inbox", "proposed_step": INBOX_STEP}
+
+
+def took_text(runs):
+    costs = [run["cost_usd"] for run in runs if run["cost_usd"] is not None]
+    noun = "run" if len(runs) == 1 else "runs"
+    return f"after {len(runs)} {noun}, {cost_text(sum(costs) if costs else None)}"
 
 
 def card_id(card):
@@ -45,6 +51,7 @@ class MorningScreen(Screen):
         self.message = READING
         self.waiting = []
         self.position = 0
+        self.took = {}  # job number: what its runs took, once the job has been read
 
     def compose(self):
         if self.night is None:
@@ -105,10 +112,12 @@ class MorningScreen(Screen):
         place = [f"{self.position + 1} of {len(self.waiting)}"]
         if choice := self.app.morning_choices.get(card_id(card)):
             place.append(choice)
-        headline = self.query_one("#card-headline", Static)
-        headline.set_classes(f"kind-{card['kind']}")
+        self.show_headline()
+        number = self.card_job()
+        if number is not None and number not in self.took:
+            # Exclusive: moving on drops the read of the card left behind.
+            self.run_worker(self.read_job(number), group="job", exclusive=True)
         texts = {
-            "card-headline": card["kind"].replace("_", " ").capitalize(),
             "card-position": " · ".join(place),
             "card-name": f"{card['key']}  {card['title']}".rstrip(),
             "card-why": f"Why you: {card['reason']}" if "reason" in card else "",
@@ -119,6 +128,23 @@ class MorningScreen(Screen):
         job_keys = [JOB_KEY] if self.card_job() is not None else []
         keys = " · ".join([CARD_KEYS, *job_keys, BACK_KEY])
         self.query_one(".key-hint", Static).update(keys)
+
+    def show_headline(self):
+        card = self.waiting[self.position]
+        text = card["kind"].replace("_", " ").capitalize()
+        if took := self.took.get(self.card_job()):
+            text = f"{text} {took}"
+        headline = self.query_one("#card-headline", Static)
+        headline.set_classes(f"kind-{card['kind']}")
+        headline.update(text)
+
+    async def read_job(self, number):
+        try:
+            view = await self.client.job(number)
+        except ClientError:
+            return  # the headline stays the kind alone
+        self.took[number] = took_text(view["runs"])
+        self.show_headline()
 
     def say_sent(self, key):
         """Say where the step went, on a line that exists only once a step has been sent."""
