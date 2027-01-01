@@ -508,7 +508,20 @@ async def test_a_number_key_picks_an_option_and_moves_to_the_next_question(mode)
         await pilot.pause()
         assert not app.query(ApprovalCard)
         assert isinstance(app.focused, PromptBox)
-        assert "✓ allowed AskUserQuestion Which database? · Which port?" in transcript(app)
+        record = "✓ allowed AskUserQuestion Which database? → Postgres · Which port? → 5432"
+        assert record in transcript(app)
+
+
+@pytest.mark.parametrize("focus_mode", [False, True])
+async def test_the_record_of_answered_questions_shows_each_chosen_label(focus_mode):
+    agent, app = question_app()
+    app.focus_mode = focus_mode
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        await pilot.press("2", "1")
+        await pilot.pause()
+        record = "✓ allowed AskUserQuestion Which database? → Postgres · Which port? → 5432"
+        assert record in transcript(app)
 
 
 async def test_keys_that_name_no_option_leave_the_question_unanswered():
