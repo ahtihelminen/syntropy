@@ -17,6 +17,7 @@ from syntropy.agent import Approval, ClaudeAgent, Say, session_file
 from syntropy.app import SyntropyApp
 from syntropy.lines import WORKING_FRAMES
 from syntropy.prompt_box import PromptBox
+from syntropy.session import FORGET
 
 
 def app_started_with(monkeypatch, tmp_path, *arguments):
@@ -1168,3 +1169,36 @@ async def test_a_closed_items_history_is_there_when_it_is_opened_again():
         await app.open_item("CON-1")
         await pilot.press("up")
         assert app.query_one(PromptBox).text == "hello"
+
+
+def working_line(app):
+    return str(app.query_one("#working").render())
+
+
+async def test_the_queue_entries_that_are_not_prompts_are_not_counted():
+    app = SyntropyApp(ScriptedAgent(Say("ok"), gate=asyncio.Event()))
+    async with app.run_test() as pilot:
+        await type_line(pilot, "one")
+        app.active.prompts.put_nowait(None)
+        app.active.prompts.put_nowait(FORGET)
+        app.tick_working()
+        assert "queued" not in working_line(app)
+        await type_line(pilot, "two")
+        assert working_line(app).endswith(" · 1 queued")
+
+
+async def test_each_tab_shows_its_own_count_of_queued_prompts():
+    gate = asyncio.Event()
+    app = SyntropyApp(ScriptedAgent(Say("ok"), gate=gate))
+    async with app.run_test() as pilot:
+        await type_line(pilot, "one")
+        await type_line(pilot, "two")
+        await app.add_session(ScriptedAgent(Say("ok"), gate=gate), "CON-1")
+        await pilot.press("alt+2")
+        for prompt in ("one", "two", "three"):
+            await type_line(pilot, prompt)
+        assert working_line(app).endswith(" · 2 queued")
+        await pilot.press("alt+1")
+        assert working_line(app).endswith(" · 1 queued")
+        await pilot.press("alt+2")
+        assert working_line(app).endswith(" · 2 queued")

@@ -41,8 +41,8 @@ FORGET = object()  # queued among the prompts: those after it start a new conver
 
 
 class PromptQueue(asyncio.Queue):
-    def holds_prompt(self):
-        return any(isinstance(entry, str) for entry in self._queue)  # not None or FORGET
+    def count_prompts(self):
+        return sum(isinstance(entry, str) for entry in self._queue)  # not None or FORGET
 
 
 class Session:
@@ -99,7 +99,7 @@ class Session:
 
     def prompt_waiting(self):
         """True if a prompt is still to be sent. Meant for a tab that is not busy."""
-        return isinstance(self.taken, str) or self.prompts.holds_prompt()
+        return isinstance(self.taken, str) or self.prompts.count_prompts() > 0
 
     async def answer_prompts(self):
         while True:
