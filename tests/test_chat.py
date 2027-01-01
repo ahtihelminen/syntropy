@@ -1240,3 +1240,28 @@ async def test_tab_puts_the_highlighted_file_in_place_of_the_at_word(project):
         assert box.cursor_location == (0, len("see @src/lines.py"))
         assert offered(pilot.app) == []  # the word now names the only match
         assert pilot.app.focused is box
+
+
+async def test_files_that_git_ignores_are_not_offered(project):
+    write_files(project, "build/out.py", "secret.env", "src/new.py")
+    (project / ".gitignore").write_text("build/\n*.env\n")
+    async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
+        await pilot.press("@")
+        shown = [".gitignore", "README.md", "src/app.py", "src/lines.py", "src/new.py"]
+        assert offered(pilot.app) == shown
+
+
+async def test_a_folder_that_is_not_a_repository_offers_nothing_and_shows_no_error(
+    monkeypatch, tmp_path
+):
+    write_files(tmp_path, "notes.md")
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+    monkeypatch.chdir(tmp_path)
+    agent = ScriptedAgent()
+    async with SyntropyApp(agent).run_test() as pilot:
+        await pilot.press(*"@no")
+        assert offered(pilot.app) == []
+        assert transcript(pilot.app) == []
+        await pilot.press("enter")
+        await pilot.pause()
+        assert agent.prompts == ["@no"]
