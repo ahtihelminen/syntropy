@@ -1,5 +1,6 @@
 import asyncio
 import re
+import time
 from pathlib import Path
 
 import pytest
@@ -880,6 +881,28 @@ async def test_a_card_that_arrives_while_the_app_is_not_focused_rings_once(reque
         await settle(pilot)
         assert app.query_one("ApprovalCard, QuestionCard")
         assert rings == ["ring"]
+
+
+def run_for(session, seconds):
+    """As if the running turn had started that long ago."""
+    session.turn_started = time.monotonic() - seconds
+
+
+@pytest.mark.parametrize(("seconds", "expected"), [(30, ["ring"]), (29, [])])
+async def test_a_turn_that_ends_while_away_rings_once_if_it_ran_30_seconds_or_longer(
+    seconds, expected
+):
+    gate = asyncio.Event()
+    app = SyntropyApp(ScriptedAgent(Say("done"), gate=gate))
+    rings = count_bells(app)
+    async with app.run_test() as pilot:
+        await send(pilot, "hi")
+        await look_away(app, pilot)
+        run_for(app.operator, seconds)
+        gate.set()
+        await pilot.pause()
+        assert not app.operator.busy
+        assert rings == expected
 
 
 async def test_the_working_line_ends_with_the_number_of_prompts_queued():
