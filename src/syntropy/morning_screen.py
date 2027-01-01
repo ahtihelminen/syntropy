@@ -10,7 +10,7 @@ from syntropy.job_screen import JobScreen, cost_text
 
 READING = "Reading the night…"
 BACK_KEY = "esc back"
-CARD_KEYS = "enter accept · s skip · d defer · t say · n/p move"
+CARD_KEYS = "enter accept · s skip · d defer · t say · n/p move · u reload"
 JOB_KEY = "o job"
 ITEM_KEY = "v view"
 INBOX_REASON = "The item is in the inbox and not yet accepted."
@@ -45,6 +45,7 @@ class MorningScreen(Screen):
         Binding("t", "tell", "say"),
         Binding("n,right", "move(1)", "next"),
         Binding("p,left", "move(-1)", "previous"),
+        Binding("u", "reload", "reload"),
         Binding("o", "open_job", "job"),
         Binding("v", "view_item", "view"),
         Binding("escape", "app.pop_screen", "back"),
@@ -104,7 +105,7 @@ class MorningScreen(Screen):
             return self.card_job() is not None
         if action == "view_item":
             return self.card_item() is not None
-        return bool(self.waiting) or action not in ("choose", "move", "tell")
+        return bool(self.waiting) or action not in ("choose", "move", "tell", "reload")
 
     def card_job(self):
         """The job behind the card on screen: an inbox card has none."""
@@ -167,6 +168,9 @@ class MorningScreen(Screen):
             self.query_one("#sent", Static).update(text)
         else:
             self.mount(line("sent", text), after="#still-to-decide")
+
+    def action_reload(self):
+        self.run_worker(self.read_night())
 
     def action_move(self, step):
         last = len(self.waiting) - 1
