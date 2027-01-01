@@ -15,6 +15,7 @@ from textual.widgets.option_list import Option
 
 from syntropy import commands
 from syntropy.approval import ApprovalCard
+from syntropy.board_screen import BoardPlace
 from syntropy.client import Client
 from syntropy.commands import run_command
 from syntropy.header import Header
@@ -78,6 +79,7 @@ class SyntropyApp(App):
         self.belt_state = START
         self.client = client or Client()
         self.morning = MorningMemory(Path.cwd())
+        self.board_place = BoardPlace()
         self.folder = folder or Path.cwd().name
         self.theme = "ansi-dark"
         self.focus_mode = True

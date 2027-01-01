@@ -93,7 +93,7 @@ def toggle_focus(app):
 
 
 def open_board(app):
-    app.push_screen(BoardScreen(app.client))
+    app.push_screen(BoardScreen(app.client, app.board_place))
 
 
 def open_morning(app, window="24h"):

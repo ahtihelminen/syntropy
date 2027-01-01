@@ -1102,6 +1102,23 @@ async def test_text_that_matches_nothing_says_so_in_one_line(keys, message):
         assert not app.screen.query(".board-message")
 
 
+async def reopen_board(pilot):
+    await pilot.press("escape")
+    await pilot.pause()
+    await open_board(pilot)
+
+
+async def test_a_board_opened_again_highlights_the_same_item():
+    client = ChangingClient(entries("AB-1", "AB-2", "AB-3"), entries("AB-3", "AB-1", "AB-2"))
+    app = SyntropyApp(ScriptedAgent(), client=client)
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await pilot.press("down")
+        await reopen_board(pilot)
+        assert row_keys(app) == ["AB-3", "AB-1", "AB-2"]
+        assert highlighted_key(app) == "AB-2"
+
+
 def test_the_board_screen_holds_no_style_literals():
     source = (Path(syntropy.__file__).parent / "board_screen.py").read_text()
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:red|green|yellow|blue|magenta|cyan)\b", source)
