@@ -13,6 +13,7 @@ BACK_KEY = "esc back"
 CARD_KEYS = "enter accept · s skip · d defer · n/p move"
 JOB_KEY = "o job"
 ITEM_KEY = "v view"
+INBOX_REASON = "The item is in the inbox and not yet accepted."
 INBOX_STEP = "Accept it, or close it"
 
 
@@ -21,7 +22,8 @@ def line(name, text=""):
 
 
 def inbox_card(item):
-    return {"key": item.key, "title": item.title, "kind": "inbox", "proposed_step": INBOX_STEP}
+    card = {"key": item.key, "title": item.title, "kind": "inbox"}
+    return {**card, "reason": INBOX_REASON, "proposed_step": INBOX_STEP}
 
 
 def took_text(runs):
@@ -137,7 +139,7 @@ class MorningScreen(Screen):
         texts = {
             "card-position": " · ".join(place),
             "card-name": f"{card['key']}  {card['title']}".rstrip(),
-            "card-why": card.get("reason", ""),
+            "card-why": card["reason"],
             "card-proposed": "\n".join(proposed),
         }
         for name, text in texts.items():
@@ -186,11 +188,11 @@ class MorningScreen(Screen):
             memory.handed_over.add(card_id(card))
         memory.save()  # before the step is sent: stopping in between must not send it twice
         if send:
-            why = f"Why it waits for me: {card['reason']} " if "reason" in card else ""
             change = f" Change: {card['change']}" if card.get("change") is not None else ""
             self.app.operator.prompts.put_nowait(
                 f"Carry out the proposed step for {card['key']}. "
-                f"{why}Proposed step: {card['proposed_step']}{change}"
+                f"Why it waits for me: {card['reason']} "
+                f"Proposed step: {card['proposed_step']}{change}"
             )
             self.say_sent(card["key"])
         count = len(self.waiting)
