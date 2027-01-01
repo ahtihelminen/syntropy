@@ -80,9 +80,13 @@ class Session:
 
     def show_history(self):
         """Show the earlier lines of a conversation that is carried on, as live ones look."""
+        sent = self.app.sent[self.name]
+        recall = not sent  # a tab reopened in this run has its prompts already
         for event in self.agent.history():
             match event:
                 case Prompt(text):
+                    if recall:
+                        sent.append(text)
                     self.show(chat_line("user", f"> {text}"))
                 case Say(text):
                     self.show(Markdown(text, classes="line agent"))
