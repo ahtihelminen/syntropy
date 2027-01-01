@@ -371,12 +371,56 @@ async def test_a_job_without_an_error_history_runs_or_cost_is_read(view):
     assert await Client(runner=runner, environ={}).job(231) == view
 
 
+JOBS = [{"id": 231, "subject": "AB-1", "phase": "parked"}, {"id": 232, "subject": "AB-2"}]
+
+
+@pytest.mark.parametrize(
+    ("environ", "args"),
+    [
+        ({}, ["conveyor", "jobs", "--json"]),
+        ({"SYNTROPY_JOBS_COMMAND": "my-tool 'a b'"}, ["my-tool", "a b"]),
+    ],
+)
+async def test_jobs_runs_the_jobs_command_and_parses_its_output(environ, args):
+    runner = RecordingRunner(stdout=json.dumps(JOBS))
+
+    jobs = await Client(runner=runner, environ=environ).jobs()
+
+    assert runner.calls == [args]
+    assert jobs == JOBS
+
+
+@pytest.mark.parametrize(
+    "jobs",
+    [
+        {},
+        "",
+        None,
+        [231],
+        [{"subject": "AB-1"}],
+        [{"id": 231}],
+        [{"id": "231", "subject": "AB-1"}],
+        [{"id": True, "subject": "AB-1"}],
+        [{"id": 231, "subject": None}],
+        [{"id": 231, "subject": 1}],
+    ],
+)
+async def test_a_job_list_with_a_missing_or_wrong_value_raises_a_one_line_error(jobs):
+    runner = RecordingRunner(stdout=json.dumps(jobs))
+
+    with pytest.raises(ClientError, match="a job list that could not be read") as error:
+        await Client(runner=runner, environ={}).jobs()
+
+    assert "\n" not in str(error.value)
+
+
 @pytest.mark.parametrize(
     ("env_var", "read"),
     [
         ("SYNTROPY_ITEMS_COMMAND", lambda client: client.items()),
         ("SYNTROPY_REPORT_COMMAND", lambda client: client.report()),
         ("SYNTROPY_JOB_COMMAND", lambda client: client.job(231)),
+        ("SYNTROPY_JOBS_COMMAND", lambda client: client.jobs()),
         ("SYNTROPY_STATUS_COMMAND", lambda client: client.status(json.loads)),
     ],
 )
@@ -395,6 +439,7 @@ async def test_an_override_that_cannot_be_split_raises_a_one_line_error(env_var,
         ("SYNTROPY_ITEMS_COMMAND", lambda client: client.items()),
         ("SYNTROPY_REPORT_COMMAND", lambda client: client.report()),
         ("SYNTROPY_JOB_COMMAND", lambda client: client.job(231)),
+        ("SYNTROPY_JOBS_COMMAND", lambda client: client.jobs()),
         ("SYNTROPY_STATUS_COMMAND", lambda client: client.status(json.loads)),
     ],
 )
@@ -419,6 +464,7 @@ async def test_an_override_of_only_whitespace_raises_a_one_line_error(env_var, r
         ("SYNTROPY_REPORT_COMMAND", lambda client: client.report(), REPORT_COMMAND),
         ("SYNTROPY_JOB_COMMAND", lambda client: client.job(231), [*JOB_COMMAND, "231", "--json"]),
         ("SYNTROPY_STATUS_COMMAND", lambda client: client.status(json.loads), STATUS_COMMAND),
+        ("SYNTROPY_JOBS_COMMAND", lambda client: client.jobs(), ["conveyor", "jobs", "--json"]),
     ],
 )
 async def test_an_unset_or_empty_override_uses_the_default_command(env_var, read, default):
