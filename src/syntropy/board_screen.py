@@ -26,6 +26,7 @@ class BoardPlace:
     """Where the board was left, for the next time it is opened in this run."""
 
     key = None  # of the highlighted item
+    ready_only = False
 
 
 class BoardScreen(Screen):
@@ -46,7 +47,6 @@ class BoardScreen(Screen):
         self.place = place
         self.cursor = 0
         self.items = None  # until a read succeeds
-        self.ready_only = False
 
     def compose(self):
         with VerticalScroll(id="board"):
@@ -90,7 +90,7 @@ class BoardScreen(Screen):
         listed = [
             item
             for item in self.items
-            if (item.ready or not self.ready_only)
+            if (item.ready or not self.place.ready_only)
             and (text in item.key.casefold() or text in item.title.casefold())
         ]
         widgets = []
@@ -119,7 +119,7 @@ class BoardScreen(Screen):
         if not listed:
             message = NOTHING_READY if self.items else EMPTY_BOARD
             if self.items and text:
-                message = NO_READY_MATCH if self.ready_only else NO_MATCH
+                message = NO_READY_MATCH if self.place.ready_only else NO_MATCH
             widgets = [line(message, "board-message")]
         rows = self.rows()
         highlighted = rows[self.cursor].name if rows else self.place.key
@@ -202,7 +202,7 @@ class BoardScreen(Screen):
         field.value = ""  # on_input_changed lists the rows again
 
     async def action_toggle_ready(self):
-        self.ready_only = not self.ready_only
+        self.place.ready_only = not self.place.ready_only
         await self.filter_items()
 
     async def on_input_changed(self):
