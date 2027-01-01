@@ -161,10 +161,10 @@ async def test_typing_a_slash_lists_the_commands_and_filters_by_prefix():
     async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
         await pilot.press("/")
         names = ["help", "clear", "new", "quit", "focus", "issues", "sessions", "morning", "belt"]
-        names.append("close")
+        names += ["close", "copy"]
         assert suggested(pilot.app) == names
         await pilot.press("c")
-        assert suggested(pilot.app) == ["clear", "close"]
+        assert suggested(pilot.app) == ["clear", "close", "copy"]
 
 
 async def test_close_in_a_second_tab_removes_it_disconnects_its_agent_and_shows_the_operator():
@@ -195,6 +195,32 @@ async def test_close_on_the_operator_tab_keeps_it_and_says_why_in_one_line():
         assert app.sessions == [app.operator]
         (line,) = transcript(app)
         assert line == "the operator tab stays: it cannot be closed"
+
+
+def record_clipboard(app):
+    copied = []
+    app.copy_to_clipboard = copied.append
+    return copied
+
+
+async def test_copy_puts_the_source_of_the_tabs_last_reply_on_the_clipboard():
+    app = SyntropyApp(ScriptedAgent(Say("operator reply")))
+    copied = record_clipboard(app)
+    async with app.run_test() as pilot:
+        await send(pilot, "hi")
+        agent = ScriptedAgent(Say("first"), Say("**run** `make check`\n\n- now"))
+        await app.add_session(agent, "CON-1")
+        await pilot.press("alt+2")
+        await send(pilot, "there")
+        await send(pilot, "/copy")
+        assert copied == ["**run** `make check`\n\n- now"]
+        assert transcript(app)[-1] == "copied the last reply to the clipboard"
+
+
+async def test_help_lists_copy():
+    async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
+        await send(pilot, "/help")
+        assert "/copy" in transcript(pilot.app)[0]
 
 
 async def test_help_lists_close():
