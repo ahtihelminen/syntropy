@@ -64,6 +64,12 @@ def new_conversation(app):
     notice(app, "new conversation: the next prompt starts it")
 
 
+def copy_reply(app):
+    replies = app.active.log.query(".line.agent")
+    app.copy_to_clipboard(replies.last().source)
+    notice(app, "copied the last reply to the clipboard")
+
+
 def list_sessions(app):
     rows = [f"{n} {session.name}{' (here)' * (session is app.active)}"
             for n, session in enumerate(app.sessions, 1)]
@@ -110,3 +116,4 @@ MORNING_SUMMARY = "Decide what waits for you (/morning 7d looks back 7 days)."
 register("morning", MORNING_SUMMARY, open_morning, takes_argument=True)
 register("belt", "Show the belt's lanes and what waits for you.", open_belt)
 register("close","Close this tab and return to the operator.", close_tab)
+register("copy", "Copy the agent's last reply to the clipboard.", copy_reply)
