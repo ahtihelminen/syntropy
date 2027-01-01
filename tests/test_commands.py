@@ -217,6 +217,15 @@ async def test_copy_puts_the_source_of_the_tabs_last_reply_on_the_clipboard():
         assert transcript(app)[-1] == "copied the last reply to the clipboard"
 
 
+async def test_copy_with_no_reply_yet_says_so_and_leaves_the_clipboard_alone():
+    app = SyntropyApp(ScriptedAgent())
+    copied = record_clipboard(app)
+    async with app.run_test() as pilot:
+        await send(pilot, "/copy")
+        assert copied == []
+        assert transcript(app) == ["nothing to copy: there is no reply yet"]
+
+
 async def test_help_lists_copy():
     async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
         await send(pilot, "/help")

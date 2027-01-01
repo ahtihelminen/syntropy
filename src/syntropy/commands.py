@@ -66,6 +66,9 @@ def new_conversation(app):
 
 def copy_reply(app):
     replies = app.active.log.query(".line.agent")
+    if not replies:
+        notice(app, "nothing to copy: there is no reply yet")
+        return
     app.copy_to_clipboard(replies.last().source)
     notice(app, "copied the last reply to the clipboard")
 
