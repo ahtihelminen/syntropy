@@ -12,11 +12,11 @@ from syntropy.client import ClientError
 KEYS = "esc back"
 
 
-def line(text, classes):
+def line(text, classes, name=None):
     # Static accepts any value and only fails at layout, which closes the app.
     if not isinstance(text, str):
         raise TypeError(f"{classes} is not text")
-    return Static(text, classes=classes, markup=False)
+    return Static(text, classes=classes, name=name, markup=False)
 
 
 def status_lines(text):
@@ -31,21 +31,26 @@ def status_lines(text):
         for lane in project["lanes"]:
             if lane["subject"]:
                 busy = f"{lane['subject']}  {lane['stage']}  {lane['phase']}"
-                widgets.append(line(busy, "belt-row"))
+                widgets.append(line(busy, "belt-row belt-job", lane["subject"]))
         free = sum(not lane["subject"] for lane in project["lanes"])
         widgets.append(line(f"{free} free", "belt-row belt-free"))
         for job in project.get("waiting", []):
             waits = f"{job['subject']}  {job['phase']}  waits for you"
-            widgets.append(line(waits, "belt-row"))
+            widgets.append(line(waits, "belt-row belt-job", job["subject"]))
     return widgets
 
 
 class BeltScreen(Screen):
-    BINDINGS = [Binding("escape", "app.pop_screen", "back")]
+    BINDINGS = [
+        Binding("escape", "app.pop_screen", "back"),
+        Binding("down", "move(1)", "next"),
+        Binding("up", "move(-1)", "previous"),
+    ]
 
     def __init__(self, client):
         super().__init__()
         self.client = client
+        self.cursor = 0
 
     def compose(self):
         yield VerticalScroll(id="belt-status")
@@ -61,3 +66,13 @@ class BeltScreen(Screen):
         except ClientError as error:
             widgets = [line(" ".join(str(error).split()), "belt-message")]
         await self.query_one("#belt-status").mount_all(widgets)
+        self.action_move(0)
+
+    def action_move(self, step):
+        rows = list(self.query(".belt-job"))
+        if not rows:
+            return
+        self.cursor = max(0, min(len(rows) - 1, self.cursor + step))
+        for position, row in enumerate(rows):
+            row.set_class(position == self.cursor, "highlighted")
+        rows[self.cursor].scroll_visible()

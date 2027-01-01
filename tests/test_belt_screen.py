@@ -118,6 +118,47 @@ async def test_a_status_that_cannot_be_read_shows_one_line_and_escape_returns(pr
         assert app.screen is chat
 
 
+def highlighted(app):
+    return [str(widget.render()) for widget in app.screen.query(".highlighted")]
+
+
+async def test_up_and_down_move_a_highlight_over_the_busy_lanes_and_waiting_jobs():
+    app = app_reading(RecordingRunner(stdout=json.dumps(status_with_belts(("docs", True)))))
+    async with app.run_test() as pilot:
+        await open_belt(pilot)
+        assert highlighted(app) == ["CON-150  review  running"]
+        await pilot.press("up")
+        assert highlighted(app) == ["CON-150  review  running"]
+        await pilot.press("down")
+        assert highlighted(app) == ["CON-160  parked  waits for you"]
+        await pilot.press("down")
+        assert highlighted(app) == ["OTH-7  build  queued"]
+        await pilot.press("down")
+        assert highlighted(app) == ["OTH-7  build  queued"]
+        await pilot.press("up")
+        assert highlighted(app) == ["CON-160  parked  waits for you"]
+
+
+async def test_the_highlight_stays_in_view_on_a_long_belt():
+    waiting = [{"subject": f"CON-{number}", "phase": "parked"} for number in range(60)]
+    status = {"belt": [{"project": "syntropy", "lanes": [], "waiting": waiting}]}
+    app = app_reading(RecordingRunner(stdout=json.dumps(status)))
+    async with app.run_test() as pilot:
+        await open_belt(pilot)
+        await pilot.press(*["down"] * 59)
+        await pilot.pause()
+        row = app.screen.query_one(".highlighted")
+        assert app.screen.query_one("#belt-status").region.contains_region(row.region)
+
+
+async def test_up_and_down_do_nothing_on_a_belt_without_jobs():
+    app = app_reading(RecordingRunner(stdout=json.dumps({"belt": []})))
+    async with app.run_test() as pilot:
+        await open_belt(pilot)
+        await pilot.press("down", "up")
+        assert highlighted(app) == []
+
+
 async def test_belt_runs_the_status_command_the_footer_is_told_to_run():
     runner = RecordingRunner(stdout=json.dumps({"breaker": None, "belt": []}))
     client = Client(runner=runner, environ={"SYNTROPY_STATUS_COMMAND": "fake status"})
