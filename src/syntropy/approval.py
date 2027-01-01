@@ -90,7 +90,8 @@ class ApprovalCard(Widget, can_focus=True):
         return keys if focused else f"ctrl+o to answer · {keys}"
 
     def on_mount(self):
-        if self.session.active and not self.screen.query_one(PromptBox).text:
+        box = self.screen.query_one(PromptBox)
+        if self.session.active and not (box.text or box.denying):
             self.focus()
 
     def on_focus(self):
@@ -119,6 +120,9 @@ class ApprovalCard(Widget, can_focus=True):
         verdict = "✓ allowed" if allowed else "✗ denied"
         record = f"{verdict} {self.approval.tool} {self.summary}"
         self.show_record(allowed, chat_line("decision", record))
+        box = self.screen.query_one(PromptBox)
+        if box.denying is self:
+            box.end_reason()
         had_focus = self.has_focus
         self.remove()
         if had_focus:

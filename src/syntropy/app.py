@@ -209,6 +209,7 @@ class SyntropyApp(App):
         box = self.query_one(PromptBox)
         if self.active is not leaving:
             self.screen_stack[0].clear_selection()  # it would stay selected in the hidden chat
+            box.end_reason()  # its card is in the tab that was left
             box.change_tab(self.active.name)
         card = None if box.text else self.active.waiting_card()
         (card or box).focus()

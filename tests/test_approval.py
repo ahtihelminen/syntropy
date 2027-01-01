@@ -217,6 +217,48 @@ async def test_a_draft_is_set_aside_while_the_reason_is_typed_and_comes_back(end
         assert box.text == "try"  # the cursor is at the end
 
 
+async def test_switching_tabs_stops_asking_for_the_reason():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        await app.add_session(ScriptedAgent(), "CON-140")
+        box = app.query_one(PromptBox)
+        await pilot.press("r", *"no", "alt+2")
+        await pilot.pause()
+        assert str(box.placeholder) == "Ask, or type / for commands"
+        await pilot.press(*"hi", "enter")
+        await pilot.pause()
+        assert app.active.agent.prompts == ["hi"]
+        assert not approval.answer.done()
+
+
+async def test_a_card_closed_under_the_reason_leaves_the_box_taking_prompts():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        box = app.query_one(PromptBox)
+        await pilot.press("r")
+        app.operator.deny_pending_approvals()
+        await pilot.pause()
+        assert str(box.placeholder) == "Ask, or type / for commands"
+        await pilot.press(*"next", "enter")
+        await pilot.pause()
+        assert agent.prompts == ["go", "next"]
+
+
+async def test_a_new_card_leaves_the_box_that_is_asking_for_a_reason_focused():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        await pilot.press("r")
+        card = app.query_one(ApprovalCard)
+        await app.operator.show(ApprovalCard(Approval("Edit", "a.py", EDIT), app.operator))
+        await pilot.pause()
+        box = app.query_one(PromptBox)
+        assert app.focused is box
+        assert box.denying is card
+
+
 async def test_ctrl_o_reaches_a_waiting_card_from_the_prompt_box():
     approval, agent, app = await asking_app()
     async with app.run_test() as pilot:
