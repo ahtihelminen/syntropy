@@ -14,7 +14,7 @@ from textual.widgets import OptionList, Static
 from textual.widgets.option_list import Option
 
 from syntropy import commands
-from syntropy.approval import ApprovalCard
+from syntropy.approval import DENIED, ApprovalCard
 from syntropy.client import Client
 from syntropy.commands import run_command
 from syntropy.header import Header
@@ -327,6 +327,12 @@ class SyntropyApp(App):
 
     def on_prompt_box_submitted(self, submitted):
         prompt = submitted.text
+        box = submitted.prompt_box
+        if card := box.denying:
+            box.clear()
+            box.end_reason()
+            card.action_decide(False, prompt.strip() or DENIED)
+            return
         one_word = prompt.startswith("/") and " " not in prompt
         if one_word and self.query_one("#suggestions").display:
             prompt = self.highlighted_command()

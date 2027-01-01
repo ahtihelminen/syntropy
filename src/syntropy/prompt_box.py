@@ -20,10 +20,17 @@ class PromptBox(TextArea):
     browsed = None
     place = 0  # the line of `browsed` that is in the box
 
-    def ask_reason(self):
-        """Take the reason for a denial."""
-        self.placeholder = REASON_PLACEHOLDER
+    denying = None  # the card whose reason for the denial is being typed
+
+    def ask_reason(self, card):
+        """Take the reason for denying `card`."""
+        self.denying = card
+        self.usual_placeholder, self.placeholder = self.placeholder, REASON_PLACEHOLDER
         self.focus()
+
+    def end_reason(self):
+        self.denying = None
+        self.placeholder = self.usual_placeholder
 
     def recall(self, step):
         """Show the older (-1) or newer (1) line. False if there is none."""

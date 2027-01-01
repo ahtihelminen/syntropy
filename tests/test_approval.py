@@ -165,6 +165,24 @@ async def test_r_on_a_card_moves_to_the_prompt_box_which_asks_for_the_reason():
         assert not approval.answer.done()
 
 
+async def test_enter_denies_with_the_typed_reason_and_queues_no_prompt():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        box = app.query_one(PromptBox)
+        await pilot.press("r", *"/no", "enter")
+        await pilot.pause()
+        assert agent.answers == [(False, "/no")]
+        assert agent.prompts == ["go"]
+        assert "✗ denied Edit a.py" in transcript(app)
+        assert not app.query(ApprovalCard)
+        assert box.text == ""
+        assert str(box.placeholder) == "Ask, or type / for commands"
+        await pilot.press(*"next", "enter")
+        await pilot.pause()
+        assert agent.prompts == ["go", "next"]
+
+
 async def test_ctrl_o_reaches_a_waiting_card_from_the_prompt_box():
     approval, agent, app = await asking_app()
     async with app.run_test() as pilot:
