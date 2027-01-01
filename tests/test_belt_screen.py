@@ -38,7 +38,8 @@ async def open_belt(pilot):
 
 
 def screen_lines(app):
-    return [str(widget.render()) for widget in app.screen.query("Static")]
+    texts = (str(widget.render()) for widget in app.screen.query("Static"))
+    return [text for text in texts if text]
 
 
 async def test_belt_shows_the_breaker_and_each_projects_lanes_and_waiting_jobs():
@@ -157,6 +158,89 @@ async def test_up_and_down_do_nothing_on_a_belt_without_jobs():
         await open_belt(pilot)
         await pilot.press("down", "up")
         assert highlighted(app) == []
+
+
+JOB_VIEW = {
+    "job": {"stage": "review", "phase": "running", "last_error": None, "history": []},
+    "runs": [],
+}
+JOBS = [{"id": 231, "subject": "CON-150"}, {"id": 232, "subject": "CON-160"}]
+
+
+class BeltRunner:
+    """Answers conveyor's status, job list and job commands; jobs may be a failure instead."""
+
+    def __init__(self, jobs=JOBS, exit_code=0):
+        self.calls = []
+        self.jobs = (exit_code, json.dumps(jobs), "the daemon\nsaid [/no]")
+
+    async def __call__(self, args):
+        self.calls.append(args)
+        if args[1] == "jobs":
+            return self.jobs
+        printed = STATUS if args[1] == "status" else JOB_VIEW
+        return 0, json.dumps(printed), ""
+
+
+async def press_enter(pilot):
+    await pilot.press("enter")
+    await pilot.pause()
+    await pilot.pause()
+
+
+async def test_enter_opens_the_job_of_the_highlighted_subject_and_escape_comes_back():
+    runner = BeltRunner()
+    app = app_reading(runner)
+    async with app.run_test() as pilot:
+        await open_belt(pilot)
+        belt = app.screen
+        await pilot.press("down")
+        await press_enter(pilot)
+        assert runner.calls[1:] == [
+            ["conveyor", "jobs", "--json"],
+            ["conveyor", "job", "232", "--json"],
+        ]
+        assert "Job 232 · CON-160" in screen_lines(app)
+        await pilot.press("escape")
+        assert app.screen is belt
+        assert highlighted(app) == ["CON-160  parked  waits for you"]
+
+
+@pytest.mark.parametrize(
+    ("runner", "message"),
+    [
+        (
+            BeltRunner(exit_code=1),
+            "`conveyor jobs --json` exited with 1: the daemon said [/no]",
+        ),
+        (BeltRunner(jobs=[]), "The belt lists no job for CON-150."),
+    ],
+)
+async def test_a_job_that_cannot_be_opened_says_so_in_one_line_and_stays(runner, message):
+    app = app_reading(runner)
+    async with app.run_test() as pilot:
+        await open_belt(pilot)
+        belt = app.screen
+        before = screen_lines(app)
+        await press_enter(pilot)
+        assert app.screen is belt
+        notice = belt.query_one(".belt-notice")
+        assert str(notice.render()) == message
+        assert notice.region.height == 1
+        assert [text for text in screen_lines(app) if text != message] == before
+        await pilot.press("down")
+        assert str(notice.render()) == ""
+
+
+async def test_enter_does_nothing_on_a_belt_without_jobs():
+    runner = RecordingRunner(stdout=json.dumps({"belt": []}))
+    app = app_reading(runner)
+    async with app.run_test() as pilot:
+        await open_belt(pilot)
+        belt = app.screen
+        await press_enter(pilot)
+        assert app.screen is belt
+        assert len(runner.calls) == 1
 
 
 async def test_belt_runs_the_status_command_the_footer_is_told_to_run():

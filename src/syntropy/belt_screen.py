@@ -1,4 +1,4 @@
-"""The belt screen: the lanes and the waiting jobs. Escape goes back."""
+"""The belt screen: the lanes and the waiting jobs. Enter opens a job, escape goes back."""
 
 import json
 
@@ -8,6 +8,7 @@ from textual.screen import Screen
 from textual.widgets import Static
 
 from syntropy.client import ClientError
+from syntropy.job_screen import JobScreen
 
 KEYS = "esc back"
 
@@ -45,6 +46,7 @@ class BeltScreen(Screen):
         Binding("escape", "app.pop_screen", "back"),
         Binding("down", "move(1)", "next"),
         Binding("up", "move(-1)", "previous"),
+        Binding("enter", "open_job", "job"),
     ]
 
     def __init__(self, client):
@@ -54,6 +56,7 @@ class BeltScreen(Screen):
 
     def compose(self):
         yield VerticalScroll(id="belt-status")
+        yield Static(classes="belt-notice", markup=False)
         yield Static(KEYS, classes="key-hint", markup=False)
 
     def on_mount(self):
@@ -76,3 +79,25 @@ class BeltScreen(Screen):
         for position, row in enumerate(rows):
             row.set_class(position == self.cursor, "highlighted")
         rows[self.cursor].scroll_visible()
+        self.say("")
+
+    def action_open_job(self):
+        # A worker, so that escape still works while the command runs.
+        # Exclusive, so that a second press does not open a second job view.
+        for row in self.query(".highlighted"):
+            self.run_worker(self.open_job(row.name), exclusive=True)
+
+    async def open_job(self, key):
+        try:
+            number = await self.client.job_number(key)
+        except ClientError as error:
+            self.say(" ".join(str(error).split()))
+            return
+        if number is None:
+            self.say(f"The belt lists no job for {key}.")
+            return
+        self.say("")
+        self.app.push_screen(JobScreen(self.client, number, key))
+
+    def say(self, text):
+        self.query_one(".belt-notice", Static).update(text)

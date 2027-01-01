@@ -90,11 +90,10 @@ class ItemScreen(Screen):
 
     async def open_job(self):
         try:
-            jobs = await self.client.jobs()
+            number = await self.client.job_number(self.item.key)
         except ClientError as error:
             self.say(" ".join(str(error).split()))
             return
-        number = next((job["id"] for job in jobs if job["subject"] == self.item.key), None)
         if number is None:
             self.say(f"The belt lists no job for {self.item.key}.")
             return
