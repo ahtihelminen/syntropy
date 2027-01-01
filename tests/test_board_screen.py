@@ -1084,6 +1084,24 @@ async def test_escape_clears_the_find_text_and_a_second_escape_leaves_the_board(
         assert not isinstance(app.screen, BoardScreen)
 
 
+@pytest.mark.parametrize(
+    ("keys", "message"),
+    [([], "Nothing matches."), (["r"], "Nothing ready matches.")],
+    ids=["all", "ready"],
+)
+async def test_text_that_matches_nothing_says_so_in_one_line(keys, message):
+    app = app_with_items(*FINDABLE)
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await pilot.press(*keys)
+        await find(pilot, "outline of nothing")
+        assert board_texts(app, "#board > *") == [message]
+        assert app.screen.query_one(".board-message").region.height == 1
+        await pilot.press("escape")
+        await pilot.pause()
+        assert not app.screen.query(".board-message")
+
+
 def test_the_board_screen_holds_no_style_literals():
     source = (Path(syntropy.__file__).parent / "board_screen.py").read_text()
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:red|green|yellow|blue|magenta|cyan)\b", source)
