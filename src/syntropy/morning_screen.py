@@ -78,6 +78,7 @@ class MorningScreen(Screen):
         yield Static(BACK_KEY, classes="key-hint", markup=False)
 
     def on_mount(self):
+        self.app.morning.forget_deferred()  # once for each opening, not on a reload
         # A worker, so that escape still works while the command runs.
         self.run_worker(self.read_night())
 
@@ -94,7 +95,6 @@ class MorningScreen(Screen):
             waiting = [{"title": titles.get(card["key"], ""), **card} for card in night["waiting"]]
             inbox = [inbox_card(item) for item in items if item.status_role == "inbox"]
             self.waiting = waiting + inbox
-            self.app.morning.forget_deferred()
             self.position = next(self.undecided(range(len(self.waiting))), 0)
         await self.recompose()
         if self.night:

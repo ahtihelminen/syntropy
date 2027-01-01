@@ -193,6 +193,29 @@ async def test_u_reads_the_report_again_and_the_key_line_names_it():
         assert shown(app, "card-position") == "1 of 2"
 
 
+async def reload_queue(pilot):
+    await pilot.press("u")
+    await pilot.pause()
+
+
+async def test_u_keeps_each_choice_and_a_deferred_card_waits_until_the_queue_is_opened_again():
+    app = app_with(NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("enter", "s", "d")
+        await reload_queue(pilot)
+        assert shown(app, "still-to-decide") == "Queue clear."
+        places = []
+        await pilot.press("p", "p")
+        for _ in range(3):
+            places.append(shown(app, "card-position"))
+            await pilot.press("n")
+        assert places == ["1 of 3 · accepted", "2 of 3 · skipped", "3 of 3 · deferred"]
+        await reopen_morning(pilot)
+        assert shown(app, "card-position") == "3 of 3"
+        assert shown(app, "still-to-decide") == "1 still to decide"
+
+
 async def test_enter_s_and_d_mark_each_card_and_clear_the_queue():
     app = app_with(NIGHT)
     async with app.run_test() as pilot:
