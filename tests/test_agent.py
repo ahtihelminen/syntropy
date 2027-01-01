@@ -5,6 +5,7 @@ from claude_agent_sdk import (
     AssistantMessage,
     PermissionResultAllow,
     PermissionResultDeny,
+    ResultError,
     ResultMessage,
     StreamEvent,
     TextBlock,
@@ -546,6 +547,39 @@ async def test_after_forget_a_restart_does_not_say_it_continues(clients, tmp_pat
     app = SyntropyApp(restarted)
     async with app.run_test():
         assert not app.query(".line.notice")
+
+
+async def test_a_reply_after_forget_is_resumed_on_the_next_start(clients, tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    agent = ClaudeAgent("/project", operator=True)
+    await agent.forget()
+    await anext_all(agent)
+    restarted = ClaudeAgent("/project", operator=True)
+    assert restarted.client.options.resume == "session-1"
+    assert not restarted.client.options.continue_conversation
+    assert restarted.continues_conversation
+
+
+def test_an_operator_who_never_used_new_continues_the_last_conversation(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    agent = ClaudeAgent("/project", operator=True)
+    assert agent.client.options.resume is None
+    assert agent.client.options.continue_conversation
+    assert agent.continues_conversation
+
+
+async def test_a_conversation_found_gone_leaves_no_session_file(clients, tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    session_file("/project").parent.mkdir(parents=True)
+    session_file("/project").write_text("gone")
+    agent = ClaudeAgent("/project", operator=True)
+
+    async def find_it_gone():
+        raise ResultError("No conversation found with session ID: gone", exit_code=1)
+
+    clients[0].connect = find_it_gone
+    assert await agent.connect()
+    assert not session_file("/project").exists()
 
 
 async def test_a_failed_client_is_disconnected_when_no_other_ask_follows(clients):
