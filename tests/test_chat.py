@@ -988,3 +988,17 @@ async def test_a_command_both_have_is_listed_once_as_syntropys():
         assert suggested(app) == ["clear", "close", "copy", "compact"]
         row = str(app.query_one("#suggestions").get_option_at_index(0).prompt)
         assert row.endswith("Clear the conversation on screen.")
+
+
+async def test_tab_completes_an_agent_command_and_enter_passes_that_line_to_the_agent():
+    offered = {"conveyor:carry-all": "Carry every item.", "conveyor:carry": "Carry an item."}
+    agent = HasCommands(**offered)
+    app = SyntropyApp(agent)
+    async with app.run_test() as pilot:
+        box = app.query_one("PromptBox")
+        await send(pilot, "hi")
+        await pilot.press(*"/conv", "down", "tab")
+        assert box.text == "/conveyor:carry"
+        await send(pilot, "")
+        assert agent.prompts == ["hi", "/conveyor:carry"]
+        assert transcript(app)[-1] == "> /conveyor:carry"

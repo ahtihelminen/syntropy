@@ -305,7 +305,8 @@ class SyntropyApp(App):
         suggestions.clear_options()
         suggestions.add_options(Option(Text(rows[name]), id=name) for name in names)
         suggestions.display = line.startswith("/") and bool(names)
-        suggestions.highlighted = 0 if names else None
+        typed = line.removeprefix("/")  # a whole name is highlighted over a longer one
+        suggestions.highlighted = names.index(typed) if typed in names else 0 if names else None
 
     def check_action(self, action, parameters):
         if action in ("move_highlight", "complete"):
