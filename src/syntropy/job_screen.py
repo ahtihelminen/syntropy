@@ -54,11 +54,13 @@ class JobScreen(Screen):
         self.client = client
         self.number = number
         self.key = key
+        self.listed = False  # until a read succeeds
 
     def compose(self):
         with VerticalScroll(id="job"):
             yield line(f"Job {self.number} · {self.key}", "job-title")
             yield line(READING, "job-message")
+        yield Static(classes="job-notice", markup=False)
         yield Static(KEYS, classes="key-hint", markup=False)
 
     def on_mount(self):
@@ -76,8 +78,18 @@ class JobScreen(Screen):
     async def read_job(self):
         try:
             widgets = job_lines(await self.client.job(self.number))
+            self.listed = True
+            self.say("")
         except ClientError as error:
-            widgets = [line(" ".join(str(error).split()), "job-message")]
+            one_line = " ".join(str(error).split())
+            # What an earlier read listed stays.
+            if self.listed:
+                self.say(one_line)
+                return
+            widgets = [line(one_line, "job-message")]
         view = self.query_one("#job")
         await view.remove_children(view.children[1:])  # all but the title
         await view.mount_all(widgets)
+
+    def say(self, text):
+        self.query_one(".job-notice", Static).update(text)
