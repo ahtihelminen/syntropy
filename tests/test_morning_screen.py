@@ -70,7 +70,7 @@ async def test_morning_shows_the_first_card_of_the_night():
             "1 of 3",
             "3 still to decide",
             "4 merged · 0 in the inbox",
-            "enter accept · s skip · d defer · n/p move · o job · esc back",
+            "enter accept · s skip · d defer · t say · n/p move · o job · esc back",
         ]
 
 
@@ -155,8 +155,20 @@ async def test_the_screen_names_the_card_keys_when_a_card_is_shown():
     async with app.run_test() as pilot:
         await open_morning(pilot)
         hint = app.screen.query_one(".key-hint")
-        assert str(hint.render()) == "enter accept · s skip · d defer · n/p move · o job · esc back"
+        keys = "enter accept · s skip · d defer · t say · n/p move · o job · esc back"
+        assert str(hint.render()) == keys
         assert app.screen.region.contains_region(hint.region) and hint.region.area
+
+
+async def test_the_key_line_names_t_and_wraps_rather_than_cut_the_longest_line():
+    app = app_with(NIGHT, [issue("CON-380", "Keep the log", None)])
+    async with app.run_test(size=(80, 24)) as pilot:
+        await open_morning(pilot)
+        hint = app.screen.query_one(".key-hint")
+        keys = "enter accept · s skip · d defer · t say · n/p move · o job · v view · esc back"
+        assert str(hint.render()) == keys
+        assert hint.region.height == 2
+        assert app.screen.region.contains_region(hint.region)
 
 
 async def test_enter_s_and_d_mark_each_card_and_clear_the_queue():
@@ -791,7 +803,7 @@ async def test_a_card_without_a_job_offers_no_o():
         hint = app.screen.query_one(".key-hint")
         await pilot.press("n", "n", "n")
         assert shown(app, "card-position") == "4 of 5"
-        keys = "enter accept · s skip · d defer · n/p move · v view · esc back"
+        keys = "enter accept · s skip · d defer · t say · n/p move · v view · esc back"
         assert str(hint.render()) == keys
         assert "o" not in app.screen.active_bindings
         calls = len(runner.calls)
@@ -799,7 +811,8 @@ async def test_a_card_without_a_job_offers_no_o():
         assert isinstance(app.screen, MorningScreen)
         assert len(runner.calls) == calls
         await pilot.press("p")
-        assert str(hint.render()) == "enter accept · s skip · d defer · n/p move · o job · esc back"
+        keys = "enter accept · s skip · d defer · t say · n/p move · o job · esc back"
+        assert str(hint.render()) == keys
         assert "o" in app.screen.active_bindings
 
 
@@ -1057,13 +1070,14 @@ async def test_a_card_whose_key_is_not_in_the_items_offers_no_v():
     async with app.run_test() as pilot:
         await open_morning(pilot)
         hint = app.screen.query_one(".key-hint")
-        assert str(hint.render()) == "enter accept · s skip · d defer · n/p move · o job · esc back"
+        keys = "enter accept · s skip · d defer · t say · n/p move · o job · esc back"
+        assert str(hint.render()) == keys
         assert "v" not in app.screen.active_bindings
         await view_item(pilot)
         assert isinstance(app.screen, MorningScreen)
         await pilot.press("n")
         assert str(hint.render()) == (
-            "enter accept · s skip · d defer · n/p move · o job · v view · esc back"
+            "enter accept · s skip · d defer · t say · n/p move · o job · v view · esc back"
         )
         assert "v" in app.screen.active_bindings
 
