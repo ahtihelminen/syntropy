@@ -11,7 +11,8 @@ from syntropy.lines import chat_line
 from syntropy.prompt_box import PromptBox
 
 PREVIEW_LINES = 8
-ANSWER_HINT = "y allow · n deny"
+ANSWER_HINT = "y allow · n deny · r deny with reason"
+REASON_HINT = "enter send the reason · esc back to the card"
 SHOW_ALL_HINT = "e every line"
 DENIED = "The person denied this change."
 
@@ -86,6 +87,8 @@ class ApprovalCard(Widget, can_focus=True):
         yield self.hint
 
     def hint_text(self, focused):
+        if self.app.denying is self:
+            return REASON_HINT
         keys = f"{SHOW_ALL_HINT} · {ANSWER_HINT}" if self.cut else ANSWER_HINT
         return keys if focused else f"ctrl+o to answer · {keys}"
 

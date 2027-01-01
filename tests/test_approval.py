@@ -204,14 +204,27 @@ async def test_n_still_denies_at_once():
         assert not app.query(ApprovalCard)
 
 
+async def test_the_hint_names_r_and_while_the_reason_is_typed_says_how_to_send_and_go_back():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        assert "r deny with reason" in hint(app)
+        await pilot.press("r", *"no")
+        await pilot.pause()
+        assert hint(app) == "enter send the reason · esc back to the card"
+        await pilot.press("escape")
+        await pilot.pause()
+        assert hint(app) == "y allow · n deny · r deny with reason"
+
+
 async def test_ctrl_o_reaches_a_waiting_card_from_the_prompt_box():
     approval, agent, app = await asking_app()
     async with app.run_test() as pilot:
         await ask_while_typing(pilot, app)
-        assert hint(app) == "ctrl+o to answer · y allow · n deny"
+        assert hint(app) == "ctrl+o to answer · y allow · n deny · r deny with reason"
         await pilot.press("ctrl+o")
         assert isinstance(app.focused, ApprovalCard)
-        assert hint(app) == "y allow · n deny"
+        assert hint(app) == "y allow · n deny · r deny with reason"
         await pilot.press("y")
         await pilot.pause()
         assert agent.answers == [(True, "")]
@@ -225,7 +238,7 @@ async def test_a_card_left_for_the_prompt_box_names_the_key_again():
         await ask(pilot)
         app.query_one(PromptBox).focus()
         await pilot.pause()
-        assert hint(app) == "ctrl+o to answer · y allow · n deny"
+        assert hint(app) == "ctrl+o to answer · y allow · n deny · r deny with reason"
 
 
 async def test_ctrl_o_on_another_screen_does_not_reach_a_hidden_card():
@@ -455,7 +468,7 @@ async def test_the_key_hint_is_its_own_line_below_the_preview():
     async with app.run_test() as pilot:
         await ask(pilot)
         assert str(app.query_one(".card-title").render()) == "Edit"
-        assert str(app.query_one(".card-hint").render()) == "y allow · n deny"
+        assert str(app.query_one(".card-hint").render()) == "y allow · n deny · r deny with reason"
 
 
 LONG_EDIT = {"file_path": "a.py", "old_string": "a\nb\nc\nd\ne", "new_string": "f\ng\nh\ni\nj"}
@@ -475,13 +488,13 @@ async def test_e_on_a_focused_card_shows_every_line_and_the_hint_drops_the_key()
     async with app.run_test() as pilot:
         await ask(pilot)
         assert card_lines(app)[-1] == "… 3 more lines"
-        assert hint(app) == "e every line · y allow · n deny"
+        assert hint(app) == "e every line · y allow · n deny · r deny with reason"
         await pilot.press("e")
         await pilot.pause()
         assert card_lines(app) == EVERY_LINE
         assert len(app.query(".card-line.removed")) == 5
         assert len(app.query(".card-line.added")) == 5
-        assert hint(app) == "y allow · n deny"
+        assert hint(app) == "y allow · n deny · r deny with reason"
         assert isinstance(app.focused, ApprovalCard)
 
 
@@ -491,14 +504,15 @@ async def test_the_hint_of_a_cut_card_left_for_the_prompt_box_names_every_key():
         await ask(pilot)
         app.query_one(PromptBox).focus()
         await pilot.pause()
-        assert hint(app) == "ctrl+o to answer · e every line · y allow · n deny"
+        keys = "e every line · y allow · n deny · r deny with reason"
+        assert hint(app) == f"ctrl+o to answer · {keys}"
         await pilot.press("e")
         assert app.query_one(PromptBox).text == "e"
         assert card_lines(app)[-1] == "… 3 more lines"
         await pilot.press("ctrl+o", "e")
         app.query_one(PromptBox).focus()
         await pilot.pause()
-        assert hint(app) == "ctrl+o to answer · y allow · n deny"
+        assert hint(app) == "ctrl+o to answer · y allow · n deny · r deny with reason"
 
 
 async def test_escape_denies_a_pending_approval_and_removes_the_card():
