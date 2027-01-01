@@ -266,6 +266,7 @@ class SyntropyApp(App):
         session.deny_pending_approvals()
         session.worker.cancel()
         self.sessions.remove(session)
+        self.save_tabs()
         await self.query_one("#tabs").children[-1].remove()
         await session.log.remove()
         self.sync_busy()  # the closed tab may have been the only one running
