@@ -94,6 +94,7 @@ class ApprovalCard(Widget, can_focus=True):
             self.focus()
 
     def on_focus(self):
+        self.app.end_reason()
         self.hint.update(self.hint_text(focused=True))
 
     def on_blur(self):
