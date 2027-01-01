@@ -356,7 +356,15 @@ class SyntropyApp(App):
         await self.active.interrupt()
 
     async def action_stop_or_quit(self):
-        """Like Claude Code: ctrl+c stops a running turn, and two presses within the window quit."""
+        """Like Claude Code: ctrl+c stops a running turn, and two presses within the window quit.
+
+        With text selected in the chat it only copies that.
+        """
+        on_chat = len(self.screen_stack) == 1
+        selected = self.screen.get_selected_text() if on_chat else None
+        if selected is not None:
+            self.copy_to_clipboard(selected)
+            return
         now = self.clock()
         pair = self.last_ctrl_c is not None and now - self.last_ctrl_c <= QUIT_WINDOW
         self.last_ctrl_c = now
