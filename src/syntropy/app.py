@@ -199,9 +199,14 @@ class SyntropyApp(App):
             if session.name == key:
                 self.switch_to(index)
                 return
-        session = await self.add_session(self.new_agent(item=key), key)
+        session = await self.add_item_tab(key)
         self.switch_to(self.sessions.index(session))
         self.save_tabs()
+        session.prompts.put_nowait(None)  # connect now: to check the old one, or to send the carry
+
+    async def add_item_tab(self, key):
+        """A tab for the item, which sends nothing and connects nothing until it is asked to."""
+        session = await self.add_session(self.new_agent(item=key), key)
         session.carry = f"/conveyor:carry {key}"
         session.show_history()
         if session.agent.continues_conversation:
@@ -209,7 +214,7 @@ class SyntropyApp(App):
             session.unchecked = True
         else:
             session.carry_due = True
-        session.prompts.put_nowait(None)  # connect now: to check the old one, or to send the carry
+        return session
 
     def save_tabs(self):
         self.tab_memory.save([session.name for session in self.sessions[1:]])  # not the operator
@@ -286,8 +291,7 @@ class SyntropyApp(App):
             self.belt_timer = self.set_interval(self.belt_interval, self.tick_belt)
             self.run_worker(self.tick_belt())
         for key in self.tab_memory.read():
-            await self.open_item(key)
-        self.switch_to(0)
+            await self.add_item_tab(key)
 
     def on_screen_change(self, screen):
         if len(self.screen_stack) == 1:  # back on the chat, where the card itself shows

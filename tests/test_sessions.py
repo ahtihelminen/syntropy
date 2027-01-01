@@ -1255,6 +1255,42 @@ async def test_a_closed_tab_does_not_come_back_after_a_restart(tmp_path, monkeyp
         assert open_tabs(app) == ["operator", "CON-2"]
 
 
+async def test_reopening_sends_nothing_until_the_person_does_and_then_carry_goes_first(
+    tmp_path, monkeypatch
+):
+    await run_and_quit(monkeypatch, tmp_path, "CON-1", "CON-2")
+    session_file(Path.cwd(), "CON-2").unlink()  # CON-1 keeps its conversation
+    app = app_started_with(monkeypatch, tmp_path)
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        kept, unkept = (session.agent for session in app.sessions[1:])
+        for agent in (kept, unkept):
+            assert not agent.client.connected
+            assert agent.client.queries == []
+        assert [session.prompts.qsize() for session in app.sessions[1:]] == [0, 0]
+        await pilot.press("alt+2")
+        await type_line(pilot, "hello")
+        assert kept.client.queries == ["hello"]
+        assert unkept.client.queries == []
+        await pilot.press("alt+3")
+        await type_line(pilot, "hi")
+        assert unkept.client.queries == ["/conveyor:carry CON-2", "hi"]
+
+
+async def test_a_reopened_tab_whose_conversation_is_gone_sends_carry_ahead_of_the_first_prompt(
+    tmp_path, monkeypatch
+):
+    await run_and_quit(monkeypatch, tmp_path, "CON-1")
+    session_file(Path.cwd(), "CON-1").write_text("gone")
+    app = app_started_with(monkeypatch, tmp_path)
+    monkeypatch.setattr("syntropy.agent.ClaudeSDKClient", ForgetfulClient)
+    async with app.run_test() as pilot:
+        await pilot.press("alt+2")
+        await type_line(pilot, "hello")
+        assert app.active.agent.client.queries == ["/conveyor:carry CON-1", "hello"]
+        assert GONE_NOTICE in transcript(app)
+
+
 def working_line(app):
     return str(app.query_one("#working").render())
 
