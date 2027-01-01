@@ -4,7 +4,7 @@ from collections import Counter
 
 from textual.binding import Binding
 from textual.widget import Widget
-from textual.widgets import Static
+from textual.widgets import Input, Static
 
 from syntropy.agent import QUESTION_TOOL, Approval
 from syntropy.lines import chat_line
@@ -66,7 +66,7 @@ def card_line(line):
 class ApprovalCard(Widget, can_focus=True):
     BINDINGS = [
         Binding("y", "decide(True)", "allow"),
-        Binding("n", "decide(False)", "deny"),
+        Binding("n", "ask_reason", "deny"),
         Binding("e", "show_all", "every line"),
     ]
 
@@ -80,6 +80,9 @@ class ApprovalCard(Widget, can_focus=True):
         yield Static(self.approval.tool, markup=False, classes="card-title")
         lines = preview(self.approval.tool, self.approval.tool_input) or [self.approval.summary]
         yield from map(card_line, lines)
+        self.reason = Input(placeholder="Reason · enter denies", compact=True)
+        self.reason.display = False
+        yield self.reason
         self.hint = Static(self.hint_text(focused=False), classes="card-hint")
         yield self.hint
 
@@ -102,18 +105,26 @@ class ApprovalCard(Widget, can_focus=True):
             return
         self.cut = False
         self.query(".card-line").remove()
-        self.mount_all(map(card_line, every_line(self.approval.tool_input)), before=self.hint)
+        self.mount_all(map(card_line, every_line(self.approval.tool_input)), before=self.reason)
         self.hint.update(self.hint_text(focused=True))
 
-    def action_decide(self, allowed):
+    def action_ask_reason(self):
+        self.hint.display = False  # it names the card's keys, which the field takes as text
+        self.reason.display = True
+        self.screen.set_focus(self.reason)  # at once, so that the next key is typed
+
+    def on_input_submitted(self, submitted):
+        self.action_decide(False, submitted.value.strip())
+
+    def action_decide(self, allowed, reason=""):
         if allowed:
             self.approval.allow()
         else:
-            self.approval.deny("The person denied this change.")
+            self.approval.deny(reason or "The person denied this change.")
         verdict = "✓ allowed" if allowed else "✗ denied"
         record = f"{verdict} {self.approval.tool} {self.summary}"
         self.show_record(allowed, chat_line("decision", record))
-        had_focus = self.has_focus
+        had_focus = self.has_focus_within
         self.remove()
         if had_focus:
             self.app.query_one(PromptBox).focus()

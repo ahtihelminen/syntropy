@@ -4,6 +4,7 @@ from test_agent import questioning_agent
 from test_chat import ScriptedAgent, transcript
 from test_morning_screen import NIGHT, NightRunner
 from textual.screen import Screen
+from textual.widgets import Input
 from textual.widgets._toast import Toast
 
 from syntropy.agent import Approval, Say
@@ -103,14 +104,30 @@ async def test_an_approval_card_is_shown_and_y_allows():
         assert not app.query(ApprovalCard)
 
 
-async def test_n_denies_and_the_card_becomes_a_denied_line():
+async def test_n_then_enter_on_an_empty_field_denies_as_before():
     approval, agent, app = await asking_app()
     async with app.run_test() as pilot:
         await ask(pilot)
         await pilot.press("n")
         await pilot.pause()
-        assert agent.answers[0][0] is False
+        assert app.focused is app.query_one(ApprovalCard).query_one(Input)
+        assert app.focused.size.height == 1
+        assert agent.answers == []
+        await pilot.press("enter")
+        await pilot.pause()
+        assert agent.answers == [(False, "The person denied this change.")]
         assert "✗ denied Edit a.py" in transcript(app)
+        assert not app.query(ApprovalCard)
+        assert isinstance(app.focused, PromptBox)
+
+
+async def test_enter_in_the_field_denies_with_the_typed_reason():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        await pilot.press("n", *"no", "enter")
+        await pilot.pause()
+        assert agent.answers == [(False, "no")]
         assert not app.query(ApprovalCard)
 
 
@@ -328,6 +345,8 @@ async def test_the_input_regains_focus_after_the_answer(key):
         await ask(pilot)
         assert isinstance(app.focused, ApprovalCard)
         await pilot.press(key)
+        if key == "n":
+            await pilot.press("enter")
         await pilot.pause()
         assert isinstance(app.focused, PromptBox)
 
