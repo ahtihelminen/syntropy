@@ -11,6 +11,7 @@ import syntropy
 from syntropy.app import SyntropyApp
 from syntropy.board_screen import BoardScreen
 from syntropy.client import Client, ClientError, FakeClient
+from syntropy.job_screen import JobScreen
 
 FIXTURE = (Path(__file__).parent / "fixtures" / "items.json").read_text()
 
@@ -1235,6 +1236,65 @@ async def test_v_says_no_project_with_one_or_none_named(project):
         await view_item(pilot)
         assert board_texts(app, ".item-line")[0] == "Status: Open"
         assert len(board_texts(app, ".item-line")) == 5
+
+
+JOB_LIST = [{"id": 230, "subject": "AB-2"}, {"id": 231, "subject": "AB-1"}]
+JOB_VIEW = {
+    "job": {"stage": "implement", "phase": "running", "last_error": None, "history": []},
+    "runs": [],
+}
+
+
+LISTED = (0, json.dumps(JOB_LIST), "")
+
+
+def app_with_a_belt(*entries, jobs=LISTED):
+    """An app on these items; `jobs` is what the command that lists the jobs gives back."""
+    items = [{"title": "t", "status": "Open", "group": "", **entry} for entry in entries]
+
+    async def runner(args):
+        if args[1] == "issues":
+            return 0, json.dumps(items), ""
+        if args[1] == "jobs":
+            return jobs
+        return 0, json.dumps(JOB_VIEW), ""
+
+    return SyntropyApp(ScriptedAgent(), client=Client(runner=runner, environ={}))
+
+
+async def press_o(pilot):
+    await pilot.press("o")
+    await pilot.pause()
+    await pilot.pause()
+
+
+async def test_o_in_the_view_of_a_held_item_opens_the_job_of_its_key():
+    app = app_with_a_belt({"key": "AB-1", "held": True})
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await view_item(pilot)
+        view = app.screen
+        hint = str(view.query_one(".key-hint").render())
+        assert hint == "enter start · o job · esc back"
+        await press_o(pilot)
+        assert isinstance(app.screen, JobScreen)
+        assert board_texts(app, ".job-title") == ["Job 231 · AB-1"]
+        assert "Phase: running" in board_texts(app, ".job-line")
+        await pilot.press("escape")
+        await pilot.pause()
+        assert app.screen is view
+
+
+@pytest.mark.parametrize("flag", ["agent", "epic", "ready"])
+async def test_the_view_of_an_item_the_belt_does_not_hold_offers_no_o(flag):
+    app = app_with_a_belt({"key": "AB-1", flag: True})
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await view_item(pilot)
+        view = app.screen
+        assert str(view.query_one(".key-hint").render()) == "enter start · esc back"
+        await press_o(pilot)
+        assert app.screen is view
 
 
 def test_the_board_screen_holds_no_style_literals():

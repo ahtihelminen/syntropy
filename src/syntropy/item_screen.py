@@ -1,6 +1,6 @@
 """The item view: one open item, read only. Escape goes back.
 
-Where the caller can start the item, enter asks to.
+Where the caller can start the item, enter asks to. On an item the belt holds, o opens its job.
 """
 
 from textual.binding import Binding
@@ -9,9 +9,11 @@ from textual.screen import Screen
 from textual.widgets import Static
 
 from syntropy import board
+from syntropy.job_screen import JobScreen
 
+START_KEY = "enter start"
+JOB_KEY = "o job"
 BACK_KEY = "esc back"
-KEYS = f"enter start · {BACK_KEY}"
 EXCERPT_LENGTH = 300  # conveyor cuts the body here, so an excerpt this long has more to it
 
 
@@ -53,10 +55,12 @@ class ItemScreen(Screen):
     BINDINGS = [
         Binding("escape", "app.pop_screen", "back"),
         Binding("enter", "start", "start"),
+        Binding("o", "open_job", "job"),
     ]
 
-    def __init__(self, item, items, can_start=True):
+    def __init__(self, client, item, items, can_start=True):
         super().__init__()
+        self.client = client
         self.item = item
         self.items = items
         self.can_start = can_start
@@ -65,10 +69,24 @@ class ItemScreen(Screen):
         with VerticalScroll(id="item"):
             yield from item_lines(self.item, self.items)
         yield line("", "item-notice")
-        yield Static(KEYS if self.can_start else BACK_KEY, classes="key-hint", markup=False)
+        start_keys = [START_KEY] if self.can_start else []
+        job_keys = [JOB_KEY] if self.item.held else []
+        keys = " · ".join([*start_keys, *job_keys, BACK_KEY])
+        yield Static(keys, classes="key-hint", markup=False)
 
     def check_action(self, action, parameters):
+        if action == "open_job":
+            return self.item.held
         return self.can_start or action != "start"
+
+    def action_open_job(self):
+        # A worker, so that escape still works while the command runs.
+        self.run_worker(self.open_job())
+
+    async def open_job(self):
+        jobs = await self.client.jobs()
+        number = next(job["id"] for job in jobs if job["subject"] == self.item.key)
+        self.app.push_screen(JobScreen(self.client, number, self.item.key))
 
     def action_start(self):
         if self.item.refusal:

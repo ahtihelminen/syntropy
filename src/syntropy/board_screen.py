@@ -191,7 +191,7 @@ class BoardScreen(Screen):
         if not item:
             return
         # The view dismisses itself to start the item; escape pops it and calls nothing.
-        self.app.push_screen(ItemScreen(item, self.items), lambda _: self.start(item))
+        self.app.push_screen(ItemScreen(self.client, item, self.items), lambda _: self.start(item))
 
     def action_find(self):
         field = self.query_one("#find", Input)
