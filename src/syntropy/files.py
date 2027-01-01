@@ -12,7 +12,7 @@ def partial_path(text_before, text_after):
 
 
 def project_files(folder):
-    """The files under `folder`, as git sees them. None outside a repository."""
-    listing = ["git", "-C", folder, "ls-files", "-z", "--cached", "--others"]
+    """The files under `folder` that git does not ignore. None outside a repository."""
+    listing = ["git", "-C", folder, "ls-files", "-z", "--cached", "--others", "--exclude-standard"]
     result = subprocess.run(listing, capture_output=True, text=True)
     return sorted(path for path in set(result.stdout.split("\0")) if Path(folder, path).is_file())
