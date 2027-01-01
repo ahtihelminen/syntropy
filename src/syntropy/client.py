@@ -30,6 +30,8 @@ STATUS_ENV_VAR = "SYNTROPY_STATUS_COMMAND"
 # The job number and --json follow, also after a replacement.
 JOB_COMMAND = ["conveyor", "job"]
 JOB_ENV_VAR = "SYNTROPY_JOB_COMMAND"
+JOBS_COMMAND = ["conveyor", "jobs", "--json"]
+JOBS_ENV_VAR = "SYNTROPY_JOBS_COMMAND"
 
 
 class ClientError(Exception):
@@ -98,6 +100,18 @@ def parse_job(text):
     return view
 
 
+def parse_jobs(text):
+    jobs = json.loads(text)
+    if not isinstance(jobs, list):
+        raise TypeError("the jobs are not a list")
+    for job in jobs:
+        if type(job["id"]) is not int:
+            raise TypeError("id of a job is not a number")
+        if not isinstance(job["subject"], str):
+            raise TypeError("subject of a job is not text")
+    return jobs
+
+
 class Client:
     def __init__(self, runner=run_command, environ=os.environ):
         self.runner = runner
@@ -124,6 +138,10 @@ class Client:
     async def job(self, number):
         args = [*self.command(JOB_ENV_VAR, JOB_COMMAND), str(number), "--json"]
         return await self.read(args, parse_job, "a job")
+
+    async def jobs(self):
+        args = self.command(JOBS_ENV_VAR, JOBS_COMMAND)
+        return await self.read(args, parse_jobs, "a job list")
 
     async def status(self, parse):
         args = self.command(STATUS_ENV_VAR, STATUS_COMMAND)
