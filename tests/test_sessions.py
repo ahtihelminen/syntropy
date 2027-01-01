@@ -1217,6 +1217,32 @@ async def test_a_closed_items_history_is_there_when_it_is_opened_again():
         assert app.query_one(PromptBox).text == "hello"
 
 
+async def run_and_quit(monkeypatch, tmp_path, *keys):
+    """A run of syntropy that opens these items and is then quit."""
+    app = app_started_with(monkeypatch, tmp_path)
+    async with app.run_test() as pilot:
+        for key in keys:
+            await open_item(app, pilot, key)
+
+
+def open_tabs(app):
+    return [session.name for session in app.sessions]
+
+
+async def test_after_a_restart_the_item_tabs_are_back_in_order_and_the_operator_is_active(
+    tmp_path, monkeypatch
+):
+    await run_and_quit(monkeypatch, tmp_path, "CON-2", "CON-1")
+    app = app_started_with(monkeypatch, tmp_path)
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        assert open_tabs(app) == ["operator", "CON-2", "CON-1"]
+        assert app.active is app.operator
+        assert [session.log.display for session in app.sessions] == [True, False, False]
+        assert app.query_one("#tabs").children[0].has_class("active")
+        assert app.query_one(PromptBox).has_focus
+
+
 def working_line(app):
     return str(app.query_one("#working").render())
 

@@ -25,6 +25,7 @@ from syntropy.morning_memory import MorningMemory
 from syntropy.prompt_box import PromptBox
 from syntropy.session import Session
 from syntropy.status_bar import StatusBar, mode_hint
+from syntropy.tab_memory import TabMemory
 from syntropy.watch import DOWN_NOTICE, DOWN_TEXT, START, UP_NOTICE, next_state
 
 QUIT_WINDOW = 2.0
@@ -83,6 +84,7 @@ class SyntropyApp(App):
         self.belt_state = START
         self.client = client or Client()
         self.morning = MorningMemory(Path.cwd())
+        self.tab_memory = TabMemory(Path.cwd())
         self.board_place = BoardPlace()
         self.files = None  # the project's files, while an `@` word is being typed
         self.partial = None  # what follows the `@` of the word at the cursor
@@ -199,6 +201,7 @@ class SyntropyApp(App):
                 return
         session = await self.add_session(self.new_agent(item=key), key)
         self.switch_to(self.sessions.index(session))
+        self.save_tabs()
         session.carry = f"/conveyor:carry {key}"
         session.show_history()
         if session.agent.continues_conversation:
@@ -207,6 +210,9 @@ class SyntropyApp(App):
         else:
             session.carry_due = True
         session.prompts.put_nowait(None)  # connect now: to check the old one, or to send the carry
+
+    def save_tabs(self):
+        self.tab_memory.save([session.name for session in self.sessions[1:]])  # not the operator
 
     def switch_to(self, index):
         if not 0 <= index < len(self.sessions):
@@ -266,7 +272,7 @@ class SyntropyApp(App):
         await session.agent.disconnect()
         return True
 
-    def on_mount(self):
+    async def on_mount(self):
         self.operator.show_history()
         if self.agent.continues_conversation:
             notice = "continuing the last conversation (start fresh with --new)"
@@ -278,6 +284,9 @@ class SyntropyApp(App):
         if self.belt:
             self.belt_timer = self.set_interval(self.belt_interval, self.tick_belt)
             self.run_worker(self.tick_belt())
+        for key in self.tab_memory.read():
+            await self.open_item(key)
+        self.switch_to(0)
 
     def on_screen_change(self, screen):
         if len(self.screen_stack) == 1:  # back on the chat, where the card itself shows
