@@ -204,7 +204,7 @@ class Session:
                             break  # the agent has not sent the prompt yet
                     case Say(text):
                         self.show(Markdown(text, classes="line agent"))
-                    case Failed(reason):
+                    case Failed(reason) if not self.stopped:  # a stop is not an error
                         self.show(chat_line("error", f"! the turn ended in an error: {reason}"))
                     case UseTool(name, summary, subagent):
                         if not subagent:
