@@ -229,6 +229,20 @@ async def test_u_stays_on_the_card_on_screen_when_it_is_still_listed():
         assert shown(app, "card-position") == "3 of 3"
 
 
+async def test_a_failing_reload_keeps_the_queue_and_says_the_error():
+    runner = NightRunner(NIGHT)
+    app = app_reading(runner)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        before = screen_text(app)
+        del runner.outputs["report"]
+        await reload_queue(pilot)
+        assert screen_text(app) == before
+        [said] = app._notifications
+        assert said.message == "`conveyor report --since 24h --json` exited with 1: no reply"
+        assert not said.markup
+
+
 async def test_enter_s_and_d_mark_each_card_and_clear_the_queue():
     app = app_with(NIGHT)
     async with app.run_test() as pilot:

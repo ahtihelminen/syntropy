@@ -88,6 +88,9 @@ class MorningScreen(Screen):
             items = await self.client.items()
         except ClientError as error:
             self.message = " ".join(str(error).split())
+            if self.night:  # a reload that failed: the queue read before stays on screen
+                self.app.notify(self.message, severity="error", markup=False)
+                return
         else:
             on_screen = card_id(self.waiting[self.position]) if self.waiting else None
             self.night = night
