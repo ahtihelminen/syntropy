@@ -1,3 +1,4 @@
+import asyncio
 import json
 
 import pytest
@@ -327,6 +328,62 @@ async def test_a_reload_keeps_the_highlight_on_the_same_item():
         assert highlighted(app) == ["CON-2  parked  waits for you"]
         await pilot.press("up")
         assert highlighted(app) == ["CON-1  parked  waits for you"]
+
+
+def notice(app):
+    return str(app.screen.query_one(".belt-notice").render())
+
+
+async def test_a_failed_reload_keeps_the_rows_and_says_why_until_one_succeeds():
+    status = waiting_status("CON-1")
+    app = app_reading(ReloadRunner(status, "the daemon\nsaid [/no]", status))
+    async with app.run_test() as pilot:
+        await open_belt(pilot)
+        before = screen_lines(app)
+        await reload(pilot)
+        error = "`conveyor status --json` exited with 1: the daemon said [/no]"
+        assert notice(app) == error
+        assert [text for text in screen_lines(app) if text != error] == before
+        await reload(pilot)
+        assert screen_lines(app) == before
+
+
+async def test_a_reload_after_a_failed_first_read_replaces_the_error():
+    app = app_reading(ReloadRunner("first", "second", waiting_status()))
+    async with app.run_test() as pilot:
+        await open_belt(pilot)
+        await reload(pilot)
+        message = "`conveyor status --json` exited with 1: second"
+        assert screen_lines(app) == [message, "↑/↓ move · enter job · u reload · esc back"]
+        await reload(pilot)
+        assert screen_lines(app)[:-1] == ["syntropy", "0 free"]
+
+
+class GatedRunner(ReloadRunner):
+    """Holds each status command until the gate is open."""
+
+    def __init__(self, *answers):
+        super().__init__(*answers)
+        self.gate = asyncio.Event()
+        self.gate.set()
+
+    async def __call__(self, args):
+        await self.gate.wait()
+        return await super().__call__(args)
+
+
+async def test_a_second_press_while_reading_does_not_list_the_rows_twice():
+    runner = GatedRunner(STATUS, waiting_status("CON-1"), waiting_status("CON-2"))
+    app = app_reading(runner)
+    async with app.run_test() as pilot:
+        await open_belt(pilot)
+        runner.gate.clear()
+        await pilot.press("u", "u")
+        runner.gate.set()
+        await pilot.pause()
+        await pilot.pause()
+        assert len(runner.calls) == 2
+        assert screen_lines(app)[:-1] == ["syntropy", "0 free", "CON-1  parked  waits for you"]
 
 
 async def test_belt_runs_the_status_command_the_footer_is_told_to_run():

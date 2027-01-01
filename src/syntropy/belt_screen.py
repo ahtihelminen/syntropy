@@ -55,6 +55,7 @@ class BeltScreen(Screen):
         super().__init__()
         self.client = client
         self.cursor = 0
+        self.listed = False  # until a read succeeds
 
     def compose(self):
         yield VerticalScroll(id="belt-status")
@@ -62,17 +63,29 @@ class BeltScreen(Screen):
         yield Static(KEYS, classes="key-hint", markup=False)
 
     def on_mount(self):
-        self.action_reload()
+        self.start_reading()
+
+    def start_reading(self):
+        # A worker, so that escape still works while the command runs.
+        self.reading = self.run_worker(self.read_status())
 
     def action_reload(self):
-        # A worker, so that escape still works while the command runs.
-        self.run_worker(self.read_status())
+        # One read at a time, so that an older status cannot arrive after a newer one.
+        if self.reading.is_finished:
+            self.start_reading()
 
     async def read_status(self):
         try:
             widgets = await self.client.status(status_lines)
+            self.listed = True
+            self.say("")
         except ClientError as error:
-            widgets = [line(" ".join(str(error).split()), "belt-message")]
+            one_line = " ".join(str(error).split())
+            # What an earlier read listed stays.
+            if self.listed:
+                self.say(one_line)
+                return
+            widgets = [line(one_line, "belt-message")]
         view = self.query_one("#belt-status")
         # Asked now, so that a move made while the command ran counts.
         highlighted = [row.name for row in self.query(".highlighted")]
