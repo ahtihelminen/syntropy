@@ -16,7 +16,7 @@ NOTHING_READY = "Nothing is ready to start."
 NO_MATCH = "Nothing matches."
 NO_READY_MATCH = "Nothing ready matches."
 NO_PROJECT = "no project"
-KEYS = "↑/↓ move · enter start · v view · / find · r ready · u reload · esc back"
+KEYS = "↑/↓ move · enter start · v view · t say · / find · r ready · u reload · esc back"
 
 
 def line(text, classes, name=None):
@@ -37,6 +37,7 @@ class BoardScreen(Screen):
         Binding("up,k", "previous", "previous", show=False),
         Binding("enter", "start", "start"),
         Binding("v", "view", "view"),
+        Binding("t", "tell", "say"),
         Binding("slash", "find", "find"),
         Binding("r", "toggle_ready", "ready"),
         Binding("u", "reload", "reload"),
@@ -192,6 +193,17 @@ class BoardScreen(Screen):
             return
         # The view dismisses itself to start the item; escape pops it and calls nothing.
         self.app.push_screen(ItemScreen(self.client, item, self.items), lambda _: self.start(item))
+
+    def action_tell(self):
+        item = self.highlighted_item()
+        if item:
+            self.tell(item)
+
+    def tell(self, item):
+        """Leave the board so that the person can say what to do about the item."""
+        app = self.app
+        app.pop_screen()
+        app.draft_for_operator(f"{item.key}: ")
 
     def action_find(self):
         field = self.query_one("#find", Input)

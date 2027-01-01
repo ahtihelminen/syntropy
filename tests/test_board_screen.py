@@ -12,6 +12,7 @@ from syntropy.app import SyntropyApp
 from syntropy.board_screen import BoardScreen
 from syntropy.client import Client, ClientError, FakeClient
 from syntropy.job_screen import JobScreen
+from syntropy.prompt_box import PromptBox
 
 FIXTURE = (Path(__file__).parent / "fixtures" / "items.json").read_text()
 
@@ -350,7 +351,9 @@ async def test_the_board_names_the_move_start_ready_and_back_keys_also_at_the_la
 
         def assert_keys_named():
             hint = app.screen.query_one(".key-hint")
-            keys_named = "↑/↓ move · enter start · v view · / find · r ready · u reload · esc back"
+            keys_named = (
+                "↑/↓ move · enter start · v view · t say · / find · r ready · u reload · esc back"
+            )
             assert str(hint.render()) == keys_named
             assert app.screen.region.contains_region(hint.region) and hint.region.area
 
@@ -1369,6 +1372,69 @@ async def test_o_pressed_again_while_the_jobs_are_read_opens_one_job_view():
         await pilot.press("escape")
         await pilot.pause()
         assert app.screen is view
+
+
+def box_text(app):
+    return app.screen.query_one(PromptBox).text
+
+
+def assert_drafted(app, text):
+    """Back on the operator with `text` in the box, and nothing sent to it."""
+    assert not isinstance(app.screen, BoardScreen)
+    assert app.active is app.operator
+    assert app.screen.query_one(PromptBox).has_focus
+    assert box_text(app) == text
+    assert app.operator.agent.prompts == []
+
+
+async def press_t(pilot):
+    await pilot.press("t")
+    await pilot.pause()
+
+
+async def test_t_on_a_row_drafts_its_key_for_the_operator_and_sends_nothing():
+    app, made = app_with_new_agents()
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await pilot.press("enter")  # the board is then opened from the item's tab
+        await pilot.pause()
+        await open_board(pilot)
+        await pilot.press("down")
+        key = highlighted_key(app)
+        await press_t(pilot)
+        assert_drafted(app, f"{key}: ")
+        assert made[0].prompts == [f"/conveyor:carry {app.sessions[1].name}"]
+        await pilot.press(*"why")
+        assert box_text(app) == f"{key}: why"
+
+
+async def test_t_keeps_the_text_already_typed_in_the_operators_box():
+    app = app_with_items({"key": "AB-1"})
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        # Opening the board with /issues empties the box, so the text is put there underneath it.
+        app.screen_stack[0].query_one(PromptBox).text = "compare it with"
+        await press_t(pilot)
+        assert_drafted(app, "compare it with\nAB-1: ")
+
+
+@pytest.mark.parametrize("flag", ["held", "epic"])
+async def test_t_drafts_the_key_of_a_held_or_epic_row(flag):
+    app = app_with_items({"key": "AB-1", flag: True})
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await press_t(pilot)
+        assert_drafted(app, "AB-1: ")
+
+
+async def test_t_typed_in_the_find_field_is_only_text():
+    app = app_with_items({"key": "AB-1"})
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await find(pilot, "t")
+        assert isinstance(app.screen, BoardScreen)
+        assert find_field(app).value == "t"
+        assert app.screen_stack[0].query_one(PromptBox).text == ""
 
 
 def test_the_board_screen_holds_no_style_literals():
