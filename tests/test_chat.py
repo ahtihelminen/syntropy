@@ -772,6 +772,21 @@ async def send(pilot, *prompts):
         await pilot.pause()
 
 
+def working_line(app):
+    return str(app.query_one("#working").render())
+
+
+async def test_the_working_line_ends_with_the_number_of_prompts_queued():
+    app = SyntropyApp(ScriptedAgent(Say("ok"), gate=asyncio.Event()))
+    async with app.run_test() as pilot:
+        await send(pilot, "one")
+        assert "queued" not in working_line(app)
+        await send(pilot, "two")
+        assert working_line(app).endswith(" · 1 queued")
+        await send(pilot, "three")
+        assert working_line(app).endswith(" · 2 queued")
+
+
 async def test_up_brings_back_the_previous_prompt_and_again_goes_further_back():
     app = SyntropyApp(ScriptedAgent())
     async with app.run_test() as pilot:
