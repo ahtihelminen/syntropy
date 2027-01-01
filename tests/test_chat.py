@@ -144,6 +144,49 @@ async def test_a_carried_on_conversation_shows_its_earlier_lines_like_live_ones(
         assert all(isinstance(reply, Markdown) for reply in app.query(".line.agent"))
 
 
+def answered_result(pairs):
+    """A question's result as Claude Code words it."""
+    return (
+        f"Your questions have been answered: {pairs}. "
+        "You can now continue with these answers in mind."
+    )
+
+
+def asked_conversation(questions, **result):
+    """One in which the agent asked the questions. Without `result`, they have none."""
+    tool_input = {"questions": [{"question": question} for question in questions]}
+    call = {"type": "tool_use", "id": "q", "name": "AskUserQuestion", "input": tool_input}
+    outcome = [("user", [{"type": "tool_result", "tool_use_id": "q", **result}])]
+    write_transcript(
+        Path.cwd(),
+        EARLIER,
+        ("user", "serve it"),
+        ("assistant", [{"type": "text", "text": "One thing first."}]),
+        ("assistant", [call]),
+        *(outcome if result else []),
+        ("assistant", [{"type": "text", "text": "Serving."}]),
+    )
+
+
+async def carried_on_lines(focus_mode):
+    app = SyntropyApp(ClaudeAgent(Path.cwd(), operator=True))
+    app.focus_mode = focus_mode
+    async with app.run_test() as pilot:
+        await settle(pilot)
+        return transcript(app)[:-1]  # the last is the notice that it is continuing
+
+
+@pytest.mark.parametrize("focus_mode", [True, False])
+async def test_an_answered_question_of_a_carried_on_conversation_shows_the_choice(focus_mode):
+    asked_conversation(["Which port?"], content=answered_result('"Which port?"="5432"'))
+    assert await carried_on_lines(focus_mode) == [
+        "> serve it",
+        "One thing first.",
+        "✓ allowed AskUserQuestion Which port? → 5432",
+        "Serving.",
+    ]
+
+
 async def test_up_recalls_the_prompts_of_the_carried_on_conversation():
     earlier_conversation()
     app = SyntropyApp(ClaudeAgent(Path.cwd(), operator=True))
