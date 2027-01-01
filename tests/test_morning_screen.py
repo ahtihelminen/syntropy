@@ -10,6 +10,7 @@ from syntropy.app import SyntropyApp
 from syntropy.client import Client
 from syntropy.item_screen import ItemScreen
 from syntropy.morning_screen import MorningScreen
+from syntropy.prompt_box import PromptBox
 
 NIGHT = json.loads((Path(__file__).parent / "fixtures" / "night.json").read_text())
 EMPTY_NIGHT = {**NIGHT, "waiting": []}
@@ -447,13 +448,53 @@ async def test_another_project_folder_sees_none_of_the_choices(
     assert not home.exists()
 
 
+def instruction_start(card):
+    return f"{card['key']}: {card['reason']} "
+
+
+async def test_t_puts_the_card_in_the_operators_prompt_box_and_sends_nothing():
+    app = app_with(NIGHT)
+    issue_agent = ScriptedAgent()
+    async with app.run_test() as pilot:
+        await app.add_session(issue_agent, "CON-140")
+        app.switch_to(1)
+        await open_morning(pilot)
+        await pilot.press("t")
+        await pilot.pause()
+        assert not isinstance(app.screen, MorningScreen)
+        assert app.active is app.operator
+        box = app.query_one(PromptBox)
+        assert box.text == instruction_start(NIGHT["waiting"][0])
+        assert box.cursor_location == box.document.end
+        assert app.focused is box
+        assert app.operator.agent.prompts == []
+        assert issue_agent.prompts == []
+
+
+async def test_t_leaves_the_card_undecided():
+    app = app_with(NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("t")
+        await pilot.pause()
+        await open_morning_again(pilot)
+        assert shown(app, "card-position") == "1 of 3"
+        assert shown(app, "still-to-decide") == "3 still to decide"
+
+
+async def open_morning_again(pilot):
+    """Clear what `t` left in the box, so that the command can be typed."""
+    pilot.app.query_one(PromptBox).clear()
+    await open_morning(pilot)
+
+
 @pytest.mark.parametrize("make_app", [failing_app, lambda: app_with(EMPTY_NIGHT)])
 async def test_the_card_keys_do_nothing_when_there_is_no_card(make_app):
     app = make_app()
     async with app.run_test() as pilot:
         await open_morning(pilot)
         before = screen_text(app)
-        await pilot.press("enter", "s", "d", "n", "right", "p", "left")
+        await pilot.press("enter", "s", "d", "t", "n", "right", "p", "left")
         assert app.is_running
         assert screen_text(app) == before
 

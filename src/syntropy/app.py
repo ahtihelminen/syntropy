@@ -212,6 +212,14 @@ class SyntropyApp(App):
         card = None if box.text else self.active.waiting_card()
         (card or box).focus()
 
+    def draft_for_operator(self, text):
+        """Go to the operator and put `text` in the prompt box, for the person to finish."""
+        self.switch_to(0)
+        box = self.query_one(PromptBox)
+        box.text = text
+        box.move_cursor(box.document.end)
+        box.focus()  # not an approval card the operator may have waiting
+
     def action_reach_card(self):
         if card := self.active.waiting_card():
             card.focus()

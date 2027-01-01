@@ -42,6 +42,7 @@ class MorningScreen(Screen):
         Binding("enter", "choose('accepted')", "accept"),
         Binding("s", "choose('skipped')", "skip"),
         Binding("d", "choose('deferred')", "defer"),
+        Binding("t", "tell", "say"),
         Binding("n,right", "move(1)", "next"),
         Binding("p,left", "move(-1)", "previous"),
         Binding("o", "open_job", "job"),
@@ -102,7 +103,7 @@ class MorningScreen(Screen):
             return self.card_job() is not None
         if action == "view_item":
             return self.card_item() is not None
-        return bool(self.waiting) or action not in ("choose", "move")
+        return bool(self.waiting) or action not in ("choose", "move", "tell")
 
     def card_job(self):
         """The job behind the card on screen: an inbox card has none."""
@@ -177,6 +178,13 @@ class MorningScreen(Screen):
 
     def action_view_item(self):
         self.app.push_screen(ItemScreen(self.card_item(), self.items, can_start=False))
+
+    def action_tell(self):
+        """Leave the queue so that the person can say what to do about the card."""
+        card = self.waiting[self.position]
+        app = self.app
+        app.pop_screen()
+        app.draft_for_operator(f"{card['key']}: {card['reason']} ")
 
     def action_choose(self, choice):
         """Mark the card and move to the next one still to decide, wrapping at the end."""
