@@ -82,7 +82,8 @@ class ItemScreen(Screen):
 
     def action_open_job(self):
         # A worker, so that escape still works while the command runs.
-        self.run_worker(self.open_job())
+        # Exclusive, so that a second press does not open a second job view.
+        self.run_worker(self.open_job(), exclusive=True)
 
     async def open_job(self):
         try:
@@ -94,6 +95,7 @@ class ItemScreen(Screen):
         if number is None:
             self.say(f"The belt lists no job for {self.item.key}.")
             return
+        self.say("")
         self.app.push_screen(JobScreen(self.client, number, self.item.key))
 
     def say(self, text):
