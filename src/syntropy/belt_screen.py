@@ -74,8 +74,13 @@ class BeltScreen(Screen):
         except ClientError as error:
             widgets = [line(" ".join(str(error).split()), "belt-message")]
         view = self.query_one("#belt-status")
+        # Asked now, so that a move made while the command ran counts.
+        highlighted = [row.name for row in self.query(".highlighted")]
         await view.remove_children()
         await view.mount_all(widgets)
+        keys = [row.name for row in self.query(".belt-job")]
+        if highlighted and highlighted[0] in keys:
+            self.cursor = keys.index(highlighted[0])
         self.action_move(0)
 
     def action_move(self, step):

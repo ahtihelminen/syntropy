@@ -315,6 +315,20 @@ async def test_u_reads_the_status_again_and_shows_what_it_says_now():
         ]
 
 
+async def test_a_reload_keeps_the_highlight_on_the_same_item():
+    runner = ReloadRunner(
+        waiting_status("CON-1", "CON-2", "CON-3"), waiting_status("CON-9", "CON-1", "CON-2")
+    )
+    app = app_reading(runner)
+    async with app.run_test() as pilot:
+        await open_belt(pilot)
+        await pilot.press("down")
+        await reload(pilot)
+        assert highlighted(app) == ["CON-2  parked  waits for you"]
+        await pilot.press("up")
+        assert highlighted(app) == ["CON-1  parked  waits for you"]
+
+
 async def test_belt_runs_the_status_command_the_footer_is_told_to_run():
     runner = RecordingRunner(stdout=json.dumps({"breaker": None, "belt": []}))
     client = Client(runner=runner, environ={"SYNTROPY_STATUS_COMMAND": "fake status"})
