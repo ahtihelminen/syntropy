@@ -112,11 +112,14 @@ class ApprovalCard(Widget, can_focus=True):
             self.approval.deny("The person denied this change.")
         verdict = "✓ allowed" if allowed else "✗ denied"
         record = f"{verdict} {self.approval.tool} {self.summary}"
-        self.session.show_step(chat_line("decision", record))
+        self.show_record(allowed, chat_line("decision", record))
         had_focus = self.has_focus
         self.remove()
         if had_focus:
             self.app.query_one(PromptBox).focus()
+
+    def show_record(self, allowed, line):
+        self.session.show_step(line)
 
     @property
     def summary(self):
@@ -139,7 +142,16 @@ class QuestionCard(ApprovalCard, inherit_bindings=False):
 
     @property
     def summary(self):
-        return " · ".join(question["question"] for question in self.questions)
+        answers = self.approval.answers
+        if len(answers) < len(self.questions):  # denied
+            return self.approval.summary
+        return " · ".join(f"{question} → {label}" for question, label in answers.items())
+
+    def show_record(self, allowed, line):
+        if allowed:  # what the person chose is part of the conversation, not a step
+            self.session.show(line)
+        else:
+            super().show_record(allowed, line)
 
     def compose(self):
         yield Static(self.approval.tool, markup=False, classes="card-title")
