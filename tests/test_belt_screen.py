@@ -57,7 +57,7 @@ async def test_belt_shows_the_breaker_and_each_projects_lanes_and_waiting_jobs()
             "other",
             "OTH-7  build  queued",
             "0 free",
-            "esc back",
+            "↑/↓ move · enter job · esc back",
         ]
 
 
@@ -95,7 +95,7 @@ async def test_a_failed_command_shows_one_line_and_escape_returns_to_the_chat():
         await open_belt(pilot)
         message, keys = screen_lines(app)
         assert message == "`conveyor status --json` exited with 1: the daemon said [/no]"
-        assert keys == "esc back"
+        assert keys == "↑/↓ move · enter job · esc back"
         await pilot.press("escape")
         assert app.screen is chat
 
@@ -114,7 +114,7 @@ async def test_a_status_that_cannot_be_read_shows_one_line_and_escape_returns(pr
             "`conveyor status --json` printed a status that could not be read"
         )
         assert "\n" not in message
-        assert keys == "esc back"
+        assert keys == "↑/↓ move · enter job · esc back"
         await pilot.press("escape")
         assert app.screen is chat
 
@@ -243,6 +243,14 @@ async def test_enter_does_nothing_on_a_belt_without_jobs():
         assert len(runner.calls) == 1
 
 
+async def test_the_key_line_names_the_keys():
+    app = app_reading(RecordingRunner(stdout=json.dumps(STATUS)))
+    async with app.run_test() as pilot:
+        await open_belt(pilot)
+        hint = str(app.screen.query_one(".key-hint").render())
+        assert hint == "↑/↓ move · enter job · esc back"
+
+
 async def test_belt_runs_the_status_command_the_footer_is_told_to_run():
     runner = RecordingRunner(stdout=json.dumps({"breaker": None, "belt": []}))
     client = Client(runner=runner, environ={"SYNTROPY_STATUS_COMMAND": "fake status"})
@@ -250,4 +258,4 @@ async def test_belt_runs_the_status_command_the_footer_is_told_to_run():
     async with app.run_test() as pilot:
         await open_belt(pilot)
         assert runner.calls == [["fake", "status"]]
-        assert screen_lines(app) == ["esc back"]
+        assert screen_lines(app) == ["↑/↓ move · enter job · esc back"]

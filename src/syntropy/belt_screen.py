@@ -10,7 +10,7 @@ from textual.widgets import Static
 from syntropy.client import ClientError
 from syntropy.job_screen import JobScreen
 
-KEYS = "esc back"
+KEYS = "↑/↓ move · enter job · esc back"
 
 
 def line(text, classes, name=None):
