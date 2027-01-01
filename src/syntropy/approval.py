@@ -115,13 +115,15 @@ class ApprovalCard(Widget, can_focus=True):
     def action_give_reason(self):
         self.app.ask_reason(self)
 
-    def action_decide(self, allowed, reason=DENIED):
+    def action_decide(self, allowed, reason=""):
         if allowed:
             self.approval.allow()
         else:
-            self.approval.deny(reason)
+            self.approval.deny(reason or DENIED)
         verdict = "✓ allowed" if allowed else "✗ denied"
         record = f"{verdict} {self.approval.tool} {self.summary}"
+        if reason:
+            record = f"{record} · {reason}"
         self.show_record(allowed, chat_line("decision", record))
         if self.app.denying is self:
             self.app.end_reason()

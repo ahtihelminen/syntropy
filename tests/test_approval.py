@@ -166,7 +166,7 @@ async def test_r_on_a_card_takes_a_reason_in_the_prompt_box_and_enter_denies_wit
         await pilot.press(*"/no", "enter")
         await pilot.pause()
         assert agent.answers == [(False, "/no")]
-        assert "✗ denied Edit a.py" in transcript(app)
+        assert "✗ denied Edit a.py · /no" in transcript(app)
         assert not app.query(ApprovalCard)
         assert box.text == ""
         assert box.placeholder == usual
@@ -202,6 +202,26 @@ async def test_n_still_denies_at_once():
         await pilot.pause()
         assert agent.answers == [(False, "The person denied this change.")]
         assert not app.query(ApprovalCard)
+
+
+async def test_the_denied_line_carries_the_typed_reason():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        await pilot.press("r", *"use b.py", "enter")
+        await pilot.pause()
+        assert "✗ denied Edit a.py · use b.py" in transcript(app)
+
+
+@pytest.mark.parametrize("keys", [["n"], ["r", "enter"], ["r", "space", "enter"]])
+async def test_a_denial_without_a_reason_leaves_the_denied_line_as_it_was(keys):
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        await pilot.press(*keys)
+        await pilot.pause()
+        assert "✗ denied Edit a.py" in transcript(app)
+        assert agent.answers == [(False, "The person denied this change.")]
 
 
 async def test_the_hint_names_r_and_while_the_reason_is_typed_says_how_to_send_and_go_back():
