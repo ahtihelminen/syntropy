@@ -40,13 +40,18 @@ GONE_NOTICE = "the remembered conversation no longer exists, so this is a new on
 FORGET = object()  # queued among the prompts: those after it start a new conversation
 
 
+class PromptQueue(asyncio.Queue):
+    def holds_prompt(self):
+        return any(isinstance(entry, str) for entry in self._queue)  # not None or FORGET
+
+
 class Session:
     def __init__(self, app, agent, name, folder, log_id):
         self.app = app
         self.agent = agent
         self.name = name
         self.mode = "manual"
-        self.prompts = asyncio.Queue()
+        self.prompts = PromptQueue()
         self.busy = False
         self.has_run = False  # a turn, so that an idle tab can say it finished
         self.attention = False
