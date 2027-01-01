@@ -105,7 +105,7 @@ class ClaudeAgent:
             include_partial_messages=True,
         )
         self.client = ClaudeSDKClient(options)
-        self.continues_conversation = bool(remembered) if item else not new_conversation
+        self.continues_conversation = bool(remembered or options.continue_conversation)
         self.connected = False
         self.failed = False  # the last turn raised, so the client is not to be used again
         self.gone = False  # the conversation was found gone, and no new one has connected yet

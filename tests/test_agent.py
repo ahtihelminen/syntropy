@@ -536,6 +536,18 @@ async def test_after_forget_a_restart_does_not_continue_the_dropped_conversation
     assert not restarted.continue_conversation
 
 
+async def test_after_forget_a_restart_does_not_say_it_continues(clients, tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    agent = ClaudeAgent("/project", operator=True)
+    await anext_all(agent)
+    await agent.forget()
+    restarted = ClaudeAgent("/project", operator=True)
+    assert not restarted.continues_conversation
+    app = SyntropyApp(restarted)
+    async with app.run_test():
+        assert not app.query(".line.notice")
+
+
 async def test_a_failed_client_is_disconnected_when_no_other_ask_follows(clients):
     agent = ClaudeAgent("/project", new_conversation=True)
     clients[0].fails_in = "query"
