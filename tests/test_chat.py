@@ -787,6 +787,40 @@ async def test_the_working_line_ends_with_the_number_of_prompts_queued():
         assert working_line(app).endswith(" · 2 queued")
 
 
+async def test_the_queued_count_drops_as_each_prompt_starts_and_is_gone_when_none_wait():
+    turns = asyncio.Semaphore(0)
+
+    class OneTurnAtATime(ScriptedAgent):
+        async def ask(self, prompt):
+            await turns.acquire()
+            yield Say("ok")
+
+    app = SyntropyApp(OneTurnAtATime())
+    async with app.run_test() as pilot:
+        await send(pilot, "one", "two", "three")
+        turns.release()
+        await pilot.pause()
+        assert working_line(app).endswith(" · 1 queued")
+        turns.release()
+        await pilot.pause()
+        assert app.query_one("#working").display
+        assert "queued" not in working_line(app)
+        turns.release()
+
+
+async def test_the_queued_count_is_gone_once_escape_drops_the_prompts():
+    agent = ScriptedAgent(Say("first"), gate=asyncio.Event())
+    app = SyntropyApp(agent)
+    async with app.run_test() as pilot:
+        await send(pilot, "one", "two")
+        app.spinner.pause()  # only escape may redraw the line from here on
+        await pilot.press("escape")
+        await pilot.pause()
+        assert app.query_one("#working").display
+        assert "queued" not in working_line(app)
+        agent.gate.set()
+
+
 async def test_up_brings_back_the_previous_prompt_and_again_goes_further_back():
     app = SyntropyApp(ScriptedAgent())
     async with app.run_test() as pilot:

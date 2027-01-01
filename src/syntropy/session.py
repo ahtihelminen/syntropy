@@ -211,6 +211,7 @@ class Session:
         while not self.prompts.empty():
             self.prompts.get_nowait()
             dropped += 1
+        self.app.show_working()
         self.unsent = await self.agent.interrupt()
         note = f", {dropped} queued prompt{'s' * (dropped != 1)} dropped" if dropped else ""
         self.show(chat_line("stopped", f"stopped{note}"))
