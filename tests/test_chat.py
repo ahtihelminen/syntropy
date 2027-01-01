@@ -667,6 +667,35 @@ async def test_ctrl_c_after_the_selected_text_left_the_screen_behaves_as_with_no
         assert transcript(app.active.log) == ["press ctrl+c again to quit"]
 
 
+async def test_ctrl_c_after_the_streaming_reply_rebuilt_the_selected_item_stops_the_turn():
+    more, end = asyncio.Event(), asyncio.Event()
+
+    class ListAgent(ScriptedAgent):
+        async def ask(self, prompt):
+            yield SayPart("- one\n- two")
+            await more.wait()
+            yield SayPart("\n- three")
+            await end.wait()
+
+    agent = ListAgent()
+    app = SyntropyApp(agent)
+    app.clock = lambda: 100.0
+    copied = []
+    app.copy_to_clipboard = copied.append
+    async with app.run_test() as pilot:
+        await pilot.press(*"go", "enter")
+        await settle(pilot)
+        await drag_across(pilot, list(app.query(".agent MarkdownParagraph"))[-1])
+        assert app.screen.get_selected_text() == "two"
+        more.set()
+        await settle(pilot)
+        await pilot.press("ctrl+c")
+        await pilot.pause()
+        assert copied == []
+        assert agent.interrupts == 1
+        end.set()
+
+
 async def test_ctrl_q_does_nothing_and_shows_no_notification():
     app = SyntropyApp(ScriptedAgent())
     async with app.run_test() as pilot:
