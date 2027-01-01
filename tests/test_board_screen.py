@@ -1119,6 +1119,17 @@ async def test_a_board_opened_again_highlights_the_same_item():
         assert highlighted_key(app) == "AB-2"
 
 
+@pytest.mark.parametrize("presses", [1, 2], ids=["on", "off again"])
+async def test_a_board_opened_again_has_the_ready_filter_as_it_was_left(presses):
+    listing = entries("AB-1") + entries("AB-2", held=True)
+    app = SyntropyApp(ScriptedAgent(), client=ChangingClient(listing, listing))
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await pilot.press(*["r"] * presses)
+        await reopen_board(pilot)
+        assert row_keys(app) == (["AB-1"] if presses == 1 else ["AB-1", "AB-2"])
+
+
 def test_the_board_screen_holds_no_style_literals():
     source = (Path(syntropy.__file__).parent / "board_screen.py").read_text()
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:red|green|yellow|blue|magenta|cyan)\b", source)
