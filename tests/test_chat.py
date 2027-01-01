@@ -648,6 +648,25 @@ async def test_ctrl_c_with_text_selected_in_the_chat_copies_it_and_stops_nothing
         agent.gate.set()
 
 
+@pytest.mark.parametrize("leave", [(*"/clear", "enter"), ("alt+2",)], ids=["cleared", "tab"])
+async def test_ctrl_c_after_the_selected_text_left_the_screen_behaves_as_with_none(leave):
+    app = SyntropyApp(ScriptedAgent())
+    app.clock = lambda: 100.0
+    copied = []
+    app.copy_to_clipboard = copied.append
+    async with app.run_test() as pilot:
+        await app.add_session(ScriptedAgent(), "CON-1")
+        await send(pilot, "go")
+        await drag_across(pilot, app.query_one(".line.user"))
+        app.query_one("PromptBox").focus()  # the drag took the focus, and a click would deselect
+        await pilot.press(*leave)
+        await pilot.pause()
+        await pilot.press("ctrl+c")
+        await pilot.pause()
+        assert copied == []
+        assert transcript(app.active.log) == ["press ctrl+c again to quit"]
+
+
 async def test_ctrl_q_does_nothing_and_shows_no_notification():
     app = SyntropyApp(ScriptedAgent())
     async with app.run_test() as pilot:
