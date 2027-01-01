@@ -195,6 +195,23 @@ async def test_two_answered_questions_of_one_call_show_on_one_line():
     )
 
 
+@pytest.mark.parametrize(
+    "result",
+    [
+        pytest.param({}, id="no result"),
+        pytest.param(
+            {"content": answered_result('"Which port?"="5432"'), "is_error": True}, id="denied"
+        ),
+        pytest.param({"content": "The user did not answer the questions."}, id="no answer"),
+        pytest.param({"content": [{"type": "text", "text": "5432"}]}, id="not text"),
+        pytest.param({"is_error": False}, id="no content"),
+    ],
+)
+async def test_a_question_without_a_readable_answer_shows_none(result):
+    asked_conversation(["Which port?"], **result)
+    assert await carried_on_lines(focus_mode=True) == ["> serve it", "One thing first.", "Serving."]
+
+
 async def test_up_recalls_the_prompts_of_the_carried_on_conversation():
     earlier_conversation()
     app = SyntropyApp(ClaudeAgent(Path.cwd(), operator=True))

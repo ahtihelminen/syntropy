@@ -320,13 +320,15 @@ def content_blocks(message):
 
 
 def tool_results(messages):
-    """The result of each tool call in a transcript, by the call's id."""
+    """The text of each tool call that succeeded in a transcript, by the call's id."""
     return {
         block["tool_use_id"]: block["content"]
         for message in messages
         if message.type == "user"
         for block in content_blocks(message)
         if block["type"] == "tool_result"
+        and not block.get("is_error")  # denied or failed
+        and isinstance(block.get("content"), str)
     }
 
 
