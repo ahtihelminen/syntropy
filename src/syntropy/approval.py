@@ -67,6 +67,7 @@ class ApprovalCard(Widget, can_focus=True):
     BINDINGS = [
         Binding("y", "decide(True)", "allow"),
         Binding("n", "decide(False)", "deny"),
+        Binding("r", "give_reason", "deny with a reason"),
         Binding("e", "show_all", "every line"),
     ]
 
@@ -104,6 +105,9 @@ class ApprovalCard(Widget, can_focus=True):
         self.query(".card-line").remove()
         self.mount_all(map(card_line, every_line(self.approval.tool_input)), before=self.hint)
         self.hint.update(self.hint_text(focused=True))
+
+    def action_give_reason(self):
+        self.screen.query_one(PromptBox).ask_reason()
 
     def action_decide(self, allowed):
         if allowed:

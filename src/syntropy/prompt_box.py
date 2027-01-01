@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from textual.message import Message
 from textual.widgets import TextArea
 
+REASON_PLACEHOLDER = "Type the reason for the denial"
+
 
 class PromptBox(TextArea):
     """Keeps every line of what is typed or pasted. `ctrl+j` adds a line, and `enter` sends."""
@@ -17,6 +19,11 @@ class PromptBox(TextArea):
     # While the arrows browse: the sent prompts and then what was being typed, with any edits.
     browsed = None
     place = 0  # the line of `browsed` that is in the box
+
+    def ask_reason(self):
+        """Take the reason for a denial."""
+        self.placeholder = REASON_PLACEHOLDER
+        self.focus()
 
     def recall(self, step):
         """Show the older (-1) or newer (1) line. False if there is none."""
