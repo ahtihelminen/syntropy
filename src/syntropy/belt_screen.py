@@ -44,8 +44,9 @@ def status_lines(text):
 class BeltScreen(Screen):
     BINDINGS = [
         Binding("escape", "app.pop_screen", "back"),
-        Binding("down", "move(1)", "next"),
-        Binding("up", "move(-1)", "previous"),
+        # Priority, or the list scrolls instead once a click or tab has focused it.
+        Binding("down", "move(1)", "next", priority=True),
+        Binding("up", "move(-1)", "previous", priority=True),
         Binding("enter", "open_job", "job"),
     ]
 

@@ -140,10 +140,33 @@ async def test_up_and_down_move_a_highlight_over_the_busy_lanes_and_waiting_jobs
         assert highlighted(app) == ["CON-160  parked  waits for you"]
 
 
-async def test_the_highlight_stays_in_view_on_a_long_belt():
+def long_belt():
     waiting = [{"subject": f"CON-{number}", "phase": "parked"} for number in range(60)]
     status = {"belt": [{"project": "syntropy", "lanes": [], "waiting": waiting}]}
-    app = app_reading(RecordingRunner(stdout=json.dumps(status)))
+    return app_reading(RecordingRunner(stdout=json.dumps(status)))
+
+
+@pytest.mark.parametrize("focus", ["click", "tab"])
+async def test_up_and_down_move_the_highlight_when_the_list_has_focus(focus):
+    app = long_belt()
+    async with app.run_test() as pilot:
+        await open_belt(pilot)
+        if focus == "click":
+            await pilot.click(".highlighted")
+        else:
+            await pilot.press("tab")
+        assert app.focused is app.screen.query_one("#belt-status")
+        await pilot.press(*["down"] * 30)
+        await pilot.pause()
+        assert highlighted(app) == ["CON-30  parked  waits for you"]
+        row = app.screen.query_one(".highlighted")
+        assert app.screen.query_one("#belt-status").region.contains_region(row.region)
+        await pilot.press("up")
+        assert highlighted(app) == ["CON-29  parked  waits for you"]
+
+
+async def test_the_highlight_stays_in_view_on_a_long_belt():
+    app = long_belt()
     async with app.run_test() as pilot:
         await open_belt(pilot)
         await pilot.press(*["down"] * 59)
