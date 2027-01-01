@@ -8,7 +8,7 @@ from textual.widgets import Static
 from syntropy.client import ClientError
 
 READING = "Reading the job…"
-KEYS = "esc back"
+KEYS = "u reload · esc back"
 
 
 def line(text, classes):
@@ -47,7 +47,7 @@ def job_lines(view):
 
 class JobScreen(Screen):
     AUTO_FOCUS = "VerticalScroll"  # so that the arrows scroll a long history
-    BINDINGS = [Binding("escape", "app.pop_screen", "back")]
+    BINDINGS = [Binding("escape", "app.pop_screen", "back"), Binding("u", "reload", "reload")]
 
     def __init__(self, client, number, key):
         super().__init__()
@@ -65,10 +65,14 @@ class JobScreen(Screen):
         # A worker, so that escape still works while the command runs.
         self.run_worker(self.read_job())
 
+    def action_reload(self):
+        self.run_worker(self.read_job())
+
     async def read_job(self):
         try:
             widgets = job_lines(await self.client.job(self.number))
         except ClientError as error:
             widgets = [line(" ".join(str(error).split()), "job-message")]
-        await self.query_one(".job-message").remove()
-        await self.query_one("#job").mount_all(widgets)
+        view = self.query_one("#job")
+        await view.remove_children(view.children[1:])  # all but the title
+        await view.mount_all(widgets)
