@@ -57,7 +57,7 @@ async def test_belt_shows_the_breaker_and_each_projects_lanes_and_waiting_jobs()
             "other",
             "OTH-7  build  queued",
             "0 free",
-            "↑/↓ move · enter job · esc back",
+            "↑/↓ move · enter job · u reload · esc back",
         ]
 
 
@@ -95,7 +95,7 @@ async def test_a_failed_command_shows_one_line_and_escape_returns_to_the_chat():
         await open_belt(pilot)
         message, keys = screen_lines(app)
         assert message == "`conveyor status --json` exited with 1: the daemon said [/no]"
-        assert keys == "↑/↓ move · enter job · esc back"
+        assert keys == "↑/↓ move · enter job · u reload · esc back"
         await pilot.press("escape")
         assert app.screen is chat
 
@@ -114,7 +114,7 @@ async def test_a_status_that_cannot_be_read_shows_one_line_and_escape_returns(pr
             "`conveyor status --json` printed a status that could not be read"
         )
         assert "\n" not in message
-        assert keys == "↑/↓ move · enter job · esc back"
+        assert keys == "↑/↓ move · enter job · u reload · esc back"
         await pilot.press("escape")
         assert app.screen is chat
 
@@ -271,7 +271,48 @@ async def test_the_key_line_names_the_keys():
     async with app.run_test() as pilot:
         await open_belt(pilot)
         hint = str(app.screen.query_one(".key-hint").render())
-        assert hint == "↑/↓ move · enter job · esc back"
+        assert hint == "↑/↓ move · enter job · u reload · esc back"
+
+
+class ReloadRunner:
+    """Answers each status command with the next of the given answers."""
+
+    def __init__(self, *answers):
+        self.calls = []
+        self.answers = list(answers)
+
+    async def __call__(self, args):
+        self.calls.append(args)
+        answer = self.answers.pop(0)
+        if isinstance(answer, str):
+            return 1, "", answer
+        return 0, json.dumps(answer), ""
+
+
+def waiting_status(*subjects):
+    waiting = [{"subject": subject, "phase": "parked"} for subject in subjects]
+    return {"belt": [{"project": "syntropy", "lanes": [], "waiting": waiting}]}
+
+
+async def reload(pilot):
+    await pilot.press("u")
+    await pilot.pause()
+    await pilot.pause()
+
+
+async def test_u_reads_the_status_again_and_shows_what_it_says_now():
+    runner = ReloadRunner(STATUS, waiting_status("CON-170"))
+    app = app_reading(runner)
+    async with app.run_test() as pilot:
+        await open_belt(pilot)
+        await reload(pilot)
+        assert runner.calls == [["conveyor", "status", "--json"]] * 2
+        assert screen_lines(app) == [
+            "syntropy",
+            "0 free",
+            "CON-170  parked  waits for you",
+            "↑/↓ move · enter job · u reload · esc back",
+        ]
 
 
 async def test_belt_runs_the_status_command_the_footer_is_told_to_run():
@@ -281,4 +322,4 @@ async def test_belt_runs_the_status_command_the_footer_is_told_to_run():
     async with app.run_test() as pilot:
         await open_belt(pilot)
         assert runner.calls == [["fake", "status"]]
-        assert screen_lines(app) == ["↑/↓ move · enter job · esc back"]
+        assert screen_lines(app) == ["↑/↓ move · enter job · u reload · esc back"]
