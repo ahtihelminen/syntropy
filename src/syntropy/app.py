@@ -18,6 +18,7 @@ from syntropy.approval import DENIED, ApprovalCard
 from syntropy.board_screen import BoardPlace
 from syntropy.client import Client
 from syntropy.commands import run_command
+from syntropy.files import partial_path, project_files
 from syntropy.header import Header
 from syntropy.lines import chat_line, spinner_frame, working_text
 from syntropy.morning_memory import MorningMemory
@@ -29,6 +30,7 @@ from syntropy.watch import DOWN_NOTICE, DOWN_TEXT, START, UP_NOTICE, next_state
 QUIT_WINDOW = 2.0
 NEXT_MODE ={"manual": "auto", "auto": "manual"}
 REASON_PLACEHOLDER = "Type the reason for the denial"
+MAX_FILES = 50  # typing more of the path narrows a longer list
 
 
 def tab_state(session):
@@ -82,6 +84,7 @@ class SyntropyApp(App):
         self.client = client or Client()
         self.morning = MorningMemory(Path.cwd())
         self.board_place = BoardPlace()
+        self.files = None  # the project's files, while an `@` word is being typed
         self.folder = folder or Path.cwd().name
         self.theme = "ansi-dark"
         self.focus_mode = True
@@ -308,14 +311,35 @@ class SyntropyApp(App):
             working.update(text)
 
     def on_text_area_changed(self, changed):
+        self.suggest(changed.text_area)
+
+    def on_text_area_selection_changed(self, changed):
+        if "@" in changed.text_area.text:  # the cursor may have moved to or from an `@` word
+            self.suggest(changed.text_area)
+
+    def suggest(self, box):
+        """List what the `@` word at the cursor, or else the `/` command line, could be."""
+        row, column = box.cursor_location
+        line = box.document.get_line(row)
+        partial = partial_path(line[:column], line[column:])
+        if partial is None:
+            self.files = None  # the next `@` word lists the folder again
+            rows = commands.command_rows(self.agent.commands)
+            names = [name for name in rows if f"/{name}".startswith(box.text)]
+            typed = box.text.removeprefix("/")
+            self.show_suggestions(rows, names if box.text.startswith("/") else [], typed)
+            return
+        if self.files is None:
+            self.files = project_files(Path.cwd())
+        paths = [path for path in self.files if partial in path][:MAX_FILES]
+        self.show_suggestions(dict(zip(paths, paths, strict=True)), paths, partial)
+
+    def show_suggestions(self, rows, names, typed):
         suggestions = self.query_one("#suggestions", OptionList)
-        line = changed.text_area.text
-        rows = commands.command_rows(self.agent.commands)
-        names = [name for name in rows if f"/{name}".startswith(line)]
         suggestions.clear_options()
         suggestions.add_options(Option(Text(rows[name]), id=name) for name in names)
-        suggestions.display = line.startswith("/") and bool(names)
-        typed = line.removeprefix("/")  # a whole name is highlighted over a longer one
+        suggestions.display = bool(names)
+        # A whole name is highlighted over a longer one.
         suggestions.highlighted = names.index(typed) if typed in names else 0 if names else None
 
     def check_action(self, action, parameters):

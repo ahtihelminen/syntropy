@@ -1,5 +1,7 @@
 import asyncio
+import os
 import re
+import subprocess
 import time
 from pathlib import Path
 
@@ -1173,3 +1175,52 @@ async def test_a_long_list_scrolls_and_leaves_the_prompt_box_on_an_80_by_24_wind
         await settle(pilot)
         assert suggestions.scroll_y == suggestions.max_scroll_y > 0
         assert app.screen.region.contains_region(box.region)
+
+
+def write_files(folder, *paths):
+    for path in paths:
+        (folder / path).parent.mkdir(parents=True, exist_ok=True)
+        (folder / path).write_text("")
+
+
+@pytest.fixture
+def project(monkeypatch, tmp_path):
+    """A git repository as the project folder, untouched by the person's own git settings."""
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    subprocess.run(["git", "init", "--quiet", tmp_path], check=True)
+    write_files(tmp_path, "README.md", "src/app.py", "src/lines.py")
+    subprocess.run(["git", "-C", tmp_path, "add", "src/app.py"], check=True)
+    monkeypatch.chdir(tmp_path)
+    return tmp_path
+
+
+def offered(app):
+    suggestions = app.query_one("#suggestions")
+    ids = [suggestions.get_option_at_index(n).id for n in range(suggestions.option_count)]
+    return ids if suggestions.display else []
+
+
+async def test_an_at_word_anywhere_in_the_prompt_lists_the_matching_project_files(project):
+    async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
+        await pilot.press(*"read @src/")
+        assert offered(pilot.app) == ["src/app.py", "src/lines.py"]  # tracked and not yet added
+        await pilot.press(*"li")
+        assert offered(pilot.app) == ["src/lines.py"]
+        await pilot.press("space")
+        assert offered(pilot.app) == []
+        await pilot.press("ctrl+j", "@", "z", "z")
+        assert offered(pilot.app) == []  # nothing matches
+        await pilot.press("backspace", "backspace", "M", "E")
+        assert offered(pilot.app) == ["README.md"]
+
+
+async def test_the_files_follow_the_cursor_and_only_a_word_that_starts_with_at(project):
+    async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
+        await pilot.press(*"@READ now")
+        assert offered(pilot.app) == []
+        await pilot.press("left", "left", "left", "left")
+        assert offered(pilot.app) == ["README.md"]
+        await pilot.press("left")  # inside the word
+        assert offered(pilot.app) == []
+        await pilot.press("end", *" me@app")
+        assert offered(pilot.app) == []
