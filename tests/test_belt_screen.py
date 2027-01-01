@@ -386,6 +386,20 @@ async def test_a_second_press_while_reading_does_not_list_the_rows_twice():
         assert screen_lines(app)[:-1] == ["syntropy", "0 free", "CON-1  parked  waits for you"]
 
 
+async def test_enter_while_reading_does_not_stop_the_reload():
+    # The last answer is the job list, which names no job.
+    runner = GatedRunner(STATUS, waiting_status("CON-1"), [])
+    app = app_reading(runner)
+    async with app.run_test() as pilot:
+        await open_belt(pilot)
+        runner.gate.clear()
+        await pilot.press("u", "enter")
+        runner.gate.set()
+        await pilot.pause()
+        await pilot.pause()
+        assert "CON-1  parked  waits for you" in screen_lines(app)
+
+
 async def test_belt_runs_the_status_command_the_footer_is_told_to_run():
     runner = RecordingRunner(stdout=json.dumps({"breaker": None, "belt": []}))
     client = Client(runner=runner, environ={"SYNTROPY_STATUS_COMMAND": "fake status"})
