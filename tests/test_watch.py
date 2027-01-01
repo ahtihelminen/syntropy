@@ -82,6 +82,29 @@ def test_no_waiting_jobs_add_no_text():
     assert belt_text(empty) == "belt free"
 
 
+def with_belts(source, *paused):
+    belts = [{"name": f"b{n}", "paused": value, "lanes": []} for n, value in enumerate(paused)]
+    first, *rest = source["belt"]
+    return dict(source, belt=[*rest, dict(first, belts=belts)])
+
+
+def test_any_paused_belt_ends_every_form_of_the_text_with_paused():
+    busy = with_belts(dict(TWO, breaker="BREAKER TRIPPED"), False, True)
+    assert belt_text(busy) == "belt OTH-7 build, CON-150 review · 3 free · breaker · paused"
+    assert belt_text(busy, short=True) == "belt 2 busy · 3 free · breaker · paused"
+    assert belt_text(busy, short=True, free_count=False) == "belt 2 busy · breaker · paused"
+    assert belt_text(with_belts(FREE, True)) == "belt free · paused"
+    assert belt_text(with_belts(FREE, True), short=True) == "belt free · paused"
+
+
+def test_belts_with_none_paused_change_nothing():
+    for source in (BUSY, FREE, TWO):
+        unpaused = with_belts(source, False, False)
+        for short in (False, True):
+            assert belt_text(unpaused, short) == belt_text(with_belts(source), short)
+    assert belt_text(with_belts(BUSY, False)) == belt_text(BUSY) == "belt CON-150 review · 1 free"
+
+
 def test_the_command_is_the_environment_variable_else_the_default():
     assert Watch(environ={}).command() == DEFAULT_COMMAND == ["conveyor", "status", "--json"]
     assert Watch(environ={ENV_VAR: "fake status --x"}).command() == ["fake", "status", "--x"]
