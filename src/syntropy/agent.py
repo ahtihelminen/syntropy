@@ -137,7 +137,16 @@ class ClaudeAgent:
         self.commands = {}  # the agent's slash commands, name to description, once connected
 
     def history(self):
-        """The prompts, replies and tool steps of the conversation to carry on, oldest first."""
+        """The prompts, replies and tool steps of the conversation to carry on, oldest first.
+
+        Nothing if the transcript cannot be read: it only serves to remind the person.
+        """
+        try:
+            return self.read_history()
+        except Exception:  # the file is Claude Code's own, and its format may change
+            return []
+
+    def read_history(self):
         folder = str(self.options.cwd)
         session_id = self.options.resume
         if not session_id and self.options.continue_conversation:
