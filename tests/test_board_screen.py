@@ -1449,6 +1449,49 @@ async def test_t_in_the_item_view_drafts_the_key_for_the_operator_and_sends_noth
         assert len(app.screen_stack) == 1 and len(app.sessions) == 1
 
 
+async def press_h(pilot):
+    await pilot.press("h")
+    await pilot.pause()
+    await pilot.pause()
+
+
+def assert_handed_over(app, key):
+    """Back on the operator, which was sent the hand-over command and nothing else."""
+    assert len(app.screen_stack) == 1
+    assert app.active is app.operator
+    assert app.operator.agent.prompts == [f"/conveyor:handover {key}"]
+
+
+async def test_h_on_a_row_switches_to_the_operator_and_sends_it_the_handover_command():
+    app, made = app_with_new_agents()
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await pilot.press("enter")  # the board is then opened from the item's tab
+        await pilot.pause()
+        await open_board(pilot)
+        await pilot.press("down")
+        key = highlighted_key(app)
+        await press_h(pilot)
+        assert_handed_over(app, key)
+        assert made[0].prompts == [f"/conveyor:carry {app.sessions[1].name}"]
+
+
+async def test_h_runs_no_command_that_writes():
+    commands = []
+
+    async def runner(args):
+        commands.append(args)
+        return 0, FIXTURE, ""
+
+    app = SyntropyApp(ScriptedAgent(), client=Client(runner=runner, environ={}))
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        key = highlighted_key(app)
+        await press_h(pilot)
+        assert_handed_over(app, key)
+        assert commands == [["conveyor", "issues", "--json"]]
+
+
 def test_the_board_screen_holds_no_style_literals():
     source = (Path(syntropy.__file__).parent / "board_screen.py").read_text()
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:red|green|yellow|blue|magenta|cyan)\b", source)
