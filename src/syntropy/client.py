@@ -143,6 +143,10 @@ class Client:
         args = self.command(JOBS_ENV_VAR, JOBS_COMMAND)
         return await self.read(args, parse_jobs, "a job list")
 
+    async def job_number(self, key):
+        """The number of the belt's job for this subject, None when it lists none."""
+        return next((job["id"] for job in await self.jobs() if job["subject"] == key), None)
+
     async def status(self, parse):
         args = self.command(STATUS_ENV_VAR, STATUS_COMMAND)
         return await self.read(args, parse, "a status")
