@@ -16,9 +16,7 @@ NOTHING_READY = "Nothing is ready to start."
 NO_MATCH = "Nothing matches."
 NO_READY_MATCH = "Nothing ready matches."
 NO_PROJECT = "no project"
-KEYS = (
-    "↑/↓ move · enter start · v view · t say · h hand over · / find · r ready · u reload · esc back"
-)
+KEYS = "↑/↓  enter start  v view  t say  h hand  / find  r ready  u reload  esc back"
 
 
 def line(text, classes, name=None):
