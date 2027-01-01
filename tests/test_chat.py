@@ -1265,3 +1265,27 @@ async def test_a_folder_that_is_not_a_repository_offers_nothing_and_shows_no_err
         await pilot.press("enter")
         await pilot.pause()
         assert agent.prompts == ["@no"]
+
+
+@pytest.mark.parametrize(
+    "prompt",
+    ["read @READ", "@src", "/unknown\n@src"],
+)
+async def test_enter_with_files_listed_sends_the_prompt_as_typed(project, prompt):
+    agent = ScriptedAgent()
+    async with SyntropyApp(agent).run_test() as pilot:
+        await pilot.press(*["ctrl+j" if key == "\n" else key for key in prompt])
+        assert offered(pilot.app)
+        await pilot.press("enter")
+        await pilot.pause()
+        assert agent.prompts == [prompt]
+        assert offered(pilot.app) == []
+
+
+async def test_slash_commands_are_still_listed_and_completed_in_a_project_with_files(project):
+    async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
+        box = pilot.app.query_one("PromptBox")
+        await pilot.press("/", "c")
+        assert offered(pilot.app) == ["clear", "close", "copy"]
+        await pilot.press("down", "tab")
+        assert box.text == "/close"
