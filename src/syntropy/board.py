@@ -20,7 +20,9 @@ The input is a JSON list with one object per open issue:
   empty when missing or null. The item view shows them.
 - Optional: excerpt, a string, the start of the item's description, empty when
   missing or null. The item view shows it.
-- project is accepted and ignored, as is any other field.
+- Optional: project, a string naming the project the item belongs to, empty when
+  missing or null.
+- Any other field is accepted and ignored.
 """
 
 import json
@@ -47,6 +49,7 @@ class Item:
     labels: tuple[str, ...]
     branch: str
     excerpt: str
+    project: str
 
     @property
     def ready(self):
@@ -85,6 +88,7 @@ def parse_items(text):
             labels=tuple(entry.get("labels") or ()),
             branch=entry.get("branch") or "",
             excerpt=entry.get("excerpt") or "",
+            project=entry.get("project") or "",
         )
         for entry in entries
     ]
