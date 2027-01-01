@@ -199,6 +199,7 @@ class Session:
                             reply = None
                         self.show(card_for(event, self))
                         self.mark_attention()
+                        self.app.ring_if_away()
                         if len(self.app.screen_stack) > 1:  # another screen hides the chat
                             self.app.notify(f"{self.name} waits for approval", markup=False)
         except Exception as error:

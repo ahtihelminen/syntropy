@@ -139,6 +139,11 @@ class SyntropyApp(App):
         auto = auto * (session.mode == "auto")
         return f"{number} {name}{auto}{state}{dot}"
 
+    def ring_if_away(self):
+        """Ring the terminal bell for a person who is looking at another window."""
+        if not self.app_focus:
+            self.bell()
+
     def refresh_tabs(self):
         # A loop, not query_one: the timer can fire at shutdown, after the line is removed.
         for tabs in self.query("#tabs"):

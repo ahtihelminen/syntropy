@@ -850,6 +850,38 @@ def working_line(app):
     return str(app.query_one("#working").render())
 
 
+def count_bells(app):
+    """One entry for each ring of the bell, which a headless app does not sound."""
+    rings = []
+    app.bell = lambda: rings.append("ring")
+    return rings
+
+
+async def look_away(app, pilot):
+    app.post_message(events.AppBlur())
+    await pilot.pause()
+
+
+EDIT = ("Edit", "a.py", {"file_path": "a.py", "new_string": "x"})
+QUESTION = (
+    "AskUserQuestion",
+    "Which?",
+    {"questions": [{"question": "Which?", "options": [{"label": "a"}, {"label": "b"}]}]},
+)
+
+
+@pytest.mark.parametrize("request_of", [EDIT, QUESTION], ids=["approval", "question"])
+async def test_a_card_that_arrives_while_the_app_is_not_focused_rings_once(request_of):
+    app = SyntropyApp(ScriptedAgent(Approval(*request_of)))
+    rings = count_bells(app)
+    async with app.run_test() as pilot:
+        await look_away(app, pilot)
+        app.operator.prompts.put_nowait("hi")
+        await settle(pilot)
+        assert app.query_one("ApprovalCard, QuestionCard")
+        assert rings == ["ring"]
+
+
 async def test_the_working_line_ends_with_the_number_of_prompts_queued():
     app = SyntropyApp(ScriptedAgent(Say("ok"), gate=asyncio.Event()))
     async with app.run_test() as pilot:
