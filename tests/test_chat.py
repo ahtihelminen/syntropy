@@ -978,3 +978,13 @@ async def test_once_connected_a_slash_lists_syntropys_commands_and_then_the_agen
         assert suggested(app) == ["compact"]
         row = app.query_one("#suggestions").get_option_at_index(0).prompt
         assert str(row).startswith("/compact ") and str(row).endswith("Compact the chat.")
+
+
+async def test_a_command_both_have_is_listed_once_as_syntropys():
+    app = SyntropyApp(HasCommands(clear="The agent's own clear.", compact="Compact the chat."))
+    async with app.run_test() as pilot:
+        await send(pilot, "hi")
+        await pilot.press(*"/c")
+        assert suggested(app) == ["clear", "close", "copy", "compact"]
+        row = str(app.query_one("#suggestions").get_option_at_index(0).prompt)
+        assert row.endswith("Clear the conversation on screen.")
