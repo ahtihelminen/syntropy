@@ -1,4 +1,6 @@
 import asyncio
+import os
+from pathlib import Path
 
 import pytest
 from claude_agent_sdk import (
@@ -434,6 +436,11 @@ async def test_the_agent_gives_its_commands_once_it_has_connected(clients):
         "compact": "Compact the chat.",
         "conveyor:carry": "Carry an item. Then stop.",
     }
+
+
+def test_no_test_reads_the_real_claude_folder():
+    folder = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude"))
+    assert not folder.is_relative_to(Path.home() / ".claude")
 
 
 def test_the_agent_asks_the_sdk_for_partial_messages():
