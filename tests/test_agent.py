@@ -190,6 +190,15 @@ async def test_the_tool_line_and_the_working_step_of_a_question_name_the_questio
         agent.client.finish.set()
 
 
+@pytest.mark.parametrize("tool_input", [{}, {"questions": "Which port?"}])
+async def test_a_badly_formed_question_call_does_not_fail_the_reply(tool_input):
+    agent = stubbed_agent("manual")
+    agent.client = ToolUsingClient("AskUserQuestion", tool_input)
+    agent.client.finish.set()
+    [event] = await anext_all(agent)
+    assert event.name == "AskUserQuestion"
+
+
 async def anext_all(agent):
     return [event async for event in agent.ask("go")]
 

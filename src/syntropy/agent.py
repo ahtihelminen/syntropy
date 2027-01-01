@@ -265,5 +265,8 @@ def session_file(project_dir, item=None):
 def summarize(tool, tool_input):
     """The questions asked, or else the first value of the input: a file or command for most."""
     if tool == QUESTION_TOOL:
-        return " · ".join(question["question"] for question in tool_input["questions"])
+        try:
+            return " · ".join(question["question"] for question in tool_input["questions"])
+        except (KeyError, TypeError):  # a tool line comes before the input has been checked
+            pass
     return str(next(iter(tool_input.values()), ""))
