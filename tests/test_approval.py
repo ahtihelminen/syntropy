@@ -183,6 +183,23 @@ async def test_enter_denies_with_the_typed_reason_and_queues_no_prompt():
         assert agent.prompts == ["go", "next"]
 
 
+async def test_escape_while_typing_the_reason_returns_to_the_card():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        box = app.query_one(PromptBox)
+        await pilot.press("r", *"no", "escape")
+        await pilot.pause()
+        assert app.focused is app.query_one(ApprovalCard)
+        assert not approval.answer.done()
+        assert agent.interrupts == 0
+        assert box.text == ""
+        assert str(box.placeholder) == "Ask, or type / for commands"
+        await pilot.press("y")
+        await pilot.pause()
+        assert agent.answers == [(True, "")]
+
+
 async def test_ctrl_o_reaches_a_waiting_card_from_the_prompt_box():
     approval, agent, app = await asking_app()
     async with app.run_test() as pilot:

@@ -29,8 +29,11 @@ class PromptBox(TextArea):
         self.focus()
 
     def end_reason(self):
-        self.denying = None
-        self.placeholder = self.usual_placeholder
+        """Go back to taking prompts. What was typed of a reason is dropped."""
+        if self.denying:
+            self.denying = None
+            self.placeholder = self.usual_placeholder
+            self.text = ""
 
     def recall(self, step):
         """Show the older (-1) or newer (1) line. False if there is none."""
@@ -82,3 +85,7 @@ class PromptBox(TextArea):
             event.stop()
             event.prevent_default()
             self.replace("\n", *self.selection, maintain_selection_offset=False)
+        elif event.key == "escape" and self.denying:
+            event.stop()  # the app's escape would stop the turn
+            event.prevent_default()
+            self.denying.focus()

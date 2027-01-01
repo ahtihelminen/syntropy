@@ -329,7 +329,6 @@ class SyntropyApp(App):
         prompt = submitted.text
         box = submitted.prompt_box
         if card := box.denying:
-            box.clear()
             box.end_reason()
             card.action_decide(False, prompt.strip() or DENIED)
             return
