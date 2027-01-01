@@ -63,8 +63,8 @@ def parse_report(text):
     if not isinstance(night["waiting"], list):
         raise TypeError("waiting is not a list")
     for card in night["waiting"]:
-        # A group on hold is the one entry conveyor sends without a title.
-        untitled = card["kind"] == "on_hold" and "title" not in card
+        # A group on hold and a held item are the entries conveyor sends without a title.
+        untitled = card["kind"] in ("on_hold", "held_item") and "title" not in card
         for field in CARD_FIELDS if untitled else (*CARD_FIELDS, "title"):
             if not isinstance(card[field], str):
                 raise TypeError(f"{field} of a waiting entry is not text")
