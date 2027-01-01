@@ -18,7 +18,7 @@ from claude_agent_sdk import (
 )
 from textual.widgets import Markdown
 
-from syntropy.agent import Approval, ClaudeAgent, Say, SayEnd, SayPart, session_file
+from syntropy.agent import Approval, ClaudeAgent, Failed, Say, SayEnd, SayPart, session_file
 from syntropy.app import SyntropyApp
 from syntropy.approval import ApprovalCard
 
@@ -266,6 +266,34 @@ async def test_leaving_the_app_disconnects_the_client():
 class RepliesWithASessionId(StubClient):
     async def receive_response(self):
         yield ResultMessage("success", 1, 1, False, 1, "session-1")
+
+
+class EndsWith(StubClient):
+    """Its reply is only the result that ends the turn."""
+
+    def __init__(self, subtype, is_error, **fields):
+        super().__init__()
+        self.result = ResultMessage(subtype, 1, 1, is_error, 1, "session-1", **fields)
+
+    async def receive_response(self):
+        yield self.result
+
+
+@pytest.mark.parametrize(
+    ("subtype", "fields", "reason"),
+    [
+        ("error_max_turns", {"errors": ["Reached 3 turns", "Gave up"]}, "Reached 3 turns; Gave up"),
+        ("success", {"result": "API Error: 529 Overloaded"}, "API Error: 529 Overloaded"),
+        ("error_max_turns", {"terminal_reason": "max_turns"}, "max_turns"),
+        ("error_during_execution", {"errors": []}, "error_during_execution"),
+    ],
+)
+async def test_an_error_result_yields_an_event_that_says_what_ended_the_turn(
+    subtype, fields, reason
+):
+    agent = stubbed_agent("manual")
+    agent.client = EndsWith(subtype, True, **fields)
+    assert await anext_all(agent) == [Failed(reason)]
 
 
 async def test_the_operators_session_id_is_written_after_a_reply_and_a_later_agent_resumes_it(
