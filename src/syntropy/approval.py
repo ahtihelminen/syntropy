@@ -123,6 +123,8 @@ class ApprovalCard(Widget, can_focus=True):
         verdict = "✓ allowed" if allowed else "✗ denied"
         record = f"{verdict} {self.approval.tool} {self.summary}"
         self.show_record(allowed, chat_line("decision", record))
+        if self.app.denying is self:
+            self.app.end_reason()
         had_focus = self.has_focus
         self.remove()
         if had_focus:

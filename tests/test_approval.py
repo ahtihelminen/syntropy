@@ -262,6 +262,28 @@ async def test_a_newly_arriving_card_does_not_take_focus_from_the_reason():
         assert app.query_one(PromptBox).text == "yn"
 
 
+@pytest.mark.parametrize("leave", ["switch tabs", "card closed"])
+async def test_leaving_the_card_stops_asking_for_its_reason(leave):
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        other = ScriptedAgent()
+        await app.add_session(other, "CON-140")
+        box = app.query_one(PromptBox)
+        usual = box.placeholder
+        await pilot.press("r", *"no")
+        if leave == "switch tabs":
+            await pilot.press("alt+2")
+        else:
+            app.operator.deny_pending_approvals()
+        await pilot.pause()
+        assert box.placeholder == usual
+        assert box.text == ""
+        await pilot.press(*"hi", "enter")
+        await pilot.pause()
+        assert "hi" in (other if leave == "switch tabs" else agent).prompts
+
+
 async def test_ctrl_o_reaches_a_waiting_card_from_the_prompt_box():
     approval, agent, app = await asking_app()
     async with app.run_test() as pilot:
