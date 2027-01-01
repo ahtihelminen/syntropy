@@ -37,10 +37,12 @@ def run_command(app, line):
     return True
 
 
-def command_rows():
-    """Each command as one line, with the summaries in a column."""
-    width = max(map(len, COMMANDS)) + 3
-    return {name: f"{'/' + name:<{width}}{command.summary}" for name, command in COMMANDS.items()}
+def command_rows(agent_commands=()):
+    """Each command as one line, with the summaries in a column. The agent's follow syntropy's."""
+    summaries = {name: command.summary for name, command in COMMANDS.items()}
+    summaries |= dict(agent_commands)
+    width = max(map(len, summaries)) + 3
+    return {name: f"{'/' + name:<{width}}{summary}" for name, summary in summaries.items()}
 
 
 def show_help(app):

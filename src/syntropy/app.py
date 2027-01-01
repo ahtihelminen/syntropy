@@ -300,8 +300,8 @@ class SyntropyApp(App):
     def on_text_area_changed(self, changed):
         suggestions = self.query_one("#suggestions", OptionList)
         line = changed.text_area.text
-        names = [name for name in commands.COMMANDS if f"/{name}".startswith(line)]
-        rows = commands.command_rows()
+        rows = commands.command_rows(self.agent.commands)
+        names = [name for name in rows if f"/{name}".startswith(line)]
         suggestions.clear_options()
         suggestions.add_options(Option(Text(rows[name]), id=name) for name in names)
         suggestions.display = line.startswith("/") and bool(names)

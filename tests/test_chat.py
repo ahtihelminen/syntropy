@@ -17,6 +17,8 @@ from syntropy.lines import WORKING_FRAMES, chat_line, working_text
 class ScriptedAgent:
     """Answers every prompt with the same events and remembers what it was asked."""
 
+    commands = {}
+
     def __init__(self, *events, gate=None, continues_conversation=False):
         self.events = events
         self.continues_conversation = continues_conversation
@@ -938,3 +940,41 @@ async def test_while_suggestions_show_the_arrows_move_the_highlight_and_recall_n
         await pilot.press("/", "down", "down", "up")
         assert suggestions.highlighted == 1
         assert box.text == "/"
+
+
+class HasCommands(ScriptedAgent):
+    """Has its commands only once the first prompt has connected it, as the real agent does."""
+
+    def __init__(self, **offered):
+        super().__init__()
+        self.offered = offered
+
+    async def ask(self, prompt):
+        self.commands = self.offered
+        async for event in super().ask(prompt):
+            yield event
+
+
+def suggested(app):
+    suggestions = app.query_one("#suggestions")
+    options = range(suggestions.option_count * suggestions.display)
+    return [suggestions.get_option_at_index(i).id for i in options]
+
+
+async def test_once_connected_a_slash_lists_syntropys_commands_and_then_the_agents():
+    agent = HasCommands(compact="Compact the chat.", cost="Show the cost.")
+    app = SyntropyApp(agent)
+    async with app.run_test() as pilot:
+        await pilot.press("/")
+        own = suggested(app)
+        assert "compact" not in own
+        await pilot.press("backspace")
+        await send(pilot, "hi")
+        await pilot.press("/")
+        assert suggested(app) == [*own, "compact", "cost"]
+        await pilot.press("c")
+        assert suggested(app) == ["clear", "close", "copy", "compact", "cost"]
+        await pilot.press("o", "m")
+        assert suggested(app) == ["compact"]
+        row = app.query_one("#suggestions").get_option_at_index(0).prompt
+        assert str(row).startswith("/compact ") and str(row).endswith("Compact the chat.")
