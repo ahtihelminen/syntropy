@@ -12,6 +12,7 @@ from test_chat import ScriptedAgent, transcript
 from test_main import start
 from textual.screen import Screen
 
+import syntropy.agent
 from syntropy.agent import Approval, ClaudeAgent, Say, session_file
 from syntropy.app import SyntropyApp
 from syntropy.lines import WORKING_FRAMES
@@ -547,6 +548,29 @@ async def test_new_while_a_prompt_waits_for_the_connect_changes_nothing_and_says
         await pilot.pause()
         assert client.queries == ["hello"]
         assert forgotten == []
+
+
+async def test_new_while_a_prompt_is_retrying_the_connect_changes_nothing(tmp_path, monkeypatch):
+    app, connected = resume_slowly(monkeypatch, tmp_path)
+    failures = [ConnectionError("no network")]
+
+    class FailsOnce(syntropy.agent.ClaudeSDKClient):
+        async def connect(self):
+            if failures:
+                raise failures.pop()
+            await super().connect()
+
+    monkeypatch.setattr("syntropy.agent.ClaudeSDKClient", FailsOnce)
+    async with app.run_test() as pilot:
+        client = await open_item(app, pilot, "CON-1")
+        await type_line(pilot, "hello")  # taken off the queue, and now connecting
+        await type_line(pilot, "/new")
+        assert transcript(app)[-1] == WAITING_NOTICE
+        connected.set()
+        client.finish.set()
+        await pilot.pause()
+        await pilot.pause()
+        assert client.queries == ["hello"]
 
 
 async def test_escape_after_a_refused_new_follows_no_announcement_of_a_new_conversation(

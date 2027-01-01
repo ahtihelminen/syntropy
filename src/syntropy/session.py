@@ -52,6 +52,7 @@ class Session:
         self.name = name
         self.mode = "manual"
         self.prompts = PromptQueue()
+        self.taken = None  # what the worker took off the queue and is still handling
         self.busy = False
         self.has_run = False  # a turn, so that an idle tab can say it finished
         self.attention = False
@@ -96,9 +97,14 @@ class Session:
         self.busy = busy
         self.app.sync_busy()
 
+    def prompt_waiting(self):
+        """True if a prompt is still to be sent. Meant for a tab that is not busy."""
+        return isinstance(self.taken, str) or self.prompts.holds_prompt()
+
     async def answer_prompts(self):
         while True:
-            prompt = await self.prompts.get()  # None only asks for the check below
+            self.taken = None
+            prompt = self.taken = await self.prompts.get()  # None only asks for the check below
             if prompt is FORGET:
                 await self.agent.forget()
                 self.unchecked = False  # there is no old conversation left to check
