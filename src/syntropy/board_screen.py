@@ -22,6 +22,12 @@ def line(text, classes, name=None):
     return Static(text, classes=classes, name=name, markup=False)
 
 
+class BoardPlace:
+    """Where the board was left, for the next time it is opened in this run."""
+
+    key = None  # of the highlighted item
+
+
 class BoardScreen(Screen):
     BINDINGS = [
         Binding("escape", "back", "back"),
@@ -34,9 +40,10 @@ class BoardScreen(Screen):
         Binding("u", "reload", "reload"),
     ]
 
-    def __init__(self, client):
+    def __init__(self, client, place):
         super().__init__()
         self.client = client
+        self.place = place
         self.cursor = 0
         self.items = None  # until a read succeeds
         self.ready_only = False
@@ -115,7 +122,7 @@ class BoardScreen(Screen):
                 message = NO_READY_MATCH if self.ready_only else NO_MATCH
             widgets = [line(message, "board-message")]
         rows = self.rows()
-        highlighted = rows[self.cursor].name if rows else None
+        highlighted = rows[self.cursor].name if rows else self.place.key
         view = self.query_one("#board")
         # Locked, so that a key pressed during the first listing cannot list the rows twice.
         async with view.batch():
@@ -132,6 +139,8 @@ class BoardScreen(Screen):
         rows = self.rows()
         for position, row in enumerate(rows):
             row.set_class(position == self.cursor, "highlighted")
+        # None without rows, so that the rows listed next start at the first.
+        self.place.key = rows[self.cursor].name if rows else None
         if rows:
             rows[self.cursor].scroll_visible()
 
