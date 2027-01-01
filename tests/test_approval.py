@@ -124,7 +124,7 @@ async def test_n_lists_the_reasons_and_a_number_denies_with_that_one():
         await pilot.press("n")
         await pilot.pause()
         assert card_lines(app) == REASONS
-        assert hint(app) == "1-4 deny with reason · enter deny"
+        assert hint(app) == "1-4 deny with reason · enter deny · esc back"
         await pilot.press("y", "e", "5")
         assert not approval.answer.done()
         await pilot.press("2")
@@ -143,6 +143,36 @@ async def test_enter_on_the_list_of_reasons_denies_without_one():
         await pilot.pause()
         assert agent.answers == [(False, "The person denied this change.")]
         assert not app.query(ApprovalCard)
+
+
+async def test_escape_goes_back_from_the_reasons_to_the_unanswered_card():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        card = app.query_one(ApprovalCard)
+        unanswered = card_lines(app)
+        await pilot.press("n", "escape")
+        await pilot.pause()
+        assert card_lines(app) == unanswered
+        assert hint(app) == "y allow · n deny"
+        assert app.focused is card
+        assert not approval.answer.done()
+        assert agent.interrupts == 0
+        await pilot.press("1", "enter")
+        assert not approval.answer.done()
+        await pilot.press("y")
+        await pilot.pause()
+        assert agent.answers == [(True, "")]
+
+
+async def test_going_back_keeps_every_line_that_was_shown():
+    app = long_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        await pilot.press("e", "n", "escape")
+        await pilot.pause()
+        assert card_lines(app) == EVERY_LINE
+        assert hint(app) == "y allow · n deny"
 
 
 async def test_the_list_of_reasons_fits_an_80_by_24_window():

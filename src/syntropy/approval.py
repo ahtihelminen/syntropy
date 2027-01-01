@@ -14,7 +14,7 @@ PREVIEW_LINES = 8
 ANSWER_HINT = "y allow · n deny"
 SHOW_ALL_HINT = "e every line"
 REASONS = ("not now", "smaller change", "ask me first", "stop")
-REASON_HINT = f"1-{len(REASONS)} deny with reason · enter deny"
+REASON_HINT = f"1-{len(REASONS)} deny with reason · enter deny · esc back"
 
 
 def change_lines(change):
@@ -71,6 +71,7 @@ class ApprovalCard(Widget, can_focus=True):
         Binding("n", "list_reasons", "deny"),
         Binding("e", "show_all", "every line"),
         Binding("enter", "decide(False)", show=False),
+        Binding("escape", "back", show=False),
         *[
             Binding(str(number), f"decide(False, {reason!r})", show=False)
             for number, reason in enumerate(REASONS, 1)
@@ -88,8 +89,10 @@ class ApprovalCard(Widget, can_focus=True):
         yield Static(self.approval.tool, markup=False, classes="card-title")
         if self.listing:
             lines = [f"  {number}. {reason}" for number, reason in enumerate(REASONS, 1)]
-        else:
-            lines = preview(self.approval.tool, self.approval.tool_input) or [self.approval.summary]
+        elif self.cut:
+            lines = preview(self.approval.tool, self.approval.tool_input)
+        else:  # every line, whether the call is short or the person asked to see it
+            lines = every_line(self.approval.tool_input) or [self.approval.summary]
         yield from map(card_line, lines)
         self.hint = Static(self.hint_text(self.has_focus), classes="card-hint")
         yield self.hint
@@ -103,11 +106,15 @@ class ApprovalCard(Widget, can_focus=True):
 
     def check_action(self, action, parameters):
         """The list of reasons takes its own keys, and only those."""
-        for_the_list = action == "decide" and not parameters[0]
+        for_the_list = action == "back" or (action == "decide" and not parameters[0])
         return self.listing == for_the_list
 
     def action_list_reasons(self):
         self.listing = True
+        self.refresh(recompose=True)
+
+    def action_back(self):
+        self.listing = False
         self.refresh(recompose=True)
 
     def on_mount(self):
