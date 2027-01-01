@@ -1064,6 +1064,26 @@ async def test_enter_in_an_empty_find_field_closes_it():
         assert len(app.sessions) == 1
 
 
+@pytest.mark.parametrize("keys", [[], ["enter"]], ids=["in the field", "on the rows"])
+async def test_escape_clears_the_find_text_and_a_second_escape_leaves_the_board(keys):
+    app = app_with_items(*FINDABLE)
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await find(pilot, "print")
+        await pilot.press(*keys)
+        await pilot.press("escape")
+        await pilot.pause()
+        assert isinstance(app.screen, BoardScreen)
+        assert not find_field(app).display and find_field(app).value == ""
+        assert row_keys(app) == ["AB-1", "AB-2", "CD-3"]
+        assert highlighted_key(app) == "CD-3"  # still on the item that was found
+        await pilot.press("k")  # the keys are the rows' again
+        assert highlighted_key(app) == "AB-2"
+        await pilot.press("escape")
+        await pilot.pause()
+        assert not isinstance(app.screen, BoardScreen)
+
+
 def test_the_board_screen_holds_no_style_literals():
     source = (Path(syntropy.__file__).parent / "board_screen.py").read_text()
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:red|green|yellow|blue|magenta|cyan)\b", source)

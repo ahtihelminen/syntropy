@@ -22,7 +22,7 @@ def line(text, classes, name=None):
 
 class BoardScreen(Screen):
     BINDINGS = [
-        Binding("escape", "app.pop_screen", "back"),
+        Binding("escape", "back", "back"),
         Binding("down,j", "next", "next", show=False),
         Binding("up,k", "previous", "previous", show=False),
         Binding("enter", "start", "start"),
@@ -178,6 +178,15 @@ class BoardScreen(Screen):
         # An empty field has nothing to show, so it closes.
         submitted.input.display = bool(submitted.value)
         self.set_focus(None)
+
+    def action_back(self):
+        field = self.query_one("#find", Input)
+        if not field.display:
+            self.app.pop_screen()
+            return
+        self.set_focus(None)
+        field.display = False
+        field.value = ""  # on_input_changed lists the rows again
 
     async def action_toggle_ready(self):
         self.ready_only = not self.ready_only
