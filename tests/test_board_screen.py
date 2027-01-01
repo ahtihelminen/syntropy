@@ -1297,6 +1297,31 @@ async def test_the_view_of_an_item_the_belt_does_not_hold_offers_no_o(flag):
         assert app.screen is view
 
 
+@pytest.mark.parametrize(
+    ("jobs", "why"),
+    [
+        (
+            (2, "", "no belt\n  here"),
+            "`conveyor jobs --json` exited with 2: no belt here",
+        ),
+        ((0, "[]", ""), "The belt lists no job for AB-1."),
+        ((0, '[{"id": 7, "subject": "AB-10"}]', ""), "The belt lists no job for AB-1."),
+    ],
+    ids=["failed read", "no jobs", "another item's job"],
+)
+async def test_o_says_in_one_line_why_there_is_no_job_and_stays_on_the_item(jobs, why):
+    app = app_with_a_belt({"key": "AB-1", "held": True}, jobs=jobs)
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await view_item(pilot)
+        view = app.screen
+        await press_o(pilot)
+        assert app.is_running
+        assert app.screen is view
+        assert board_texts(app, ".item-notice") == [why]
+        assert view.query_one(".item-notice").region.height == 1
+
+
 def test_the_board_screen_holds_no_style_literals():
     source = (Path(syntropy.__file__).parent / "board_screen.py").read_text()
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:red|green|yellow|blue|magenta|cyan)\b", source)
