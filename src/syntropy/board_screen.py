@@ -174,6 +174,11 @@ class BoardScreen(Screen):
         field.display = True
         field.focus()
 
+    def on_input_submitted(self, submitted):
+        # An empty field has nothing to show, so it closes.
+        submitted.input.display = bool(submitted.value)
+        self.set_focus(None)
+
     async def action_toggle_ready(self):
         self.ready_only = not self.ready_only
         await self.filter_items()
