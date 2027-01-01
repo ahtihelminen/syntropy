@@ -40,7 +40,8 @@ def run_command(app, line):
 def command_rows(agent_commands=()):
     """Each command as one line, with the summaries in a column. The agent's follow syntropy's."""
     summaries = {name: command.summary for name, command in COMMANDS.items()}
-    summaries |= dict(agent_commands)
+    for name, description in dict(agent_commands).items():
+        summaries.setdefault(name, description)  # of two with one name, only syntropy's runs
     width = max(map(len, summaries)) + 3
     return {name: f"{'/' + name:<{width}}{summary}" for name, summary in summaries.items()}
 
