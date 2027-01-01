@@ -1130,6 +1130,16 @@ async def test_a_board_opened_again_has_the_ready_filter_as_it_was_left(presses)
         assert row_keys(app) == (["AB-1"] if presses == 1 else ["AB-1", "AB-2"])
 
 
+async def test_a_board_opened_again_without_the_item_highlights_the_first_row():
+    client = ChangingClient(entries("AB-1", "AB-2", "AB-3"), entries("AB-1", "AB-3"))
+    app = SyntropyApp(ScriptedAgent(), client=client)
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await pilot.press("down")
+        await reopen_board(pilot)
+        assert highlighted_key(app) == "AB-1"
+
+
 def test_the_board_screen_holds_no_style_literals():
     source = (Path(syntropy.__file__).parent / "board_screen.py").read_text()
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:red|green|yellow|blue|magenta|cyan)\b", source)
