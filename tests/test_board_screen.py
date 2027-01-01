@@ -1492,6 +1492,26 @@ async def test_h_runs_no_command_that_writes():
         assert commands == [["conveyor", "issues", "--json"]]
 
 
+NOT_HANDED_OVER = [
+    ({"held": True}, "The belt holds AB-1."),
+    ({"held": True, "agent": True}, "The belt holds AB-1."),
+    ({"agent": True}, "AB-1 is already for the belt."),
+    ({"epic": True}, "AB-1 is an epic: pick one of its items."),
+]
+
+
+@pytest.mark.parametrize(("flags", "why"), NOT_HANDED_OVER)
+async def test_h_on_a_row_that_cannot_be_handed_over_sends_nothing_and_says_why(flags, why):
+    app = app_with_items({"key": "AB-1", **flags})
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await press_h(pilot)
+        assert isinstance(app.screen, BoardScreen)
+        assert board_texts(app, ".board-notice") == [why]
+        assert app.screen.query_one(".board-notice").region.height == 1
+        assert app.operator.agent.prompts == []
+
+
 def test_the_board_screen_holds_no_style_literals():
     source = (Path(syntropy.__file__).parent / "board_screen.py").read_text()
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:red|green|yellow|blue|magenta|cyan)\b", source)

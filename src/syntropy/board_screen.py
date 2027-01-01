@@ -215,6 +215,9 @@ class BoardScreen(Screen):
 
     def hand_over(self, item):
         """Leave the board and have the operator's agent hand the item to the belt."""
+        if item.handover_refusal:
+            self.say(item.handover_refusal)
+            return
         app = self.app
         app.pop_screen()
         app.switch_to(0)

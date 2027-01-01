@@ -65,6 +65,13 @@ class Item:
             return f"{self.key} is an epic: pick one of its items."
         return ""
 
+    @property
+    def handover_refusal(self):
+        """Why h does not hand it to the belt, empty when it does."""
+        if self.agent and not self.held:
+            return f"{self.key} is already for the belt."
+        return self.refusal
+
 
 def parse_items(text):
     """Read the JSON text into items, in the order given."""
