@@ -1224,3 +1224,19 @@ async def test_the_files_follow_the_cursor_and_only_a_word_that_starts_with_at(p
         assert offered(pilot.app) == []
         await pilot.press("end", *" me@app")
         assert offered(pilot.app) == []
+
+
+async def test_tab_puts_the_highlighted_file_in_place_of_the_at_word(project):
+    async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
+        box = pilot.app.query_one("PromptBox")
+        await pilot.press(*"see  now", *["left"] * 4, "@", "s", "r", "c")
+        suggestions = pilot.app.query_one("#suggestions")
+        await pilot.press("down")
+        assert suggestions.highlighted == 1
+        await pilot.press("up")
+        assert suggestions.highlighted == 0
+        await pilot.press("down", "tab")
+        assert box.text == "see @src/lines.py now"
+        assert box.cursor_location == (0, len("see @src/lines.py"))
+        assert offered(pilot.app) == []  # the word now names the only match
+        assert pilot.app.focused is box

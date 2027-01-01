@@ -85,6 +85,7 @@ class SyntropyApp(App):
         self.morning = MorningMemory(Path.cwd())
         self.board_place = BoardPlace()
         self.files = None  # the project's files, while an `@` word is being typed
+        self.partial = None  # what follows the `@` of the word at the cursor
         self.folder = folder or Path.cwd().name
         self.theme = "ansi-dark"
         self.focus_mode = True
@@ -321,7 +322,7 @@ class SyntropyApp(App):
         """List what the `@` word at the cursor, or else the `/` command line, could be."""
         row, column = box.cursor_location
         line = box.document.get_line(row)
-        partial = partial_path(line[:column], line[column:])
+        partial = self.partial = partial_path(line[:column], line[column:])
         if partial is None:
             self.files = None  # the next `@` word lists the folder again
             rows = commands.command_rows(self.agent.commands)
@@ -332,6 +333,8 @@ class SyntropyApp(App):
         if self.files is None:
             self.files = project_files(Path.cwd())
         paths = [path for path in self.files if partial in path][:MAX_FILES]
+        if paths == [partial]:
+            paths = []  # the word already names the only match
         self.show_suggestions(dict(zip(paths, paths, strict=True)), paths, partial)
 
     def show_suggestions(self, rows, names, typed):
@@ -356,14 +359,20 @@ class SyntropyApp(App):
         else:
             suggestions.action_cursor_up()
 
-    def highlighted_command(self):
+    def highlighted_suggestion(self):
         suggestions = self.query_one("#suggestions", OptionList)
-        return "/" + suggestions.get_option_at_index(suggestions.highlighted or 0).id
+        return suggestions.get_option_at_index(suggestions.highlighted or 0).id
 
     def action_complete(self):
         box = self.query_one(PromptBox)
-        box.text = self.highlighted_command()
-        box.move_cursor(box.document.end)
+        if self.partial is None:
+            box.text = "/" + self.highlighted_suggestion()
+            box.move_cursor(box.document.end)
+        else:
+            row, column = box.cursor_location
+            path = "@" + self.highlighted_suggestion()
+            box.replace(path, (row, column - len(self.partial) - 1), (row, column),
+                        maintain_selection_offset=False)
 
     def on_prompt_box_submitted(self, submitted):
         prompt = submitted.text
@@ -373,7 +382,7 @@ class SyntropyApp(App):
             return
         one_word = prompt.startswith("/") and " " not in prompt
         if one_word and self.query_one("#suggestions").display:
-            prompt = self.highlighted_command()
+            prompt = "/" + self.highlighted_suggestion()
         submitted.prompt_box.clear()
         if not prompt.strip():
             return
