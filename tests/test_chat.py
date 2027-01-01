@@ -187,6 +187,14 @@ async def test_an_answered_question_of_a_carried_on_conversation_shows_the_choic
     ]
 
 
+async def test_two_answered_questions_of_one_call_show_on_one_line():
+    pairs = '"Which port?"="5432", "Which host?"="db, the "main" one"'
+    asked_conversation(["Which port?", "Which host?"], content=answered_result(pairs))
+    assert (await carried_on_lines(focus_mode=True))[2] == (
+        '✓ allowed AskUserQuestion Which port? → 5432 · Which host? → db, the "main" one'
+    )
+
+
 async def test_up_recalls_the_prompts_of_the_carried_on_conversation():
     earlier_conversation()
     app = SyntropyApp(ClaudeAgent(Path.cwd(), operator=True))
