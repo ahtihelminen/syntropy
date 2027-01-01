@@ -1,5 +1,6 @@
 import json
 
+import pytest
 from test_chat import ScriptedAgent
 from test_client import RecordingRunner
 
@@ -91,5 +92,29 @@ async def test_arrows_move_enter_opens_the_job_and_escape_goes_back():
         await pilot.press("escape")
         assert app.screen is listed
         assert highlighted(app) == "CON-2"
+        await pilot.press("escape")
+        assert app.screen is chat
+
+
+@pytest.mark.parametrize(
+    ("runner", "message"),
+    [
+        (
+            RecordingRunner(exit_code=1, stderr="the daemon\nsaid [/no]"),
+            "`conveyor jobs --all --json` exited with 1: the daemon said [/no]",
+        ),
+        (RecordingRunner(stdout="[]"), "No jobs."),
+    ],
+)
+async def test_a_failing_command_shows_its_error_and_no_jobs_says_so(runner, message):
+    app = app_reading(runner)
+    async with app.run_test() as pilot:
+        chat = app.screen
+        await open_jobs(pilot)
+        listed = app.screen
+        assert rows(app) == [message]
+        await pilot.press("enter")
+        await pilot.pause()
+        assert app.screen is listed
         await pilot.press("escape")
         assert app.screen is chat
