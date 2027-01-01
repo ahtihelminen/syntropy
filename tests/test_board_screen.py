@@ -352,8 +352,7 @@ async def test_the_board_names_the_move_start_ready_and_back_keys_also_at_the_la
         def assert_keys_named():
             hint = app.screen.query_one(".key-hint")
             keys_named = (
-                "↑/↓ move · enter start · v view · t say · h hand over · "
-                "/ find · r ready · u reload · esc back"
+                "↑/↓  enter start  v view  t say  h hand  / find  r ready  u reload  esc back"
             )
             assert str(hint.render()) == keys_named
             assert app.screen.region.contains_region(hint.region) and hint.region.area
@@ -364,6 +363,13 @@ async def test_the_board_names_the_move_start_ready_and_back_keys_also_at_the_la
         assert highlighted_key(app) == row_keys(app)[-1]
         assert app.screen.query_one("#board").scroll_y > 0
         assert_keys_named()
+
+
+async def test_the_board_key_line_fits_on_one_row_at_80_columns():
+    app = SyntropyApp(ScriptedAgent(), client=FakeClient(FIXTURE))
+    async with app.run_test(size=(80, 24)) as pilot:
+        await open_board(pilot)
+        assert app.screen.query_one(".key-hint").region.height == 1
 
 
 def app_with_new_agents():
