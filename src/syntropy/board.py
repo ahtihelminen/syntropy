@@ -94,6 +94,11 @@ def parse_items(text):
     ]
 
 
+def several_projects(items):
+    """Whether items name more than one project, so that which is which has to be said."""
+    return len({item.project for item in items if item.project}) > 1
+
+
 def tree(rows):
     """Return [(item, depth, parent_key), ...]: each item once, below its blockers among rows.
 
