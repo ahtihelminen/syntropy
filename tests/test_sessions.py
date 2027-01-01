@@ -1243,6 +1243,18 @@ async def test_after_a_restart_the_item_tabs_are_back_in_order_and_the_operator_
         assert app.query_one(PromptBox).has_focus
 
 
+async def test_a_closed_tab_does_not_come_back_after_a_restart(tmp_path, monkeypatch):
+    app = app_started_with(monkeypatch, tmp_path)
+    async with app.run_test() as pilot:
+        await open_item(app, pilot, "CON-1")
+        await open_item(app, pilot, "CON-2")
+        await app.close_session(app.sessions[1])
+    app = app_started_with(monkeypatch, tmp_path)
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        assert open_tabs(app) == ["operator", "CON-2"]
+
+
 def working_line(app):
     return str(app.query_one("#working").render())
 
