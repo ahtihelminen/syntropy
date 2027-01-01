@@ -471,6 +471,20 @@ async def test_t_puts_the_card_in_the_operators_prompt_box_and_sends_nothing():
         assert issue_agent.prompts == []
 
 
+async def test_t_keeps_what_was_typed_and_adds_the_card_on_a_new_line():
+    app = app_with(NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        # Opening the queue by command empties the box, so the draft is put there afterwards.
+        app.screen_stack[0].query_one(PromptBox).text = "first do this"
+        await pilot.press("t")
+        await pilot.pause()
+        box = app.query_one(PromptBox)
+        assert box.text == f"first do this\n{instruction_start(NIGHT['waiting'][0])}"
+        assert box.cursor_location == box.document.end
+        assert app.agent.prompts == []
+
+
 async def test_t_leaves_the_card_undecided():
     app = app_with(NIGHT)
     async with app.run_test() as pilot:
