@@ -13,7 +13,7 @@ STATUS_CLASSES = 6
 READING = "Reading the board…"
 EMPTY_BOARD = "Nothing is open."
 NOTHING_READY = "Nothing is ready to start."
-KEYS = "↑/↓ move · enter start · v view · r ready · esc back"
+KEYS = "↑/↓ move · enter start · v view · r ready · u reload · esc back"
 
 
 def line(text, classes, name=None):
@@ -28,6 +28,7 @@ class BoardScreen(Screen):
         Binding("enter", "start", "start"),
         Binding("v", "view", "view"),
         Binding("r", "toggle_ready", "ready"),
+        Binding("u", "reload", "reload"),
     ]
 
     def __init__(self, client):
@@ -44,8 +45,16 @@ class BoardScreen(Screen):
         yield Static(KEYS, classes="key-hint", markup=False)
 
     def on_mount(self):
+        self.start_reading()
+
+    def start_reading(self):
         # A worker, so that escape still works while the command runs.
-        self.run_worker(self.read_items())
+        self.reading = self.run_worker(self.read_items())
+
+    def action_reload(self):
+        # One read at a time, so that an older listing cannot arrive after a newer one.
+        if self.reading.is_finished:
+            self.start_reading()
 
     async def read_items(self):
         try:
@@ -54,10 +63,6 @@ class BoardScreen(Screen):
             one_line = " ".join(str(error).split())
             await self.query_one("#board").remove_children()
             await self.query_one("#board").mount(line(one_line, "board-message"))
-            return
-        await self.query_one("#board").remove_children()
-        if not items:
-            await self.query_one("#board").mount(line(EMPTY_BOARD, "board-message"))
             return
         self.items = items
         await self.show_items()
@@ -90,7 +95,8 @@ class BoardScreen(Screen):
                         text += f"  blocks {item.blocks}"
                     widgets.append(line(text, f"board-row {status_class}", item.key))
         if not listed:
-            widgets = [line(NOTHING_READY, "board-message")]
+            message = NOTHING_READY if self.items else EMPTY_BOARD
+            widgets = [line(message, "board-message")]
         rows = self.rows()
         highlighted = rows[self.cursor].name if rows else None
         view = self.query_one("#board")
@@ -128,7 +134,8 @@ class BoardScreen(Screen):
         rows = self.rows()
         if not rows:
             return None
-        return next(item for item in self.items if item.key == rows[self.cursor].name)
+        # A reload can drop an item a moment before its row leaves the screen.
+        return next((item for item in self.items if item.key == rows[self.cursor].name), None)
 
     def action_start(self):
         item = self.highlighted_item()
