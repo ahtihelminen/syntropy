@@ -675,6 +675,56 @@ async def test_u_while_a_read_is_still_running_does_not_start_another():
         assert len(reads) == 2
 
 
+async def test_u_keeps_the_highlight_on_its_item_when_the_rows_above_it_change():
+    client = ChangingClient(entries("AB-2", "AB-3"), entries("AB-0", "AB-1", "AB-2", "AB-3"))
+    app = SyntropyApp(ScriptedAgent(), client=client)
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await pilot.press("down")
+        await reload(pilot)
+        assert highlighted_key(app) == "AB-3"
+
+
+@pytest.mark.parametrize("ready_only", [False, True], ids=["all", "ready"])
+async def test_u_keeps_the_ready_filter_as_it_was(ready_only):
+    listing = entries("AB-1") + entries("AB-2", held=True)
+    app = SyntropyApp(ScriptedAgent(), client=ChangingClient(listing, listing))
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        if ready_only:
+            await pilot.press("r")
+        await reload(pilot)
+        assert row_keys(app) == (["AB-1"] if ready_only else ["AB-1", "AB-2"])
+
+
+async def test_a_failed_reload_keeps_the_old_rows_and_says_why_until_one_succeeds():
+    client = ChangingClient(
+        entries("AB-1", "AB-2"), ClientError("exited with 2:\n  no tracker"), entries("AB-1")
+    )
+    app = SyntropyApp(ScriptedAgent(), client=client)
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await pilot.press("down")
+        await reload(pilot)
+        assert row_keys(app) == ["AB-1", "AB-2"]
+        assert highlighted_key(app) == "AB-2"
+        assert not app.screen.query(".board-message")
+        assert board_texts(app, ".board-notice") == ["exited with 2: no tracker"]
+        assert app.screen.query_one(".board-notice").region.area
+        await reload(pilot)
+        assert row_keys(app) == ["AB-1"]
+        assert board_texts(app, ".board-notice") == [""]
+
+
+async def test_a_failed_reload_of_an_empty_board_says_why_on_the_notice_line():
+    app = SyntropyApp(ScriptedAgent(), client=ChangingClient([], ClientError("no tracker")))
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await reload(pilot)
+        assert board_texts(app, ".board-message") == ["Nothing is open."]
+        assert board_texts(app, ".board-notice") == ["no tracker"]
+
+
 async def view_item(pilot):
     await pilot.press("v")
     await pilot.pause()
