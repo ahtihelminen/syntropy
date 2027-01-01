@@ -79,9 +79,11 @@ PromptBox:ansi {
     border: none;
     background: $surface;
     color: $text-muted;
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
 }
 
-#suggestions > .option-list--option-highlighted {
+#suggestions >.option-list--option-highlighted {
     color: $text;
     background: $primary 30%;
 }
