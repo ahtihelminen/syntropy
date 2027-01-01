@@ -501,19 +501,29 @@ async def test_inbox_cards_follow_the_waiting_cards_and_other_roles_get_none():
             ("4 of 5", "CON-501  Name the tabs"),
             ("5 of 5", "CON-504  Show the [bold] cost"),
         ]
-        assert shown(app, "card-why") == ""
         assert shown(app, "card-proposed") == "Accept it, or close it"
         assert shown(app, "still-to-decide") == "5 still to decide"
 
 
-async def test_accepting_an_inbox_card_hands_its_step_to_the_agent_without_a_reason():
+INBOX_WHY = "The item is in the inbox and not yet accepted."
+
+
+async def test_an_inbox_card_says_why_it_waits():
+    app = app_with(EMPTY_NIGHT, ISSUES)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        assert shown(app, "card-why") == INBOX_WHY
+
+
+async def test_accepting_an_inbox_card_sends_one_prompt_with_its_key_reason_and_step():
     app = app_with(EMPTY_NIGHT, ISSUES)
     async with app.run_test() as pilot:
         await open_morning(pilot)
         await pilot.press("enter")
         await pilot.pause()
         assert app.agent.prompts == [
-            "Carry out the proposed step for CON-501. Proposed step: Accept it, or close it"
+            f"Carry out the proposed step for CON-501. Why it waits for me: {INBOX_WHY} "
+            "Proposed step: Accept it, or close it"
         ]
 
 
