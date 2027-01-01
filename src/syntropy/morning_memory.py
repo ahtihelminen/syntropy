@@ -1,4 +1,4 @@
-"""The morning cards already decided, kept on disk so that a restart does not forget them."""
+"""The choices on the morning cards, kept on disk so that a restart does not forget them."""
 
 import hashlib
 import json
@@ -22,6 +22,10 @@ class MorningMemory:
         self.path = state_folder() / "morning" / name
         # The handed over are the cards whose step went to the operator.
         self.choices, self.handed_over = read_decided(self.path)
+
+    def forget_deferred(self):
+        """A deferred card was put off until the next queue, which is now."""
+        self.choices = {card: kept for card, kept in self.choices.items() if kept != "deferred"}
 
     def save(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
