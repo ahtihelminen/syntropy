@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 from claude_agent_sdk import ResultError
-from test_agent import SdkClient
+from test_agent import SdkClient, write_transcript
 from test_chat import ScriptedAgent, transcript
 from test_main import start
 from textual.screen import Screen
@@ -48,6 +48,30 @@ async def test_opening_an_item_with_a_remembered_id_resumes_it_says_so_and_sends
         assert not client.options.continue_conversation
         assert client.queries == []
         assert transcript(app) == ["continuing this item's conversation"]
+
+
+async def test_an_items_tab_shows_its_own_conversation_not_the_operators(tmp_path, monkeypatch):
+    app = app_started_with(monkeypatch, tmp_path)
+    items = "11111111-1111-4111-8111-111111111111"
+    operators = "22222222-2222-4222-8222-222222222222"
+    session_file(Path.cwd(), "CON-1").parent.mkdir(parents=True)
+    session_file(Path.cwd(), "CON-1").write_text(items)
+    write_transcript(Path.cwd(), items, ("user", "carry it"), ("assistant", answer("Carried.")))
+    greeting = ("user", "good morning"), ("assistant", answer("Hi."))
+    write_transcript(Path.cwd(), operators, *greeting)  # the folder's latest conversation
+    async with app.run_test() as pilot:
+        await open_item(app, pilot, "CON-1")
+        shown = ["> carry it", "Carried.", "continuing this item's conversation"]
+        assert [line for line in transcript(app) if line in shown] == shown
+        assert "> good morning" not in transcript(app)
+        assert "Hi." not in transcript(app)
+        await app.close_session(app.active)
+        await open_item(app, pilot, "CON-1")
+        assert app.sent["CON-1"] == ["carry it"]
+
+
+def answer(text):
+    return [{"type": "text", "text": text}]
 
 
 async def type_line(pilot, text):
