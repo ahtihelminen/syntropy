@@ -363,7 +363,7 @@ class SyntropyApp(App):
         """
         on_chat = len(self.screen_stack) == 1
         selected = self.screen.get_selected_text() if on_chat else None
-        if selected is not None:
+        if selected:  # '' once the selected widgets were rebuilt, with nothing highlighted
             self.copy_to_clipboard(selected)
             return
         now = self.clock()
