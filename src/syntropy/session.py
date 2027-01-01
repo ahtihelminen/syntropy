@@ -38,6 +38,7 @@ class ChatLog(VerticalScroll):
 
 GONE_NOTICE = "the remembered conversation no longer exists, so this is a new one"
 FORGET = object()  # queued among the prompts: those after it start a new conversation
+LONG_TURN_SECONDS = 30  # a person who is away is told when a turn this long ends
 
 
 class PromptQueue(asyncio.Queue):
@@ -211,6 +212,8 @@ class Session:
         self.step = ""
         self.set_busy(False)
         self.mark_attention()
+        if self.seconds_running >= LONG_TURN_SECONDS:
+            self.app.ring_if_away()
         return sent
 
     def show_step(self, line):
