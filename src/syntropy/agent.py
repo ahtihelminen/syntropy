@@ -75,6 +75,13 @@ class UseTool:
 
 
 @dataclass
+class Answered:
+    """Questions of the agent's from earlier, with what the person chose."""
+
+    summary: str
+
+
+@dataclass
 class Approval:
     """A change or a question of the agent's. `answer` resolves to (allowed, reason)."""
 
@@ -155,7 +162,8 @@ class ClaudeAgent:
         if not session_id:
             return []
         messages = get_session_messages(session_id, folder)
-        return [event for message in messages for event in past_events(message)]
+        results = tool_results(messages)
+        return [event for message in messages for event in past_events(message, results)]
 
     async def ask(self, prompt):
         self.interrupt_requested = False
@@ -306,10 +314,33 @@ class ClaudeAgent:
             self.client.options.permission_mode = PERMISSION_MODES[mode]
 
 
-def past_events(message):
-    """What one message of a transcript showed in the chat."""
+def content_blocks(message):
     content = message.message["content"]
-    blocks = [{"type": "text", "text": content}] if isinstance(content, str) else content
+    return [{"type": "text", "text": content}] if isinstance(content, str) else content
+
+
+def tool_results(messages):
+    """The result of each tool call in a transcript, by the call's id."""
+    return {
+        block["tool_use_id"]: block["content"]
+        for message in messages
+        if message.type == "user"
+        for block in content_blocks(message)
+        if block["type"] == "tool_result"
+    }
+
+
+def chosen_answers(tool_input, result):
+    """Each question with its answer, read from Claude Code's wording: "question"="answer"."""
+    question = tool_input["questions"][0]["question"]
+    pair = f'"{re.escape(question)}"="(.*?)"(?=, "|\\. | selected preview:| notes:)'
+    answer = re.search(pair, result, re.DOTALL)
+    return f"{question} → {answer[1]}" if answer else ""
+
+
+def past_events(message, results):
+    """What one message of a transcript showed in the chat."""
+    blocks = content_blocks(message)
     texts = [block["text"] for block in blocks if block["type"] == "text"]
     if message.type == "user":
         if prompt := typed_prompt("\n".join(texts)):
@@ -319,7 +350,11 @@ def past_events(message):
         if block["type"] == "text":
             yield Say(block["text"])
         elif block["type"] == "tool_use":
-            yield UseTool(block["name"], summarize(block["name"], block["input"]))
+            name, tool_input, result = block["name"], block["input"], results.get(block["id"])
+            if name == QUESTION_TOOL and result and (chosen := chosen_answers(tool_input, result)):
+                yield Answered(chosen)
+            else:
+                yield UseTool(name, summarize(name, tool_input))
 
 
 def typed_prompt(text):

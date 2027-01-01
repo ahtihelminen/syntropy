@@ -6,7 +6,17 @@ import time
 from textual.containers import VerticalScroll
 from textual.widgets import Markdown
 
-from syntropy.agent import Approval, Prompt, Say, SayEnd, SayPart, StartedAfresh, UseTool
+from syntropy.agent import (
+    QUESTION_TOOL,
+    Answered,
+    Approval,
+    Prompt,
+    Say,
+    SayEnd,
+    SayPart,
+    StartedAfresh,
+    UseTool,
+)
 from syntropy.approval import ApprovalCard, card_for
 from syntropy.header import Header
 from syntropy.lines import chat_line
@@ -94,6 +104,8 @@ class Session:
                     self.show(Markdown(text, classes="line agent"))
                 case UseTool(name, summary):
                     self.show_step(chat_line("tool", f"· {name} {summary}"))
+                case Answered(summary):  # shown with focus on too, as the live choice is
+                    self.show(chat_line("decision", f"✓ allowed {QUESTION_TOOL} {summary}"))
 
     def mark_attention(self):
         if not self.active:
