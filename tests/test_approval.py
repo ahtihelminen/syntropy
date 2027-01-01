@@ -217,6 +217,39 @@ async def test_the_hint_names_r_and_while_the_reason_is_typed_says_how_to_send_a
         assert hint(app) == "y allow · n deny · r deny with reason"
 
 
+@pytest.mark.parametrize("ending", ["enter", "escape"])
+async def test_a_draft_comes_back_after_the_reason(ending):
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask_while_typing(pilot, app)
+        box = app.query_one(PromptBox)
+        await pilot.press("ctrl+o", "r")
+        assert box.text == ""
+        await pilot.press(*"no", ending)
+        await pilot.pause()
+        assert box.text == "tr"
+        box.focus()
+        await pilot.press("y")
+        assert box.text == "try"  # the cursor is at the end
+
+
+@pytest.mark.parametrize("ending", ["enter", "escape"])
+async def test_a_draft_set_aside_while_browsing_history_comes_back_after_the_reason(ending):
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        box = app.query_one(PromptBox)
+        box.focus()
+        await pilot.press(*"draft", "up")
+        assert box.text == "go"
+        await pilot.press("ctrl+o", "r", *"no", ending)
+        await pilot.pause()
+        assert box.text == "go"
+        box.focus()
+        await pilot.press("down")
+        assert box.text == "draft"
+
+
 async def test_ctrl_o_reaches_a_waiting_card_from_the_prompt_box():
     approval, agent, app = await asking_app()
     async with app.run_test() as pilot:

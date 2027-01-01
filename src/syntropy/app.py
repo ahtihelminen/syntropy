@@ -364,6 +364,7 @@ class SyntropyApp(App):
         box = self.query_one(PromptBox)
         self.denying = card
         self.usual_placeholder, box.placeholder = box.placeholder, REASON_PLACEHOLDER
+        self.set_aside = box.text, box.browsed, box.place
         box.text, box.browsed = "", None
         box.focus()
 
@@ -374,7 +375,8 @@ class SyntropyApp(App):
             card, self.denying = self.denying, None
             card.hint.update(card.hint_text(card.has_focus))
             box.placeholder = self.usual_placeholder
-            box.text = ""
+            box.text, box.browsed, box.place = self.set_aside
+            box.move_cursor(box.document.end)
 
     async def action_back_or_interrupt(self):
         if self.denying:
