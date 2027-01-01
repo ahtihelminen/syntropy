@@ -131,6 +131,35 @@ async def test_enter_in_the_field_denies_with_the_typed_reason():
         assert not app.query(ApprovalCard)
 
 
+async def test_y_and_n_are_typed_into_the_field():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        await pilot.press("n", "y", "n")
+        await pilot.pause()
+        assert app.query_one(ApprovalCard).query_one(Input).value == "yn"
+        assert not approval.answer.done()
+
+
+async def test_escape_in_the_field_goes_back_to_the_unanswered_card():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        await pilot.press("n", *"no", "escape")
+        await pilot.pause()
+        card = app.query_one(ApprovalCard)
+        assert app.focused is card
+        assert not card.query_one(Input).display
+        assert hint(app) == "y allow · n deny"
+        assert not approval.answer.done()
+        assert agent.interrupts == 0
+        await pilot.press("n")
+        assert card.query_one(Input).value == ""
+        await pilot.press("escape", "y")
+        await pilot.pause()
+        assert agent.answers == [(True, "")]
+
+
 async def test_typing_in_the_input_does_not_answer_the_card():
     approval, agent, app = await asking_app()
     async with app.run_test() as pilot:

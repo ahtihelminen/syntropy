@@ -68,6 +68,7 @@ class ApprovalCard(Widget, can_focus=True):
         Binding("y", "decide(True)", "allow"),
         Binding("n", "ask_reason", "deny"),
         Binding("e", "show_all", "every line"),
+        Binding("escape", "close_reason", show=False),
     ]
 
     def __init__(self, approval: Approval, session):
@@ -80,7 +81,7 @@ class ApprovalCard(Widget, can_focus=True):
         yield Static(self.approval.tool, markup=False, classes="card-title")
         lines = preview(self.approval.tool, self.approval.tool_input) or [self.approval.summary]
         yield from map(card_line, lines)
-        self.reason = Input(placeholder="Reason · enter denies", compact=True)
+        self.reason = Input(placeholder="Reason · enter denies · esc back", compact=True)
         self.reason.display = False
         yield self.reason
         self.hint = Static(self.hint_text(focused=False), classes="card-hint")
@@ -112,6 +113,16 @@ class ApprovalCard(Widget, can_focus=True):
         self.hint.display = False  # it names the card's keys, which the field takes as text
         self.reason.display = True
         self.screen.set_focus(self.reason)  # at once, so that the next key is typed
+
+    def check_action(self, action, parameters):
+        # With no field open, escape goes on to the app, which stops the turn.
+        return action != "close_reason" or self.reason.display
+
+    def action_close_reason(self):
+        self.reason.clear()
+        self.reason.display = False
+        self.hint.display = True
+        self.focus()
 
     def on_input_submitted(self, submitted):
         self.action_decide(False, submitted.value.strip())
