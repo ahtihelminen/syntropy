@@ -8,7 +8,9 @@ from textual.screen import Screen
 from textual.widgets import OptionList, Static
 from textual.widgets.option_list import Option
 
-KEYS = "↑/↓ move · esc back"
+from syntropy.job_screen import JobScreen
+
+KEYS = "↑/↓ move · enter job · esc back"
 
 
 def job_row(job):
@@ -18,6 +20,7 @@ def job_row(job):
 
 
 class JobsScreen(Screen):
+    AUTO_FOCUS = "OptionList"  # so that the arrows and enter reach the list
     BINDINGS = [Binding("escape", "app.pop_screen", "back")]
 
     def __init__(self, client):
@@ -33,6 +36,11 @@ class JobsScreen(Screen):
         self.run_worker(self.read_jobs())
 
     async def read_jobs(self):
-        jobs = sorted(await self.client.all_jobs(), key=itemgetter("id"), reverse=True)
-        options = (Option(Text(job_row(job)), id=str(job["id"])) for job in jobs)
-        self.query_one("#jobs", OptionList).add_options(options)
+        self.jobs = sorted(await self.client.all_jobs(), key=itemgetter("id"), reverse=True)
+        listed = self.query_one("#jobs", OptionList)
+        listed.add_options(Option(Text(job_row(job))) for job in self.jobs)
+        listed.highlighted = 0 if self.jobs else None
+
+    def on_option_list_option_selected(self, selected):
+        job = self.jobs[selected.option_index]
+        self.app.push_screen(JobScreen(self.client, job["id"], job["subject"]))

@@ -43,3 +43,53 @@ async def test_a_merged_a_handed_back_and_a_running_job_each_say_which_they_are_
             "CON-2  implement  handed_back  Failed [/x] twice.",
             "CON-1  merged",
         ]
+
+
+JOB_VIEW = {
+    "job": {"stage": "implement", "phase": "handed_back", "last_error": None, "history": []},
+    "runs": [],
+}
+
+
+class JobsRunner:
+    """Answers conveyor's job list and job commands."""
+
+    def __init__(self):
+        self.calls = []
+
+    async def __call__(self, args):
+        self.calls.append(args)
+        printed = JOBS if args[1] == "jobs" else JOB_VIEW
+        return 0, json.dumps(printed), ""
+
+
+def highlighted(app):
+    jobs = app.screen.query_one("#jobs")
+    return str(jobs.get_option_at_index(jobs.highlighted).prompt).split()[0]
+
+
+async def test_arrows_move_enter_opens_the_job_and_escape_goes_back():
+    runner = JobsRunner()
+    app = app_reading(runner)
+    async with app.run_test() as pilot:
+        chat = app.screen
+        await open_jobs(pilot)
+        listed = app.screen
+        assert highlighted(app) == "CON-3"
+        await pilot.press("down", "down")
+        assert highlighted(app) == "CON-1"
+        await pilot.press("up")
+        assert highlighted(app) == "CON-2"
+
+        await pilot.press("enter")
+        await pilot.pause()
+        await pilot.pause()
+        assert runner.calls[1:] == [["conveyor", "job", "232", "--json"]]
+        title = app.screen.query_one(".job-title")
+        assert str(title.render()) == "Job 232 · CON-2"
+
+        await pilot.press("escape")
+        assert app.screen is listed
+        assert highlighted(app) == "CON-2"
+        await pilot.press("escape")
+        assert app.screen is chat
