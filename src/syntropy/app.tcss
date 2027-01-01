@@ -248,6 +248,11 @@ BoardScreen .key-hint {
     color: $text-muted;
 }
 
+.belt-row.highlighted {
+    background: $primary 30%;
+    text-style: bold;
+}
+
 BeltScreen .key-hint {
     padding: 0 2;
 }
