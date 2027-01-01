@@ -77,7 +77,13 @@ class BoardScreen(Screen):
     async def show_items(self):
         open_keys = {item.key for item in self.items}
         titles = {item.key: item.title for item in self.items}
-        listed = [item for item in self.items if item.ready or not self.ready_only]
+        text = self.query_one("#find", Input).value.casefold()
+        listed = [
+            item
+            for item in self.items
+            if (item.ready or not self.ready_only)
+            and (text in item.key.casefold() or text in item.title.casefold())
+        ]
         widgets = []
         for position, (status, groups) in enumerate(board.group_items(listed)):
             status_class = f"status-{position % STATUS_CLASSES}"
@@ -170,6 +176,12 @@ class BoardScreen(Screen):
 
     async def action_toggle_ready(self):
         self.ready_only = not self.ready_only
+        await self.filter_items()
+
+    async def on_input_changed(self):
+        await self.filter_items()
+
+    async def filter_items(self):
         # Before the items arrive, or on an empty board, the message stays.
         if self.items:
             self.say("")

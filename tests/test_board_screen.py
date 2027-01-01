@@ -974,6 +974,63 @@ async def test_slash_opens_a_one_line_find_field_that_takes_the_typed_keys():
         assert isinstance(app.screen, BoardScreen)
 
 
+async def find(pilot, text):
+    await pilot.press("slash", *text)
+    await pilot.pause()
+
+
+FINDABLE = (
+    {"key": "AB-1", "title": "Draw the Map"},
+    {"key": "AB-2", "title": "Fill the outline", "held": True},
+    {"key": "CD-3", "title": "Print the map", "status": "Active", "held": True},
+)
+
+
+@pytest.mark.parametrize(
+    ("text", "keys"),
+    [("map", ["AB-1", "CD-3"]), ("MAP", ["AB-1", "CD-3"]), ("ab-", ["AB-1", "AB-2"])],
+    ids=["title", "title in capitals", "key"],
+)
+async def test_typing_lists_only_the_rows_whose_key_or_title_holds_the_text(text, keys):
+    app = app_with_items(*FINDABLE)
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await find(pilot, text)
+        assert row_keys(app) == keys
+        await pilot.press(*["backspace"] * len(text))
+        await pilot.pause()
+        assert row_keys(app) == ["AB-1", "AB-2", "CD-3"]
+
+
+async def test_the_find_text_combines_with_the_ready_filter():
+    app = app_with_items(*FINDABLE, {"key": "CD-4", "title": "Fold it"})
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await pilot.press("r")
+        assert row_keys(app) == ["AB-1", "CD-4"]
+        await find(pilot, "map")
+        assert row_keys(app) == ["AB-1"]
+        assert board_texts(app, ".board-heading") == ["Open"]
+
+
+async def test_text_typed_while_the_items_are_still_being_read_filters_them_when_they_arrive():
+    arrived = asyncio.Event()
+
+    async def slow(args):
+        await arrived.wait()
+        return 0, json.dumps(entries("AB-1", "AB-2")), ""
+
+    app = SyntropyApp(ScriptedAgent(), client=Client(runner=slow, environ={}))
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await find(pilot, "2")
+        assert board_texts(app, ".board-message") == ["Reading the board…"]
+        arrived.set()
+        await pilot.pause()
+        await pilot.pause()
+        assert row_keys(app) == ["AB-2"]
+
+
 def test_the_board_screen_holds_no_style_literals():
     source = (Path(syntropy.__file__).parent / "board_screen.py").read_text()
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:red|green|yellow|blue|magenta|cyan)\b", source)
