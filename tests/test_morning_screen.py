@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from test_chat import ScriptedAgent, transcript
 from test_client import RecordingRunner
+from textual.color import Color
 
 from syntropy.app import SyntropyApp
 from syntropy.client import Client
@@ -939,6 +940,15 @@ async def test_the_card_of_a_held_item_takes_its_title_from_the_items(issues, na
         await open_morning(pilot)
         assert shown(app, "card-headline") == "Held item"
         assert shown(app, "card-name") == name
+
+
+async def test_the_headline_of_a_held_item_has_the_colour_of_something_on_hold():
+    app = app_with({**NIGHT, "waiting": [HELD_ITEM]})
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        colour = app.screen.query_one("#card-headline").styles.color
+        assert colour == Color.parse(app.get_css_variables()["secondary"])
+        assert colour != app.screen.query_one("#card-name").styles.color
 
 
 def night_with_change(change):

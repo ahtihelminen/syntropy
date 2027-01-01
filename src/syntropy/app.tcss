@@ -275,6 +275,7 @@ MorningScreen {
 .kind-parked { color: $warning; }
 .kind-on_hold { color: $secondary; }
 .kind-inbox { color: $primary; }
+.kind-held_item { color: $secondary; }
 
 #card-position {
     color: $text-muted;
