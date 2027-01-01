@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from claude_agent_sdk import ResultError
 from test_agent import SdkClient, write_transcript
-from test_chat import ScriptedAgent, transcript
+from test_chat import ScriptedAgent, count_bells, look_away, run_for, transcript
 from test_main import start
 from textual.screen import Screen
 
@@ -701,6 +701,29 @@ async def test_an_approval_waiting_in_a_background_session_marks_its_tab():
 
 def tab_text(app, index):
     return str(app.query_one("#tabs").children[index].render())
+
+
+@pytest.mark.parametrize(("away", "expected"), [(False, 0), (True, 2)], ids=["focused", "away"])
+async def test_a_background_tab_rings_for_its_card_and_its_long_turn_only_while_away(
+    away, expected
+):
+    gate = asyncio.Event()
+    approval = Approval("Edit", "a.py", {})
+    app = SyntropyApp(ScriptedAgent())
+    rings = count_bells(app)
+    async with app.run_test() as pilot:
+        session = await app.add_session(ScriptedAgent(approval, gate=gate), "CON-140")
+        if away:
+            await look_away(app, pilot)
+        session.prompts.put_nowait("work")
+        await pilot.pause()
+        run_for(session, 60)
+        approval.allow()
+        gate.set()
+        await pilot.pause()
+        await pilot.pause()
+        assert app.active is app.operator and not session.busy
+        assert len(rings) == expected
 
 
 async def test_the_tab_strip_shows_only_when_there_are_several_sessions():
