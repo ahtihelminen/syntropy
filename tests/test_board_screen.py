@@ -1219,6 +1219,24 @@ async def test_with_one_project_or_none_named_the_board_names_no_project(project
         ]
 
 
+async def test_v_says_the_items_project_when_there_is_more_than_one():
+    app = app_with_items(*TWO_PROJECTS)
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await view_item(pilot)
+        assert board_texts(app, ".item-line")[:2] == ["Project: maps", "Status: Open"]
+
+
+@pytest.mark.parametrize("project", ["maps", ""], ids=["one", "none named"])
+async def test_v_says_no_project_with_one_or_none_named(project):
+    app = app_with_items({"key": "AB-1", "project": project})
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await view_item(pilot)
+        assert board_texts(app, ".item-line")[0] == "Status: Open"
+        assert len(board_texts(app, ".item-line")) == 5
+
+
 def test_the_board_screen_holds_no_style_literals():
     source = (Path(syntropy.__file__).parent / "board_screen.py").read_text()
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:red|green|yellow|blue|magenta|cyan)\b", source)
