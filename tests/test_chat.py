@@ -12,7 +12,7 @@ from textual.screen import Screen
 from textual.widgets import Markdown, Static
 
 import syntropy
-from syntropy.agent import Approval, ClaudeAgent, Say, SayEnd, SayPart, UseTool
+from syntropy.agent import Approval, ClaudeAgent, Failed, Say, SayEnd, SayPart, UseTool
 from syntropy.app import SyntropyApp
 from syntropy.header import Header
 from syntropy.lines import WORKING_FRAMES, chat_line, working_text
@@ -317,6 +317,22 @@ async def test_an_agent_error_shows_one_line_and_the_chat_goes_on():
         await pilot.pause()
         assert agent.prompts == ["one", "two"]
         assert transcript(app)[-1] == "back"
+
+
+@pytest.mark.parametrize("focus_mode", [True, False])
+async def test_a_turn_that_ends_in_an_error_shows_an_error_line_and_marks_its_tab(focus_mode):
+    gate = asyncio.Event()
+    app = SyntropyApp(ScriptedAgent())
+    app.focus_mode = focus_mode
+    async with app.run_test() as pilot:
+        session = await app.add_session(ScriptedAgent(Failed("max_turns"), gate=gate), "CON-1")
+        session.prompts.put_nowait("go")
+        await pilot.pause()
+        gate.set()
+        await pilot.pause()
+        assert transcript(session.log) == ["> go", "! the turn ended in an error: max_turns"]
+        assert session.log.query_one(".line.error")
+        assert "●" in str(app.query(".tab")[1].render())
 
 
 async def test_the_first_event_is_shown_before_the_reply_ends():
