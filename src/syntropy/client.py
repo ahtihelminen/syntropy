@@ -31,6 +31,8 @@ STATUS_ENV_VAR = "SYNTROPY_STATUS_COMMAND"
 JOB_COMMAND = ["conveyor", "job"]
 JOB_ENV_VAR = "SYNTROPY_JOB_COMMAND"
 JOBS_COMMAND = ["conveyor", "jobs", "--json"]
+# The same variable replaces both job lists.
+ALL_JOBS_COMMAND = ["conveyor", "jobs", "--all", "--json"]
 JOBS_ENV_VAR = "SYNTROPY_JOBS_COMMAND"
 
 
@@ -112,6 +114,19 @@ def parse_jobs(text):
     return jobs
 
 
+def parse_all_jobs(text):
+    """A job list that also says where each job stands."""
+    jobs = parse_jobs(text)
+    for job in jobs:
+        for field in ("stage", "phase"):
+            if not isinstance(job[field], str):
+                raise TypeError(f"{field} of a job is not text")
+        for field in ("outcome", "outcome_reason"):
+            if not isinstance(job.get(field), str | None):
+                raise TypeError(f"{field} of a job is not text")
+    return jobs
+
+
 class Client:
     def __init__(self, runner=run_command, environ=os.environ):
         self.runner = runner
@@ -142,6 +157,11 @@ class Client:
     async def jobs(self):
         args = self.command(JOBS_ENV_VAR, JOBS_COMMAND)
         return await self.read(args, parse_jobs, "a job list")
+
+    async def all_jobs(self):
+        """Every job of the belt, the finished ones too."""
+        args = self.command(JOBS_ENV_VAR, ALL_JOBS_COMMAND)
+        return await self.read(args, parse_all_jobs, "a job list")
 
     async def job_number(self, key):
         """The number of the belt's job for this subject, None when it lists none."""

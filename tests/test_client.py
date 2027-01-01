@@ -432,6 +432,48 @@ async def test_a_job_list_with_a_missing_or_wrong_value_raises_a_one_line_error(
     assert "\n" not in str(error.value)
 
 
+LISTED_JOB = {"id": 231, "subject": "AB-1", "stage": "implement", "phase": "running"}
+
+
+@pytest.mark.parametrize(
+    ("environ", "all_args", "number_args"),
+    [
+        ({}, ["conveyor", "jobs", "--all", "--json"], ["conveyor", "jobs", "--json"]),
+        ({"SYNTROPY_JOBS_COMMAND": "my-tool 'a b'"}, ["my-tool", "a b"], ["my-tool", "a b"]),
+    ],
+)
+async def test_all_jobs_asks_for_all_jobs_and_job_number_asks_as_before(
+    environ, all_args, number_args
+):
+    runner = RecordingRunner(stdout=json.dumps([LISTED_JOB]))
+    client = Client(runner=runner, environ=environ)
+
+    assert await client.all_jobs() == [LISTED_JOB]
+    assert await client.job_number("AB-1") == 231
+
+    assert runner.calls == [all_args, number_args]
+
+
+@pytest.mark.parametrize(
+    "job",
+    [
+        {"id": 231, "subject": "AB-1", "phase": "running"},
+        {"id": 231, "subject": "AB-1", "stage": "implement"},
+        {**LISTED_JOB, "id": "231"},
+        {**LISTED_JOB, "stage": None},
+        {**LISTED_JOB, "outcome": 1},
+        {**LISTED_JOB, "outcome_reason": []},
+    ],
+)
+async def test_all_jobs_with_a_missing_or_wrong_value_raise_a_one_line_error(job):
+    runner = RecordingRunner(stdout=json.dumps([job]))
+
+    with pytest.raises(ClientError, match="a job list that could not be read") as error:
+        await Client(runner=runner, environ={}).all_jobs()
+
+    assert "\n" not in str(error.value)
+
+
 @pytest.mark.parametrize(
     ("env_var", "read"),
     [
