@@ -23,7 +23,7 @@ The code should stay as human readable as possible in this early stage.
 
 ## Tests
 
-The gate is `make check` (ruff, then pytest). Both must be clean before every commit.
+The gate is `make check` (ruff check, ruff format --check, then pytest). All must be clean before every commit.
 
 - Write the failing test first, read the failure, then write the minimal code. Fix a bug with a
   regression test that fails before the fix.
