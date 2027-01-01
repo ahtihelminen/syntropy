@@ -732,6 +732,7 @@ async def test_o_shows_the_job_behind_the_card():
             "Runs",
             "implementer · failed · $0.42",
             "reviewer · stopped · no cost",
+            "",  # the notice, empty until a reload fails
             "u reload · esc back",
         ]
 
@@ -825,6 +826,7 @@ async def test_a_failing_job_command_shows_one_line():
         assert screen_text(app).splitlines() == [
             "Job 231 · CON-380",
             "`conveyor job 231 --json` exited with 1: no such job said [/no]",
+            "",  # the notice, empty until a reload fails
             "u reload · esc back",
         ]
         await pilot.press("escape")

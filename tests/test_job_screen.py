@@ -64,3 +64,16 @@ async def test_u_replaces_the_old_lines_also_after_a_second_quick_press():
         await pilot.pause()
         assert len(runner.calls) == 2
         assert screen_lines(app) == view_lines("review", "reviewer")
+
+
+async def test_a_failed_reload_keeps_the_lines_and_says_why_until_one_succeeds():
+    view = job_view("implement", "implementer")
+    app = app_reading(ReloadRunner(view, "the daemon\nsaid [/no]", view))
+    async with app.run_test() as pilot:
+        await open_job(app, pilot)
+        await reload(pilot)
+        error = "`conveyor job 231 --json` exited with 1: the daemon said [/no]"
+        lines = view_lines("implement", "implementer")
+        assert screen_lines(app) == [*lines[:-1], error, KEYS]
+        await reload(pilot)
+        assert screen_lines(app) == lines
