@@ -35,7 +35,7 @@ class BoardScreen(Screen):
         super().__init__()
         self.client = client
         self.cursor = 0
-        self.items = []
+        self.items = None  # until a read succeeds
         self.ready_only = False
 
     def compose(self):
@@ -61,9 +61,14 @@ class BoardScreen(Screen):
             items = await self.client.items()
         except ClientError as error:
             one_line = " ".join(str(error).split())
-            await self.query_one("#board").remove_children()
-            await self.query_one("#board").mount(line(one_line, "board-message"))
+            # What an earlier read listed stays; before that there is nothing to keep.
+            if self.items is None:
+                await self.query_one("#board").remove_children()
+                await self.query_one("#board").mount(line(one_line, "board-message"))
+            else:
+                self.say(one_line)
             return
+        self.say("")
         self.items = items
         await self.show_items()
 
