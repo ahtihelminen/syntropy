@@ -38,6 +38,7 @@ class BoardScreen(Screen):
         Binding("enter", "start", "start"),
         Binding("v", "view", "view"),
         Binding("t", "tell", "say"),
+        Binding("h", "hand_over", "hand over"),
         Binding("slash", "find", "find"),
         Binding("r", "toggle_ready", "ready"),
         Binding("u", "reload", "reload"),
@@ -206,6 +207,18 @@ class BoardScreen(Screen):
         app = self.app
         app.pop_screen()
         app.draft_for_operator(f"{item.key}: ")
+
+    def action_hand_over(self):
+        item = self.highlighted_item()
+        if item:
+            self.hand_over(item)
+
+    def hand_over(self, item):
+        """Leave the board and have the operator's agent hand the item to the belt."""
+        app = self.app
+        app.pop_screen()
+        app.switch_to(0)
+        app.operator.prompts.put_nowait(f"/conveyor:handover {item.key}")
 
     def action_find(self):
         field = self.query_one("#find", Input)
