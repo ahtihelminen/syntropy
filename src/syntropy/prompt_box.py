@@ -35,6 +35,11 @@ class PromptBox(TextArea):
             self.move_cursor(self.document.end)
         return True
 
+    def shows_a_sent_prompt(self):
+        """True while a recalled prompt is in the box, not yet edited."""
+        browsed = self.browsed
+        return bool(browsed) and self.place < len(browsed) - 1 and self.text == browsed[self.place]
+
     def change_tab(self, name):
         """Browse the prompts of tab `name` instead, keeping the box and what was being typed."""
         if self.browsed and self.place < len(self.browsed) - 1:

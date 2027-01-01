@@ -322,7 +322,10 @@ class SyntropyApp(App):
         """List what the `@` word at the cursor, or else the `/` command line, could be."""
         row, column = box.cursor_location
         line = box.document.get_line(row)
-        partial = self.partial = partial_path(line[:column], line[column:])
+        partial = partial_path(line[:column], line[column:])
+        if box.shows_a_sent_prompt():
+            partial = None  # the arrows go on to the other prompts
+        self.partial = partial
         if partial is None:
             self.files = None  # the next `@` word lists the folder again
             rows = commands.command_rows(self.agent.commands)
