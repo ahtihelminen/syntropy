@@ -1322,6 +1322,55 @@ async def test_o_says_in_one_line_why_there_is_no_job_and_stays_on_the_item(jobs
         assert view.query_one(".item-notice").region.height == 1
 
 
+async def test_o_clears_the_line_of_an_earlier_failure_when_the_job_opens():
+    listings = [(2, "", "no belt"), (0, json.dumps(JOB_LIST), "")]
+    items = [{"key": "AB-1", "title": "t", "status": "Open", "group": "", "held": True}]
+
+    async def runner(args):
+        if args[1] == "issues":
+            return 0, json.dumps(items), ""
+        if args[1] == "jobs":
+            return listings.pop(0)
+        return 0, json.dumps(JOB_VIEW), ""
+
+    app = SyntropyApp(ScriptedAgent(), client=Client(runner=runner, environ={}))
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await view_item(pilot)
+        await press_o(pilot)
+        await press_o(pilot)
+        await pilot.press("escape")
+        await pilot.pause()
+        assert board_texts(app, ".item-notice") == [""]
+
+
+async def test_o_pressed_again_while_the_jobs_are_read_opens_one_job_view():
+    arrived = asyncio.Event()
+    items = [{"key": "AB-1", "title": "t", "status": "Open", "group": "", "held": True}]
+
+    async def runner(args):
+        if args[1] == "issues":
+            return 0, json.dumps(items), ""
+        if args[1] == "jobs":
+            await arrived.wait()
+            return 0, json.dumps(JOB_LIST), ""
+        return 0, json.dumps(JOB_VIEW), ""
+
+    app = SyntropyApp(ScriptedAgent(), client=Client(runner=runner, environ={}))
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await view_item(pilot)
+        view = app.screen
+        await press_o(pilot)
+        await press_o(pilot)
+        arrived.set()
+        await pilot.pause()
+        await pilot.pause()
+        await pilot.press("escape")
+        await pilot.pause()
+        assert app.screen is view
+
+
 def test_the_board_screen_holds_no_style_literals():
     source = (Path(syntropy.__file__).parent / "board_screen.py").read_text()
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:red|green|yellow|blue|magenta|cyan)\b", source)
