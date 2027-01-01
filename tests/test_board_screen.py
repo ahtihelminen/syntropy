@@ -352,7 +352,8 @@ async def test_the_board_names_the_move_start_ready_and_back_keys_also_at_the_la
         def assert_keys_named():
             hint = app.screen.query_one(".key-hint")
             keys_named = (
-                "↑/↓ move · enter start · v view · t say · / find · r ready · u reload · esc back"
+                "↑/↓ move · enter start · v view · t say · h hand over · "
+                "/ find · r ready · u reload · esc back"
             )
             assert str(hint.render()) == keys_named
             assert app.screen.region.contains_region(hint.region) and hint.region.area
@@ -854,7 +855,8 @@ async def test_escape_returns_from_the_item_to_the_board_with_the_same_row_highl
         board = app.screen
         await view_item(pilot)
         assert app.screen is not board
-        assert str(app.screen.query_one(".key-hint").render()) == "enter start · t say · esc back"
+        hint = str(app.screen.query_one(".key-hint").render())
+        assert hint == "enter start · t say · h hand over · esc back"
         await pilot.press("escape")
         await pilot.pause()
         assert app.screen is board
@@ -1278,7 +1280,7 @@ async def test_o_in_the_view_of_a_held_item_opens_the_job_of_its_key():
         await view_item(pilot)
         view = app.screen
         hint = str(view.query_one(".key-hint").render())
-        assert hint == "enter start · t say · o job · esc back"
+        assert hint == "enter start · t say · h hand over · o job · esc back"
         await press_o(pilot)
         assert isinstance(app.screen, JobScreen)
         assert board_texts(app, ".job-title") == ["Job 231 · AB-1"]
@@ -1295,7 +1297,8 @@ async def test_the_view_of_an_item_the_belt_does_not_hold_offers_no_o(flag):
         await open_board(pilot)
         await view_item(pilot)
         view = app.screen
-        assert str(view.query_one(".key-hint").render()) == "enter start · t say · esc back"
+        hint = str(view.query_one(".key-hint").render())
+        assert hint == "enter start · t say · h hand over · esc back"
         await press_o(pilot)
         assert app.screen is view
 
@@ -1476,7 +1479,8 @@ async def test_h_on_a_row_switches_to_the_operator_and_sends_it_the_handover_com
         assert made[0].prompts == [f"/conveyor:carry {app.sessions[1].name}"]
 
 
-async def test_h_runs_no_command_that_writes():
+@pytest.mark.parametrize("opened", [[], ["v"]], ids=["on a row", "in the view"])
+async def test_h_runs_no_command_that_writes(opened):
     commands = []
 
     async def runner(args):
@@ -1487,9 +1491,26 @@ async def test_h_runs_no_command_that_writes():
     async with app.run_test() as pilot:
         await open_board(pilot)
         key = highlighted_key(app)
+        await pilot.press(*opened)
+        await pilot.pause()
         await press_h(pilot)
         assert_handed_over(app, key)
         assert commands == [["conveyor", "issues", "--json"]]
+
+
+async def test_h_in_the_item_view_switches_to_the_operator_and_sends_it_the_handover_command():
+    app, made = app_with_new_agents()
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await pilot.press("enter")  # the board is then opened from the item's tab
+        await pilot.pause()
+        await open_board(pilot)
+        await pilot.press("down")
+        key = highlighted_key(app)
+        await view_item(pilot)
+        await press_h(pilot)
+        assert_handed_over(app, key)
+        assert made[0].prompts == [f"/conveyor:carry {app.sessions[1].name}"]
 
 
 NOT_HANDED_OVER = [
@@ -1509,6 +1530,20 @@ async def test_h_on_a_row_that_cannot_be_handed_over_sends_nothing_and_says_why(
         assert isinstance(app.screen, BoardScreen)
         assert board_texts(app, ".board-notice") == [why]
         assert app.screen.query_one(".board-notice").region.height == 1
+        assert app.operator.agent.prompts == []
+
+
+@pytest.mark.parametrize(("flags", "why"), NOT_HANDED_OVER)
+async def test_h_in_the_view_of_an_item_that_cannot_be_handed_over_says_why_there(flags, why):
+    app = app_with_items({"key": "AB-1", **flags})
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await view_item(pilot)
+        view = app.screen
+        await press_h(pilot)
+        assert app.screen is view
+        assert board_texts(app, ".item-notice") == [why]
+        assert view.query_one(".item-notice").region.height == 1
         assert app.operator.agent.prompts == []
 
 

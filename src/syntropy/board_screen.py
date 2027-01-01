@@ -16,7 +16,9 @@ NOTHING_READY = "Nothing is ready to start."
 NO_MATCH = "Nothing matches."
 NO_READY_MATCH = "Nothing ready matches."
 NO_PROJECT = "no project"
-KEYS = "↑/↓ move · enter start · v view · t say · / find · r ready · u reload · esc back"
+KEYS = (
+    "↑/↓ move · enter start · v view · t say · h hand over · / find · r ready · u reload · esc back"
+)
 
 
 def line(text, classes, name=None):
@@ -194,7 +196,7 @@ class BoardScreen(Screen):
             return
         # The view dismisses itself with what to do; escape pops it and calls nothing.
         view = ItemScreen(self.client, item, self.items)
-        actions = {"start": self.start, "tell": self.tell}
+        actions = {"start": self.start, "tell": self.tell, "hand_over": self.hand_over}
         self.app.push_screen(view, lambda action: actions[action](item))
 
     def action_tell(self):
