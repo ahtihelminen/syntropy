@@ -161,6 +161,35 @@ async def test_the_answers_picked_on_the_card_reach_the_agent_after_the_last_que
     }
 
 
+class ToolUsingClient(StubClient):
+    """Its reply uses one tool and stays open until `finish` is set."""
+
+    def __init__(self, tool, tool_input):
+        super().__init__()
+        self.block = ToolUseBlock("1", tool, tool_input)
+
+    async def receive_response(self):
+        yield AssistantMessage([self.block], "model")
+        await self.finish.wait()
+
+
+@pytest.mark.parametrize("focus_mode", [False, True])
+async def test_the_tool_line_and_the_working_step_of_a_question_name_the_question(focus_mode):
+    agent = stubbed_agent("manual")
+    question = {"question": "Which port?", "options": [{"label": "5432"}]}
+    agent.client = ToolUsingClient("AskUserQuestion", {"questions": [question]})
+    app = SyntropyApp(agent)
+    app.focus_mode = focus_mode
+    async with app.run_test() as pilot:
+        await pilot.press(*"go", "enter")
+        await pilot.pause()
+        shown = app.query_one("#working") if focus_mode else app.query_one(".line.tool")
+        text = str(shown.render())
+        assert "AskUserQuestion Which port?" in text
+        assert "[{'question'" not in text
+        agent.client.finish.set()
+
+
 async def anext_all(agent):
     return [event async for event in agent.ask("go")]
 
