@@ -5,6 +5,7 @@ from collections import namedtuple
 
 from syntropy.belt_screen import BeltScreen
 from syntropy.board_screen import BoardScreen
+from syntropy.jobs_screen import JobsScreen
 from syntropy.lines import chat_line
 from syntropy.morning_screen import MorningScreen
 from syntropy.session import FORGET
@@ -113,6 +114,10 @@ def open_belt(app):
     app.push_screen(BeltScreen(app.client))
 
 
+def open_jobs(app):
+    app.push_screen(JobsScreen(app.client))
+
+
 register("help", "List the commands.", show_help)
 register("clear", "Clear the conversation on screen.", clear_log)
 register("new", "Start a new conversation in this tab.", new_conversation)
@@ -123,5 +128,6 @@ register("sessions", "List the open sessions (alt+1..9 to switch).", list_sessio
 MORNING_SUMMARY = "Decide what waits for you (/morning 7d looks back 7 days)."
 register("morning", MORNING_SUMMARY, open_morning, takes_argument=True)
 register("belt", "Show the belt's lanes and what waits for you.", open_belt)
+register("jobs", "List the belt's recent jobs and how each ended.", open_jobs)
 register("close", "Close this tab and return to the operator.", close_tab)
 register("copy", "Copy the agent's last reply to the clipboard.", copy_reply)

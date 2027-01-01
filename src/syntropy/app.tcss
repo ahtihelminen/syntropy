@@ -257,6 +257,21 @@ BeltScreen .key-hint {
     padding: 0 2;
 }
 
+#jobs {
+    height: 1fr;
+    padding: 1 2;
+    border: none;
+}
+
+#jobs > .option-list--option-highlighted {
+    background: $primary 30%;
+    text-style: bold;
+}
+
+JobsScreen .key-hint {
+    padding: 0 2;
+}
+
 MorningScreen {
     padding: 1 2;
 }
