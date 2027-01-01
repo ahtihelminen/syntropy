@@ -5,16 +5,21 @@ import json
 from syntropy.agent import state_folder
 
 
+def read_decided(path):
+    """The choices and the handed over cards in the file, or none if it cannot be read."""
+    try:
+        saved = json.loads(path.read_text())
+        # Pairs, not an object: a job's number must not come back as text.
+        return dict(saved["choices"]), set(saved["handed_over"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}, set()
+
+
 class MorningMemory:
     def __init__(self):
         self.path = state_folder() / "morning" / "decided"
-        self.choices = {}
-        self.handed_over = set()  # the cards whose step went to the operator
-        if self.path.exists():
-            saved = json.loads(self.path.read_text())
-            # Pairs, not an object: a job's number must not come back as text.
-            self.choices = dict(saved["choices"])
-            self.handed_over = set(saved["handed_over"])
+        # The handed over are the cards whose step went to the operator.
+        self.choices, self.handed_over = read_decided(self.path)
 
     def save(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)

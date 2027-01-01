@@ -394,7 +394,37 @@ async def test_accepting_a_card_accepted_before_the_restart_sends_no_prompt():
         assert not app.screen.query("#sent")
 
 
-@pytest.mark.parametrize("make_app", [failing_app,lambda: app_with(EMPTY_NIGHT)])
+def as_a_folder(path):
+    path.unlink()
+    path.mkdir()
+
+
+@pytest.mark.parametrize(
+    "spoil",
+    [
+        Path.unlink,
+        as_a_folder,  # cannot be read at all
+        lambda path: path.write_bytes(b"\xff"),
+        lambda path: path.write_text('{"choices": [[231, "acc'),
+        lambda path: path.write_text("{}"),
+        lambda path: path.write_text("[]"),
+    ],
+    ids=["missing", "a folder", "not text", "cut short", "no lists", "not an object"],
+)
+async def test_a_missing_or_unreadable_state_file_leaves_every_card_undecided(
+    temporary_state, spoil
+):
+    await decide("enter", "s")
+    [saved] = [path for path in temporary_state.rglob("*") if path.is_file()]
+    spoil(saved)
+    app = app_with(NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        assert shown(app, "card-position") == "1 of 3"
+        assert shown(app, "still-to-decide") == "3 still to decide"
+
+
+@pytest.mark.parametrize("make_app", [failing_app, lambda: app_with(EMPTY_NIGHT)])
 async def test_the_card_keys_do_nothing_when_there_is_no_card(make_app):
     app = make_app()
     async with app.run_test() as pilot:
