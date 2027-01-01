@@ -456,6 +456,63 @@ def write_transcript(project_dir, session_id, *messages):
     return transcript
 
 
+EARLIER = "33333333-3333-4333-8333-333333333333"
+
+
+async def shown_at_start(agent):
+    """The chat's lines after start, without the notice that it is continuing."""
+    app = SyntropyApp(agent)
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        return [
+            line.source if isinstance(line, Markdown) else str(line.render())
+            for line in app.query(".line")
+            if not line.has_class("notice")
+        ]
+
+
+async def test_the_new_flag_shows_no_earlier_lines():
+    write_transcript(Path.cwd(), EARLIER, ("user", "hello"))
+    assert await shown_at_start(ClaudeAgent(Path.cwd(), operator=True)) == ["> hello"]
+    fresh = ClaudeAgent(Path.cwd(), new_conversation=True, operator=True)
+    assert await shown_at_start(fresh) == []
+
+
+async def test_new_shows_no_earlier_lines_then_or_after_a_restart(clients):
+    write_transcript(Path.cwd(), EARLIER, ("user", "hello"))
+    app = SyntropyApp(ClaudeAgent(Path.cwd(), operator=True))
+    async with app.run_test() as pilot:
+        await pilot.press(*"/new", "enter")
+        await pilot.pause()
+        assert not app.query(".line.user")
+    assert await shown_at_start(ClaudeAgent(Path.cwd(), operator=True)) == []
+
+
+def delete(transcript):
+    transcript.unlink()
+
+
+def lock(transcript):
+    transcript.chmod(0)
+
+
+def garble(transcript):
+    transcript.write_bytes(b"\xff\xfe not text")
+
+
+def empty_a_message(transcript):
+    entry = {"type": "user", "uuid": "1", "sessionId": EARLIER, "message": None}
+    transcript.write_text(json.dumps(entry) + "\n")
+
+
+@pytest.mark.parametrize("damage", [delete, lock, garble, empty_a_message])
+async def test_a_missing_or_unreadable_transcript_shows_no_earlier_lines_and_no_error(damage):
+    damage(write_transcript(Path.cwd(), EARLIER, ("user", "hello")))
+    session_file(Path.cwd()).parent.mkdir(parents=True)
+    session_file(Path.cwd()).write_text(EARLIER)
+    assert await shown_at_start(ClaudeAgent(Path.cwd(), operator=True)) == []
+
+
 def test_no_test_reads_the_real_claude_folder():
     folder = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude"))
     assert not folder.is_relative_to(Path.home() / ".claude")
