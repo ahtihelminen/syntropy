@@ -216,7 +216,7 @@ class SyntropyApp(App):
         """Go to the operator and put `text` in the prompt box, for the person to finish."""
         self.switch_to(0)
         box = self.query_one(PromptBox)
-        box.text = text
+        box.text = "\n".join(filter(None, [box.text, text]))
         box.move_cursor(box.document.end)
         box.focus()  # not an approval card the operator may have waiting
 
