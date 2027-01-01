@@ -93,7 +93,8 @@ class ApprovalCard(Widget, can_focus=True):
         return keys if focused else f"ctrl+o to answer · {keys}"
 
     def on_mount(self):
-        if self.session.active and not self.screen.query_one(PromptBox).text:
+        typing = self.screen.query_one(PromptBox).text or self.app.denying
+        if self.session.active and not typing:
             self.focus()
 
     def on_focus(self):

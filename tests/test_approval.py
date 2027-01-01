@@ -250,6 +250,18 @@ async def test_a_draft_set_aside_while_browsing_history_comes_back_after_the_rea
         assert box.text == "draft"
 
 
+async def test_a_newly_arriving_card_does_not_take_focus_from_the_reason():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        await pilot.press("r")
+        await app.operator.show(ApprovalCard(Approval("Edit", "a.py", EDIT), app.operator))
+        await pilot.pause()
+        assert app.focused is app.query_one(PromptBox)
+        await pilot.press("y", "n")
+        assert app.query_one(PromptBox).text == "yn"
+
+
 async def test_ctrl_o_reaches_a_waiting_card_from_the_prompt_box():
     approval, agent, app = await asking_app()
     async with app.run_test() as pilot:
