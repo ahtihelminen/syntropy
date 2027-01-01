@@ -14,7 +14,7 @@ CARD_KEYS = "enter accept · s skip · d defer · n/p move"
 JOB_KEY = "o job"
 ITEM_KEY = "v view"
 INBOX_REASON = "The item is in the inbox and not yet accepted."
-INBOX_STEP = "Accept it, or close it"
+INBOX_STEP = "Accept the item"
 
 
 def line(name, text=""):
