@@ -10,7 +10,7 @@ from textual.widgets import Static
 from syntropy.client import ClientError
 from syntropy.job_screen import JobScreen
 
-KEYS = "↑/↓ move · enter job · esc back"
+KEYS = "↑/↓ move · enter job · u reload · esc back"
 
 
 def line(text, classes, name=None):
@@ -48,6 +48,7 @@ class BeltScreen(Screen):
         Binding("down", "move(1)", "next", priority=True),
         Binding("up", "move(-1)", "previous", priority=True),
         Binding("enter", "open_job", "job"),
+        Binding("u", "reload", "reload"),
     ]
 
     def __init__(self, client):
@@ -61,6 +62,9 @@ class BeltScreen(Screen):
         yield Static(KEYS, classes="key-hint", markup=False)
 
     def on_mount(self):
+        self.action_reload()
+
+    def action_reload(self):
         # A worker, so that escape still works while the command runs.
         self.run_worker(self.read_status())
 
@@ -69,7 +73,9 @@ class BeltScreen(Screen):
             widgets = await self.client.status(status_lines)
         except ClientError as error:
             widgets = [line(" ".join(str(error).split()), "belt-message")]
-        await self.query_one("#belt-status").mount_all(widgets)
+        view = self.query_one("#belt-status")
+        await view.remove_children()
+        await view.mount_all(widgets)
         self.action_move(0)
 
     def action_move(self, step):
