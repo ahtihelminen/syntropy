@@ -1002,3 +1002,22 @@ async def test_tab_completes_an_agent_command_and_enter_passes_that_line_to_the_
         await send(pilot, "")
         assert agent.prompts == ["hi", "/conveyor:carry"]
         assert transcript(app)[-1] == "> /conveyor:carry"
+
+
+async def test_a_long_list_scrolls_and_leaves_the_prompt_box_on_an_80_by_24_window():
+    description = "Does one of many things, and says so at far more length than a row holds."
+    app = SyntropyApp(HasCommands(**{f"skill-{n:02}": description for n in range(60)}))
+    async with app.run_test(size=(80, 24)) as pilot:
+        await send(pilot, "hi")
+        await pilot.press("/")
+        await settle(pilot)
+        suggestions = app.query_one("#suggestions")
+        box = app.query_one("PromptBox")
+        assert suggestions.virtual_size.height == suggestions.option_count  # a row each
+        assert app.screen.region.contains_region(box.region)
+        assert box.region.height
+        assert suggestions.region.bottom <= box.region.y
+        await pilot.press(*["down"] * (suggestions.option_count - 1))
+        await settle(pilot)
+        assert suggestions.scroll_y == suggestions.max_scroll_y > 0
+        assert app.screen.region.contains_region(box.region)
