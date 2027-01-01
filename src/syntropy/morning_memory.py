@@ -1,5 +1,6 @@
 """The morning cards already decided, kept on disk so that a restart does not forget them."""
 
+import hashlib
 import json
 
 from syntropy.agent import state_folder
@@ -16,8 +17,9 @@ def read_decided(path):
 
 
 class MorningMemory:
-    def __init__(self):
-        self.path = state_folder() / "morning" / "decided"
+    def __init__(self, project_dir):
+        name = hashlib.sha256(str(project_dir).encode()).hexdigest()
+        self.path = state_folder() / "morning" / name
         # The handed over are the cards whose step went to the operator.
         self.choices, self.handed_over = read_decided(self.path)
 
