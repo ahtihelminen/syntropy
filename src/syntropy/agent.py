@@ -88,6 +88,7 @@ class ClaudeAgent:
     ):
         plugins = [{"type": "local", "path": str(plugin_dir)}] if plugin_dir else []
         self.session_file = session_file(project_dir, item) if operator or item else None
+        self.item = item
         self.written = set() if written is None else written
         remembered = None
         usable = not new_conversation or self.session_file in self.written
@@ -96,9 +97,9 @@ class ClaudeAgent:
         options = ClaudeAgentOptions(
             cwd=project_dir,
             plugins=plugins,
-            resume=remembered,
+            resume=remembered or None,  # empty: /new dropped the conversation
             # never for an item: the folder's last conversation is not the item's
-            continue_conversation=not (item or new_conversation or remembered),
+            continue_conversation=not (item or new_conversation or remembered is not None),
             setting_sources=["user", "project"],
             can_use_tool=self.can_use_tool,
             include_partial_messages=True,
@@ -145,17 +146,25 @@ class ClaudeAgent:
             if MISSING_CONVERSATION not in str(error):
                 raise
             self.gone = True  # kept until a new one has connected
-            await self.forget()
+            await self.forget(dropped=False)
             await self.client.connect()
         self.connected = True
         gone, self.gone = self.gone, False
         return gone
 
-    async def forget(self):
-        """Drop the conversation's id, here and on disk, for a client that starts a new one."""
+    async def forget(self, dropped=True):
+        """Drop the conversation's id, here and on disk, for a client that starts a new one.
+
+        `dropped` is the person's /new: the operator's file stays, empty, so that a restart
+        does not continue that conversation.
+        """
         self.session_id = None
         if self.session_file:
-            self.session_file.unlink(missing_ok=True)
+            if dropped and not self.item:
+                self.session_file.parent.mkdir(parents=True, exist_ok=True)
+                self.session_file.write_text("")
+            else:
+                self.session_file.unlink(missing_ok=True)
         self.client.options.resume = None
         self.client.options.continue_conversation = False
         await self.replace_client()
