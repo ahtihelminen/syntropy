@@ -14,7 +14,7 @@ from textual.widgets import OptionList, Static
 from textual.widgets.option_list import Option
 
 from syntropy import commands
-from syntropy.approval import ApprovalCard
+from syntropy.approval import DENIED, ApprovalCard
 from syntropy.board_screen import BoardPlace
 from syntropy.client import Client
 from syntropy.commands import run_command
@@ -28,6 +28,7 @@ from syntropy.watch import DOWN_NOTICE, DOWN_TEXT, START, UP_NOTICE, next_state
 
 QUIT_WINDOW = 2.0
 NEXT_MODE ={"manual": "auto", "auto": "manual"}
+REASON_PLACEHOLDER = "Type the reason for the denial"
 
 
 def tab_state(session):
@@ -71,6 +72,7 @@ class SyntropyApp(App):
     ):
         super().__init__(ansi_color=True)
         self.new_agent = new_agent
+        self.denying = None  # the card whose reason for the denial is being typed
         self.belt = belt
         self.belt_interval = belt_interval
         self.belt_timer = None
@@ -340,6 +342,10 @@ class SyntropyApp(App):
 
     def on_prompt_box_submitted(self, submitted):
         prompt = submitted.text
+        if card := self.denying:
+            self.end_reason()
+            card.action_decide(False, prompt.strip() or DENIED)
+            return
         one_word = prompt.startswith("/") and " " not in prompt
         if one_word and self.query_one("#suggestions").display:
             prompt = self.highlighted_command()
@@ -352,6 +358,22 @@ class SyntropyApp(App):
         self.sent[self.active.name].append(prompt)
         self.active.prompts.put_nowait(prompt)
         self.show_working()
+
+    def ask_reason(self, card):
+        """Have the prompt box take the reason for denying `card`."""
+        box = self.query_one(PromptBox)
+        self.denying = card
+        self.usual_placeholder, box.placeholder = box.placeholder, REASON_PLACEHOLDER
+        box.text, box.browsed = "", None
+        box.focus()
+
+    def end_reason(self):
+        """Go back to taking prompts. What was typed of a reason is dropped."""
+        if self.denying:
+            box = self.screen_stack[0].query_one(PromptBox)  # another screen may be on top
+            self.denying = None
+            box.placeholder = self.usual_placeholder
+            box.text = ""
 
     def deny_pending_approvals(self):
         self.active.deny_pending_approvals()

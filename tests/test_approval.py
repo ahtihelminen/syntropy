@@ -153,6 +153,29 @@ def hint(app):
     return str(app.query_one(".card-hint").render())
 
 
+async def test_r_on_a_card_takes_a_reason_in_the_prompt_box_and_enter_denies_with_it():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        box = app.query_one(PromptBox)
+        usual = box.placeholder
+        await pilot.press("r")
+        assert app.focused is box
+        assert "reason for the denial" in str(box.placeholder)
+        assert not approval.answer.done()
+        await pilot.press(*"/no", "enter")
+        await pilot.pause()
+        assert agent.answers == [(False, "/no")]
+        assert "✗ denied Edit a.py" in transcript(app)
+        assert not app.query(ApprovalCard)
+        assert box.text == ""
+        assert box.placeholder == usual
+        assert agent.prompts == ["go"]
+        await pilot.press(*"next", "enter")
+        await pilot.pause()
+        assert agent.prompts == ["go", "next"]
+
+
 async def test_ctrl_o_reaches_a_waiting_card_from_the_prompt_box():
     approval, agent, app = await asking_app()
     async with app.run_test() as pilot:

@@ -13,6 +13,7 @@ from syntropy.prompt_box import PromptBox
 PREVIEW_LINES = 8
 ANSWER_HINT = "y allow · n deny"
 SHOW_ALL_HINT = "e every line"
+DENIED = "The person denied this change."
 
 
 def change_lines(change):
@@ -67,6 +68,7 @@ class ApprovalCard(Widget, can_focus=True):
     BINDINGS = [
         Binding("y", "decide(True)", "allow"),
         Binding("n", "decide(False)", "deny"),
+        Binding("r", "give_reason", "deny with reason"),
         Binding("e", "show_all", "every line"),
     ]
 
@@ -105,11 +107,14 @@ class ApprovalCard(Widget, can_focus=True):
         self.mount_all(map(card_line, every_line(self.approval.tool_input)), before=self.hint)
         self.hint.update(self.hint_text(focused=True))
 
-    def action_decide(self, allowed):
+    def action_give_reason(self):
+        self.app.ask_reason(self)
+
+    def action_decide(self, allowed, reason=DENIED):
         if allowed:
             self.approval.allow()
         else:
-            self.approval.deny("The person denied this change.")
+            self.approval.deny(reason)
         verdict = "✓ allowed" if allowed else "✗ denied"
         record = f"{verdict} {self.approval.tool} {self.summary}"
         self.show_record(allowed, chat_line("decision", record))
