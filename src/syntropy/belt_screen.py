@@ -108,9 +108,10 @@ class BeltScreen(Screen):
 
     def action_open_job(self):
         # A worker, so that escape still works while the command runs.
-        # Exclusive, so that a second press does not open a second job view.
+        # Exclusive, so that a second press does not open a second job view;
+        # in its own group, so that it does not cancel a reload.
         for row in self.query(".highlighted"):
-            self.run_worker(self.open_job(row.name), exclusive=True)
+            self.run_worker(self.open_job(row.name), group="job", exclusive=True)
 
     async def open_job(self, key):
         try:
