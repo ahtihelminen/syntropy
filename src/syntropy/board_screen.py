@@ -191,8 +191,10 @@ class BoardScreen(Screen):
         item = self.highlighted_item()
         if not item:
             return
-        # The view dismisses itself to start the item; escape pops it and calls nothing.
-        self.app.push_screen(ItemScreen(self.client, item, self.items), lambda _: self.start(item))
+        # The view dismisses itself with what to do; escape pops it and calls nothing.
+        view = ItemScreen(self.client, item, self.items)
+        actions = {"start": self.start, "tell": self.tell}
+        self.app.push_screen(view, lambda action: actions[action](item))
 
     def action_tell(self):
         item = self.highlighted_item()

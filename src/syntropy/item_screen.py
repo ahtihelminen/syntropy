@@ -1,6 +1,7 @@
 """The item view: one open item, read only. Escape goes back.
 
-Where the caller can start the item, enter asks to. On an item the belt holds, o opens its job.
+Where the caller can start the item, enter asks to, and t asks to tell the operator about it.
+On an item the belt holds, o opens its job.
 """
 
 from textual.binding import Binding
@@ -13,6 +14,7 @@ from syntropy.client import ClientError
 from syntropy.job_screen import JobScreen
 
 START_KEY = "enter start"
+TELL_KEY = "t say"
 JOB_KEY = "o job"
 BACK_KEY = "esc back"
 EXCERPT_LENGTH = 300  # conveyor cuts the body here, so an excerpt this long has more to it
@@ -56,6 +58,7 @@ class ItemScreen(Screen):
     BINDINGS = [
         Binding("escape", "app.pop_screen", "back"),
         Binding("enter", "start", "start"),
+        Binding("t", "tell", "say"),
         Binding("o", "open_job", "job"),
     ]
 
@@ -70,7 +73,7 @@ class ItemScreen(Screen):
         with VerticalScroll(id="item"):
             yield from item_lines(self.item, self.items)
         yield line("", "item-notice")
-        start_keys = [START_KEY] if self.can_start else []
+        start_keys = [START_KEY, TELL_KEY] if self.can_start else []
         job_keys = [JOB_KEY] if self.item.held else []
         keys = " · ".join([*start_keys, *job_keys, BACK_KEY])
         yield Static(keys, classes="key-hint", markup=False)
@@ -78,7 +81,7 @@ class ItemScreen(Screen):
     def check_action(self, action, parameters):
         if action == "open_job":
             return self.item.held
-        return self.can_start or action != "start"
+        return self.can_start or action not in ("start", "tell")
 
     def action_open_job(self):
         # A worker, so that escape still works while the command runs.
@@ -105,4 +108,7 @@ class ItemScreen(Screen):
         if self.item.refusal:
             self.say(self.item.refusal)
             return
-        self.dismiss()
+        self.dismiss("start")
+
+    def action_tell(self):
+        self.dismiss("tell")
