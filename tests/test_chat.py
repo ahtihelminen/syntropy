@@ -905,6 +905,31 @@ async def test_a_turn_that_ends_while_away_rings_once_if_it_ran_30_seconds_or_lo
         assert rings == expected
 
 
+@pytest.mark.parametrize("key", ["escape", "ctrl+c"])
+async def test_a_long_turn_the_person_stopped_does_not_ring_and_the_next_one_does(key):
+    gate = asyncio.Event()
+    agent = ScriptedAgent(Say("first"), gate=gate)
+    app = SyntropyApp(agent)
+    rings = count_bells(app)
+    async with app.run_test() as pilot:
+        await send(pilot, "one")
+        run_for(app.operator, 60)
+        await pilot.press(key)
+        await look_away(app, pilot)
+        gate.set()
+        await pilot.pause()
+        assert not app.operator.busy
+        assert rings == []
+        gate.clear()
+        agent.interrupts = 0
+        app.operator.prompts.put_nowait("two")
+        await pilot.pause()
+        run_for(app.operator, 60)
+        gate.set()
+        await pilot.pause()
+        assert rings == ["ring"]
+
+
 async def test_the_working_line_ends_with_the_number_of_prompts_queued():
     app = SyntropyApp(ScriptedAgent(Say("ok"), gate=asyncio.Event()))
     async with app.run_test() as pilot:

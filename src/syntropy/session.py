@@ -63,6 +63,7 @@ class Session:
         self.carry_due = False  # a new conversation has not had the carry yet
         self.held = None  # the prompt waiting for the carry to be answered first
         self.unsent = False  # the running turn was stopped before its prompt was sent
+        self.stopped = False  # the person stopped the running turn
         self.ticks = 0
         self.turn_started = time.monotonic()
         self.step = ""  # the latest tool call, for the working line
@@ -167,6 +168,7 @@ class Session:
         """Show the agent's reply. False if the prompt was held back, unsent, for the carry."""
         sent = True
         self.unsent = False
+        self.stopped = False
         self.ticks = 0
         self.turn_started = time.monotonic()
         self.has_run = True
@@ -212,7 +214,7 @@ class Session:
         self.step = ""
         self.set_busy(False)
         self.mark_attention()
-        if self.seconds_running >= LONG_TURN_SECONDS:
+        if self.seconds_running >= LONG_TURN_SECONDS and not self.stopped:
             self.app.ring_if_away()
         return sent
 
@@ -224,6 +226,7 @@ class Session:
     async def interrupt(self):
         if not self.busy:
             return
+        self.stopped = True
         self.deny_pending_approvals()
         dropped = int(self.held is not None)
         self.held = None
