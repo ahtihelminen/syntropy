@@ -60,6 +60,33 @@ async def test_belt_shows_the_breaker_and_each_projects_lanes_and_waiting_jobs()
         ]
 
 
+def status_with_belts(*belts):
+    first, second = STATUS["belt"]
+    entries = [{"name": name, "paused": paused, "lanes": []} for name, paused in belts]
+    return dict(STATUS, belt=[dict(first, belts=entries), second])
+
+
+async def shown_lines(status):
+    app = app_reading(RecordingRunner(stdout=json.dumps(status)))
+    async with app.run_test() as pilot:
+        await open_belt(pilot)
+        return screen_lines(app)
+
+
+async def test_belt_says_under_the_project_which_belt_is_paused():
+    lines = await shown_lines(status_with_belts(("main", False), ("docs [/x]", True)))
+
+    assert lines[1:4] == ["syntropy", "docs [/x] paused", "CON-150  review  running"]
+    assert [text for text in lines if "paused" in text] == ["docs [/x] paused"]
+
+
+async def test_belt_without_a_paused_belt_shows_what_it_showed_before():
+    before = await shown_lines(STATUS)
+
+    assert await shown_lines(status_with_belts()) == before
+    assert await shown_lines(status_with_belts(("main", False))) == before
+
+
 async def test_a_failed_command_shows_one_line_and_escape_returns_to_the_chat():
     app = app_reading(RecordingRunner(exit_code=1, stderr="the daemon\nsaid [/no]"))
     async with app.run_test() as pilot:

@@ -25,6 +25,9 @@ def status_lines(text):
     widgets = [line(status["breaker"], "error")] if status.get("breaker") else []
     for project in status["belt"]:
         widgets.append(line(project["project"], "belt-project"))
+        for belt in project.get("belts", []):
+            if belt["paused"]:
+                widgets.append(line(f"{belt['name']} paused", "belt-row"))
         for lane in project["lanes"]:
             if lane["subject"]:
                 busy = f"{lane['subject']}  {lane['stage']}  {lane['phase']}"
