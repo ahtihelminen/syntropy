@@ -3,12 +3,13 @@ import re
 from pathlib import Path
 
 import pytest
+from test_agent import write_transcript
 from textual import events
 from textual.screen import Screen
 from textual.widgets import Markdown, Static
 
 import syntropy
-from syntropy.agent import Approval, Say, SayEnd, SayPart, UseTool
+from syntropy.agent import Approval, ClaudeAgent, Say, SayEnd, SayPart, UseTool
 from syntropy.app import SyntropyApp
 from syntropy.header import Header
 from syntropy.lines import WORKING_FRAMES, chat_line, working_text
@@ -27,6 +28,9 @@ class ScriptedAgent:
         self.mode = "manual"
         self.answers = []
         self.interrupts = 0
+
+    def history(self):
+        return []
 
     async def ask(self, prompt):
         self.prompts.append(prompt)
@@ -81,6 +85,60 @@ async def test_a_continuing_agent_gets_a_notice_at_start():
         [notice] = transcript(app)
         assert "continuing the last conversation" in notice
         assert "--new" in notice
+
+
+EARLIER = "0f1e2d3c-4b5a-4978-8a6b-5c4d3e2f1a0b"
+COMMAND = (
+    "<command-message>conveyor:carry</command-message>\n"
+    "<command-name>/conveyor:carry</command-name>\n"
+    "<command-args>CON-1</command-args>"
+)
+
+
+def earlier_conversation():
+    """One that used a tool, ran a command and was stopped, as Claude Code writes it down."""
+    tool = {"type": "tool_use", "id": "1", "name": "Bash", "input": {"command": "ls"}}
+    result = {"type": "tool_result", "tool_use_id": "1", "content": "a.py"}
+    write_transcript(
+        Path.cwd(),
+        EARLIER,
+        ("user", "list the files"),
+        ("assistant", [{"type": "text", "text": "Looking."}]),
+        ("assistant", [tool]),
+        ("user", [result]),
+        ("assistant", [{"type": "text", "text": "Only `a.py`."}]),
+        ("user", [{"type": "text", "text": "[Request interrupted by user]"}]),
+        ("user", COMMAND),
+        ("user", "<local-command-stdout>done</local-command-stdout>"),
+        ("assistant", [{"type": "text", "text": "Carried."}]),
+    )
+
+
+@pytest.mark.parametrize("focus_mode", [True, False])
+async def test_a_carried_on_conversation_shows_its_earlier_lines_like_live_ones(focus_mode):
+    earlier_conversation()
+    app = SyntropyApp(ClaudeAgent(Path.cwd(), operator=True))
+    app.focus_mode = focus_mode
+    async with app.run_test() as pilot:
+        await settle(pilot)
+        lines = transcript(app)
+        tools = ["· Bash ls"] * (not focus_mode)
+        assert lines[:-1] == [
+            "> list the files",
+            "Looking.",
+            *tools,
+            "Only `a.py`.",
+            "> /conveyor:carry CON-1",
+            "Carried.",
+        ]
+        assert "continuing the last conversation" in lines[-1]
+        assert [reply.source for reply in app.query(".line.agent")] == [
+            "Looking.",
+            "Only `a.py`.",
+            "Carried.",
+        ]
+        assert len(app.query(".line.user")) == 2
+        assert all(isinstance(reply, Markdown) for reply in app.query(".line.agent"))
 
 
 async def test_a_fresh_agent_gets_no_notice():

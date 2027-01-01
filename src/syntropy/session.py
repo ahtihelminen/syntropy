@@ -6,7 +6,7 @@ import time
 from textual.containers import VerticalScroll
 from textual.widgets import Markdown
 
-from syntropy.agent import Approval, Say, SayEnd, SayPart, StartedAfresh, UseTool
+from syntropy.agent import Approval, Prompt, Say, SayEnd, SayPart, StartedAfresh, UseTool
 from syntropy.approval import ApprovalCard, card_for
 from syntropy.header import Header
 from syntropy.lines import chat_line
@@ -77,6 +77,17 @@ class Session:
 
     def show(self, line):
         return self.log.mount(line)
+
+    def show_history(self):
+        """Show the earlier lines of a conversation that is carried on, as live ones look."""
+        for event in self.agent.history():
+            match event:
+                case Prompt(text):
+                    self.show(chat_line("user", f"> {text}"))
+                case Say(text):
+                    self.show(Markdown(text, classes="line agent"))
+                case UseTool(name, summary):
+                    self.show_step(chat_line("tool", f"· {name} {summary}"))
 
     def mark_attention(self):
         if not self.active:

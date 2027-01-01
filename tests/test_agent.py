@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from claude_agent_sdk import (
     TextBlock,
     ToolPermissionContext,
     ToolUseBlock,
+    project_key_for_directory,
 )
 from textual.widgets import Markdown
 
@@ -436,6 +438,22 @@ async def test_the_agent_gives_its_commands_once_it_has_connected(clients):
         "compact": "Compact the chat.",
         "conveyor:carry": "Carry an item. Then stop.",
     }
+
+
+def write_transcript(project_dir, session_id, *messages):
+    """A transcript as Claude Code keeps it: ("user" or "assistant", content) in order."""
+    key = project_key_for_directory(project_dir)
+    folder = Path(os.environ["CLAUDE_CONFIG_DIR"]) / "projects" / key
+    folder.mkdir(parents=True, exist_ok=True)
+    entries, parent = [], None
+    for number, (role, content) in enumerate(messages):
+        entry = {"type": role, "uuid": f"{session_id}-{number}", "parentUuid": parent}
+        entry |= {"sessionId": session_id, "message": {"role": role, "content": content}}
+        entries.append(json.dumps(entry))
+        parent = entry["uuid"]
+    transcript = folder / f"{session_id}.jsonl"
+    transcript.write_text("\n".join(entries) + "\n")
+    return transcript
 
 
 def test_no_test_reads_the_real_claude_folder():

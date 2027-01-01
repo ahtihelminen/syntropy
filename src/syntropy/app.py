@@ -254,6 +254,7 @@ class SyntropyApp(App):
         return True
 
     def on_mount(self):
+        self.operator.show_history()
         if self.agent.continues_conversation:
             notice = "continuing the last conversation (start fresh with --new)"
             self.show(chat_line("notice", notice))
