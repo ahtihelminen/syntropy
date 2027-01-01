@@ -77,8 +77,10 @@ def copy_reply(app):
 
 
 def list_sessions(app):
-    rows = [f"{n} {session.name}{' (here)' * (session is app.active)}"
-            for n, session in enumerate(app.sessions, 1)]
+    rows = [
+        f"{n} {session.name}{' (here)' * (session is app.active)}"
+        for n, session in enumerate(app.sessions, 1)
+    ]
     notice(app, "\n".join(rows))
 
 
@@ -111,15 +113,15 @@ def open_belt(app):
     app.push_screen(BeltScreen(app.client))
 
 
-register("help","List the commands.", show_help)
+register("help", "List the commands.", show_help)
 register("clear", "Clear the conversation on screen.", clear_log)
 register("new", "Start a new conversation in this tab.", new_conversation)
-register("quit","Leave Syntropy (or press ctrl+c twice).", lambda app: app.exit())
+register("quit", "Leave Syntropy (or press ctrl+c twice).", lambda app: app.exit())
 register("focus", "Switch between the answer only and every step.", toggle_focus)
 register("issues", "Show the open work as a board.", open_board)
 register("sessions", "List the open sessions (alt+1..9 to switch).", list_sessions)
 MORNING_SUMMARY = "Decide what waits for you (/morning 7d looks back 7 days)."
 register("morning", MORNING_SUMMARY, open_morning, takes_argument=True)
 register("belt", "Show the belt's lanes and what waits for you.", open_belt)
-register("close","Close this tab and return to the operator.", close_tab)
+register("close", "Close this tab and return to the operator.", close_tab)
 register("copy", "Copy the agent's last reply to the clipboard.", copy_reply)

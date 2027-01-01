@@ -192,8 +192,14 @@ async def test_n_p_and_the_arrows_move_between_cards_and_stop_at_the_ends():
     async with app.run_test() as pilot:
         await open_morning(pilot)
         for key, position in [
-            ("p", 1), ("left", 1), ("n", 2), ("right", 3),
-            ("n", 3), ("right", 3), ("p", 2), ("left", 1),
+            ("p", 1),
+            ("left", 1),
+            ("n", 2),
+            ("right", 3),
+            ("n", 3),
+            ("right", 3),
+            ("p", 2),
+            ("left", 1),
         ]:
             await pilot.press(key)
             assert shown(app, "card-position").startswith(f"{position} of 3")

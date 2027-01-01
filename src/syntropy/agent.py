@@ -278,7 +278,7 @@ class ClaudeAgent:
         if self.mode == "auto" and not question:
             return PermissionResultAllow()
         subagent = bool(context.agent_id)
-        approval = Approval(tool, summarize(tool, tool_input),tool_input, subagent=subagent)
+        approval = Approval(tool, summarize(tool, tool_input), tool_input, subagent=subagent)
         await self.events.put(approval)
         allowed, reason = await approval.answer
         if not allowed:

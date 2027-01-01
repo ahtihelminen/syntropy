@@ -139,9 +139,7 @@ class QuestioningClient(StubClient):
     async def receive_response(self):
         tool_input = {"questions": QUESTIONS}
         context = ToolPermissionContext()
-        self.results.append(
-            await self.agent.can_use_tool("AskUserQuestion", tool_input, context)
-        )
+        self.results.append(await self.agent.can_use_tool("AskUserQuestion", tool_input, context))
         yield AssistantMessage([TextBlock("thanks")], "model")
 
 

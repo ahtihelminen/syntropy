@@ -61,9 +61,7 @@ async def test_a_long_belt_text_stays_inside_an_80_column_screen():
 
 
 FOUR = status(("syntropy", [lane(n, f"CON-15{n}", "implement", "running") for n in range(1, 5)]))
-FOUR_FULL = (
-    "belt CON-151 implement, CON-152 implement, CON-153 implement, CON-154 implement"
-)
+FOUR_FULL = "belt CON-151 implement, CON-152 implement, CON-153 implement, CON-154 implement"
 
 
 @pytest.mark.parametrize(
