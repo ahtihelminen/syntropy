@@ -476,7 +476,7 @@ async def test_the_ask_after_forget_connects_a_new_conversation(clients, tmp_pat
     agent = ClaudeAgent("/project", operator=True)
     await anext_all(agent)
     await agent.forget()
-    assert not session_file("/project").exists()
+    assert session_file("/project").read_text() == ""
     await anext_all(agent)
     old, new = clients
     assert old.disconnected
@@ -484,6 +484,18 @@ async def test_the_ask_after_forget_connects_a_new_conversation(clients, tmp_pat
     assert new.options.resume is None
     assert not new.options.continue_conversation
     assert new.queries == ["go"]
+
+
+async def test_after_forget_a_restart_does_not_continue_the_dropped_conversation(
+    clients, tmp_path, monkeypatch
+):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    agent = ClaudeAgent("/project", operator=True)
+    await anext_all(agent)
+    await agent.forget()
+    restarted = ClaudeAgent("/project", operator=True).client.options
+    assert restarted.resume is None
+    assert not restarted.continue_conversation
 
 
 async def test_a_failed_client_is_disconnected_when_no_other_ask_follows(clients):
