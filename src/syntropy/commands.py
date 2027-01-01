@@ -56,6 +56,9 @@ def new_conversation(app):
     if app.active.busy:
         notice(app, "a turn is running, so /new changed nothing (escape stops it)")
         return
+    if app.active.prompts.holds_prompt():
+        notice(app, "a prompt is still waiting to be sent, so /new changed nothing")
+        return
     clear_log(app)
     app.active.prompts.put_nowait(FORGET)
     notice(app, "new conversation: the next prompt starts it")

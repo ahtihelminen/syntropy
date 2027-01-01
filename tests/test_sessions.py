@@ -500,6 +500,98 @@ async def test_after_new_in_an_item_tab_carry_is_sent_again_before_the_next_prom
         assert app.active.agent.client.queries == ["/conveyor:carry CON-1", "hello"]
 
 
+NEW_NOTICE = "new conversation: the next prompt starts it"
+WAITING_NOTICE = "a prompt is still waiting to be sent, so /new changed nothing"
+
+
+def resume_slowly(monkeypatch, tmp_path):
+    """An app whose item CON-1 resumes a conversation, and connects once `connected` is set."""
+    connected = asyncio.Event()
+
+    class SlowToConnect(SdkClient):
+        async def connect(self):
+            await connected.wait()
+            await super().connect()
+
+        async def receive_response(self):
+            await self.finish.wait()
+            async for message in super().receive_response():
+                yield message
+
+    app = app_started_with(monkeypatch, tmp_path)
+    monkeypatch.setattr("syntropy.agent.ClaudeSDKClient", SlowToConnect)
+    remembered = session_file(Path.cwd(), "CON-1")
+    remembered.parent.mkdir(parents=True)
+    remembered.write_text("an-earlier-run")
+    return app, connected
+
+
+async def test_new_while_a_prompt_waits_for_the_connect_changes_nothing_and_says_so(
+    tmp_path, monkeypatch
+):
+    app, connected = resume_slowly(monkeypatch, tmp_path)
+    forgotten = []
+    async with app.run_test() as pilot:
+        client = await open_item(app, pilot, "CON-1")
+
+        async def forget():
+            forgotten.append(True)
+
+        app.active.agent.forget = forget
+        await type_line(pilot, "hello")
+        await type_line(pilot, "/new")
+        assert transcript(app) == ["continuing this item's conversation", WAITING_NOTICE]
+        connected.set()
+        client.finish.set()
+        await pilot.pause()
+        await pilot.pause()
+        assert client.queries == ["hello"]
+        assert forgotten == []
+
+
+async def test_escape_after_a_refused_new_follows_no_announcement_of_a_new_conversation(
+    tmp_path, monkeypatch
+):
+    app, connected = resume_slowly(monkeypatch, tmp_path)
+    async with app.run_test() as pilot:
+        client = await open_item(app, pilot, "CON-1")
+        await type_line(pilot, "hello")
+        await type_line(pilot, "/new")
+        connected.set()
+        await pilot.pause()
+        await pilot.press("escape")
+        client.finish.set()
+        await pilot.pause()
+        await pilot.pause()
+        assert "stopped" in transcript(app)
+        assert NEW_NOTICE not in transcript(app)
+        await type_line(pilot, "again")
+        assert app.active.agent.client is client
+        assert client.options.resume == "an-earlier-run"
+        assert client.queries == ["hello", "again"]
+
+
+async def test_new_in_a_connecting_tab_with_no_prompt_waiting_starts_a_new_conversation(
+    tmp_path, monkeypatch
+):
+    app, connected = resume_slowly(monkeypatch, tmp_path)
+    async with app.run_test() as pilot:
+        old = await open_item(app, pilot, "CON-1")
+        await type_line(pilot, "/new")
+        assert transcript(app) == [NEW_NOTICE]
+        connected.set()
+        await pilot.pause()
+        await pilot.pause()
+        await type_line(pilot, "hello")
+        client = app.active.agent.client
+        client.finish.set()
+        await pilot.pause()
+        await pilot.pause()
+        assert client is not old
+        assert client.options.resume is None
+        assert client.queries == ["/conveyor:carry CON-1", "hello"]
+
+
 async def test_a_prompt_typed_in_the_second_tab_reaches_only_its_agent():
     operator, issue = ScriptedAgent(Say("operator here")), ScriptedAgent(Say("issue here"))
     app = SyntropyApp(operator)
