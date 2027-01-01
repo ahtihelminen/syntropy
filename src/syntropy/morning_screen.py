@@ -177,7 +177,8 @@ class MorningScreen(Screen):
         self.app.push_screen(JobScreen(self.client, self.card_job(), key))
 
     def action_view_item(self):
-        self.app.push_screen(ItemScreen(self.card_item(), self.items, can_start=False))
+        view = ItemScreen(self.client, self.card_item(), self.items, can_start=False)
+        self.app.push_screen(view)
 
     def action_tell(self):
         """Leave the queue so that the person can say what to do about the card."""
