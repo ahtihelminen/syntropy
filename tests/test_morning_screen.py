@@ -424,6 +424,29 @@ async def test_a_missing_or_unreadable_state_file_leaves_every_card_undecided(
         assert shown(app, "still-to-decide") == "3 still to decide"
 
 
+async def test_another_project_folder_sees_none_of_the_choices(
+    tmp_path, monkeypatch, temporary_state
+):
+    home = tmp_path / "home"
+    monkeypatch.setenv("HOME", str(home))
+    folders = [tmp_path / "belt", tmp_path / "other"]
+    for folder in folders:
+        folder.mkdir()
+    monkeypatch.chdir(folders[0])
+    await decide("enter", "s")
+    monkeypatch.chdir(folders[1])
+    app = app_with(NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        assert shown(app, "card-position") == "1 of 3"
+        assert shown(app, "still-to-decide") == "3 still to decide"
+        await pilot.press("enter")
+        await pilot.pause()
+        assert app.agent.prompts == [step_prompt(NIGHT["waiting"][0])]
+    assert any(path.is_file() for path in temporary_state.rglob("*"))
+    assert not home.exists()
+
+
 @pytest.mark.parametrize("make_app", [failing_app, lambda: app_with(EMPTY_NIGHT)])
 async def test_the_card_keys_do_nothing_when_there_is_no_card(make_app):
     app = make_app()
