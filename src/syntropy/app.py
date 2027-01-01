@@ -189,6 +189,7 @@ class SyntropyApp(App):
         session = await self.add_session(self.new_agent(item=key), key)
         self.switch_to(self.sessions.index(session))
         session.carry = f"/conveyor:carry {key}"
+        session.show_history()
         if session.agent.continues_conversation:
             session.show(chat_line("notice", "continuing this item's conversation"))
             session.unchecked = True
