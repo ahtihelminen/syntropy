@@ -62,11 +62,16 @@ class JobScreen(Screen):
         yield Static(KEYS, classes="key-hint", markup=False)
 
     def on_mount(self):
+        self.start_reading()
+
+    def start_reading(self):
         # A worker, so that escape still works while the command runs.
-        self.run_worker(self.read_job())
+        self.reading = self.run_worker(self.read_job())
 
     def action_reload(self):
-        self.run_worker(self.read_job())
+        # One read at a time, so that an older job cannot arrive after a newer one.
+        if self.reading.is_finished:
+            self.start_reading()
 
     async def read_job(self):
         try:

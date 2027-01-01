@@ -1,4 +1,4 @@
-from test_belt_screen import ReloadRunner, app_reading, reload, screen_lines
+from test_belt_screen import GatedRunner, ReloadRunner, app_reading, reload, screen_lines
 
 from syntropy.job_screen import JobScreen
 
@@ -30,3 +30,37 @@ async def test_u_shows_the_new_stage_and_runs_and_the_key_line_names_it():
         lines = screen_lines(app)
         assert "Stage: review" in lines
         assert "reviewer · running · no cost" in lines
+
+
+def view_lines(stage, *roles):
+    return [
+        "Job 231 · CON-150",
+        f"Stage: {stage}",
+        "Phase: running",
+        "Outcome: none",
+        "Reason: none",
+        "Change: none",
+        "Last error: none",
+        "History",
+        "Runs",
+        *(f"{role} · running · no cost" for role in roles),
+        KEYS,
+    ]
+
+
+async def test_u_replaces_the_old_lines_also_after_a_second_quick_press():
+    runner = GatedRunner(
+        job_view("implement", "implementer"),
+        job_view("review", "reviewer"),
+        job_view("merge", "merger"),
+    )
+    app = app_reading(runner)
+    async with app.run_test() as pilot:
+        await open_job(app, pilot)
+        runner.gate.clear()
+        await pilot.press("u", "u")
+        runner.gate.set()
+        await pilot.pause()
+        await pilot.pause()
+        assert len(runner.calls) == 2
+        assert screen_lines(app) == view_lines("review", "reviewer")
