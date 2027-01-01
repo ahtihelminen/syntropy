@@ -141,6 +141,20 @@ async def test_a_carried_on_conversation_shows_its_earlier_lines_like_live_ones(
         assert all(isinstance(reply, Markdown) for reply in app.query(".line.agent"))
 
 
+async def test_up_recalls_the_prompts_of_the_carried_on_conversation():
+    earlier_conversation()
+    app = SyntropyApp(ClaudeAgent(Path.cwd(), operator=True))
+    async with app.run_test() as pilot:
+        await settle(pilot)
+        box = app.query_one("PromptBox")
+        await pilot.press("up")
+        assert box.text == "/conveyor:carry CON-1"
+        await pilot.press("up")
+        assert box.text == "list the files"
+        await pilot.press("up")
+        assert box.text == "list the files"
+
+
 async def test_a_fresh_agent_gets_no_notice():
     app = SyntropyApp(ScriptedAgent())
     async with app.run_test() as pilot:
