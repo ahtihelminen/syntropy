@@ -63,6 +63,13 @@ class SayEnd:
 
 
 @dataclass
+class Failed:
+    """The turn ended in an error."""
+
+    reason: str
+
+
+@dataclass
 class StartedAfresh:
     """The conversation to resume no longer exists, so a new one has taken its place."""
 
@@ -269,6 +276,8 @@ class ClaudeAgent:
                             await events.put(UseTool(block.name, summary, subagent))
                 elif isinstance(message, ResultMessage):
                     self.remember(message.session_id)
+                    if message.is_error:
+                        await events.put(Failed(ending(message)))
         finally:
             await events.put(None)
 
@@ -312,6 +321,12 @@ class ClaudeAgent:
             await self.client.set_permission_mode(PERMISSION_MODES[mode])
         else:
             self.client.options.permission_mode = PERMISSION_MODES[mode]
+
+
+def ending(result):
+    """What ended a turn in an error, by the most telling field the result has."""
+    errors = "; ".join(result.errors or [])
+    return errors or result.result or result.terminal_reason or result.subtype
 
 
 def content_blocks(message):
