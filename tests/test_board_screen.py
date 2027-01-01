@@ -854,7 +854,7 @@ async def test_escape_returns_from_the_item_to_the_board_with_the_same_row_highl
         board = app.screen
         await view_item(pilot)
         assert app.screen is not board
-        assert str(app.screen.query_one(".key-hint").render()) == "enter start · esc back"
+        assert str(app.screen.query_one(".key-hint").render()) == "enter start · t say · esc back"
         await pilot.press("escape")
         await pilot.pause()
         assert app.screen is board
@@ -1278,7 +1278,7 @@ async def test_o_in_the_view_of_a_held_item_opens_the_job_of_its_key():
         await view_item(pilot)
         view = app.screen
         hint = str(view.query_one(".key-hint").render())
-        assert hint == "enter start · o job · esc back"
+        assert hint == "enter start · t say · o job · esc back"
         await press_o(pilot)
         assert isinstance(app.screen, JobScreen)
         assert board_texts(app, ".job-title") == ["Job 231 · AB-1"]
@@ -1295,7 +1295,7 @@ async def test_the_view_of_an_item_the_belt_does_not_hold_offers_no_o(flag):
         await open_board(pilot)
         await view_item(pilot)
         view = app.screen
-        assert str(view.query_one(".key-hint").render()) == "enter start · esc back"
+        assert str(view.query_one(".key-hint").render()) == "enter start · t say · esc back"
         await press_o(pilot)
         assert app.screen is view
 
@@ -1435,6 +1435,18 @@ async def test_t_typed_in_the_find_field_is_only_text():
         assert isinstance(app.screen, BoardScreen)
         assert find_field(app).value == "t"
         assert app.screen_stack[0].query_one(PromptBox).text == ""
+
+
+@pytest.mark.parametrize("flag", ["ready", "held", "epic"])
+async def test_t_in_the_item_view_drafts_the_key_for_the_operator_and_sends_nothing(flag):
+    app = app_with_items({"key": "AB-1", flag: True})
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await view_item(pilot)
+        app.screen_stack[0].query_one(PromptBox).text = "compare it with"
+        await press_t(pilot)
+        assert_drafted(app, "compare it with\nAB-1: ")
+        assert len(app.screen_stack) == 1 and len(app.sessions) == 1
 
 
 def test_the_board_screen_holds_no_style_literals():
