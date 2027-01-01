@@ -200,7 +200,8 @@ class ClaudeAgent:
                                 await events.put(Say(block.text))
                             streamed = ""
                         elif isinstance(block, ToolUseBlock):
-                            await events.put(UseTool(block.name, summarize(block.input), subagent))
+                            summary = summarize(block.name, block.input)
+                            await events.put(UseTool(block.name, summary, subagent))
                 elif isinstance(message, ResultMessage):
                     self.remember(message.session_id)
         finally:
@@ -220,7 +221,7 @@ class ClaudeAgent:
         if self.mode == "auto" and not question:
             return PermissionResultAllow()
         subagent = bool(context.agent_id)
-        approval = Approval(tool, summarize(tool_input), tool_input, subagent=subagent)
+        approval = Approval(tool, summarize(tool, tool_input),tool_input, subagent=subagent)
         await self.events.put(approval)
         allowed, reason = await approval.answer
         if not allowed:
@@ -261,6 +262,8 @@ def session_file(project_dir, item=None):
     return state_folder() / "sessions" / name
 
 
-def summarize(tool_input):
-    """The first value of a tool call's input, which is the file or command for most tools."""
+def summarize(tool, tool_input):
+    """The questions asked, or else the first value of the input: a file or command for most."""
+    if tool == QUESTION_TOOL:
+        return " · ".join(question["question"] for question in tool_input["questions"])
     return str(next(iter(tool_input.values()), ""))
