@@ -144,8 +144,10 @@ class BoardScreen(Screen):
 
     def action_start(self):
         item = self.highlighted_item()
-        if not item:
-            return
+        if item:
+            self.start(item)
+
+    def start(self, item):
         if item.refusal:
             self.say(item.refusal)
             return
@@ -157,7 +159,7 @@ class BoardScreen(Screen):
         if not item:
             return
         # The view dismisses itself to start the item; escape pops it and calls nothing.
-        self.app.push_screen(ItemScreen(item, self.items), lambda _: self.action_start())
+        self.app.push_screen(ItemScreen(item, self.items), lambda _: self.start(item))
 
     async def action_toggle_ready(self):
         self.ready_only = not self.ready_only

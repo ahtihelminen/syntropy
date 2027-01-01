@@ -725,6 +725,29 @@ async def test_a_failed_reload_of_an_empty_board_says_why_on_the_notice_line():
         assert board_texts(app, ".board-notice") == ["no tracker"]
 
 
+async def test_enter_in_the_view_starts_the_viewed_item_when_a_reload_has_dropped_it():
+    arrived = asyncio.Event()
+    listings = [entries("AB-1", "AB-2"), entries("AB-2")]
+
+    async def second_read_waits(args):
+        listing = listings.pop(0)
+        if not listings:
+            await arrived.wait()
+        return 0, json.dumps(listing), ""
+
+    client = Client(runner=second_read_waits, environ={})
+    app = SyntropyApp(ScriptedAgent(), client=client, new_agent=lambda item: ScriptedAgent())
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await reload(pilot)
+        await view_item(pilot)
+        arrived.set()
+        await pilot.pause()
+        await pilot.press("enter")
+        await pilot.pause()
+        assert [session.name for session in app.sessions] == ["operator", "AB-1"]
+
+
 async def view_item(pilot):
     await pilot.press("v")
     await pilot.pause()
