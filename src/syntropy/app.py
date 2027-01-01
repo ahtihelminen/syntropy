@@ -49,7 +49,7 @@ class SyntropyApp(App):
         Binding("down", "move_highlight(1)", priority=True),
         Binding("up", "move_highlight(-1)", priority=True),
         Binding("tab", "complete", priority=True),
-        Binding("escape", "interrupt"),
+        Binding("escape", "back_or_interrupt"),
         Binding("ctrl+o", "reach_card", show=False),
         Binding("pageup", "page_chat(-1)", show=False),
         Binding("pagedown", "page_chat(1)", show=False),
@@ -374,6 +374,12 @@ class SyntropyApp(App):
             self.denying = None
             box.placeholder = self.usual_placeholder
             box.text = ""
+
+    async def action_back_or_interrupt(self):
+        if self.denying:
+            self.denying.focus()
+        else:
+            await self.action_interrupt()
 
     def deny_pending_approvals(self):
         self.active.deny_pending_approvals()
