@@ -13,6 +13,8 @@ from syntropy.prompt_box import PromptBox
 PREVIEW_LINES = 8
 ANSWER_HINT = "y allow · n deny"
 SHOW_ALL_HINT = "e every line"
+REASONS = ("not now", "smaller change", "ask me first", "stop")
+REASON_HINT = f"1-{len(REASONS)} deny with reason · enter deny"
 
 
 def change_lines(change):
@@ -66,8 +68,13 @@ def card_line(line):
 class ApprovalCard(Widget, can_focus=True):
     BINDINGS = [
         Binding("y", "decide(True)", "allow"),
-        Binding("n", "decide(False)", "deny"),
+        Binding("n", "list_reasons", "deny"),
         Binding("e", "show_all", "every line"),
+        Binding("enter", "decide(False)", show=False),
+        *[
+            Binding(str(number), f"decide(False, {reason!r})", show=False)
+            for number, reason in enumerate(REASONS, 1)
+        ],
     ]
 
     def __init__(self, approval: Approval, session):
@@ -75,17 +82,33 @@ class ApprovalCard(Widget, can_focus=True):
         self.approval = approval
         self.session = session
         self.cut = len(every_line(approval.tool_input)) > PREVIEW_LINES
+        self.listing = False  # the reasons to deny, in place of the preview
 
     def compose(self):
         yield Static(self.approval.tool, markup=False, classes="card-title")
-        lines = preview(self.approval.tool, self.approval.tool_input) or [self.approval.summary]
+        if self.listing:
+            lines = [f"  {number}. {reason}" for number, reason in enumerate(REASONS, 1)]
+        else:
+            lines = preview(self.approval.tool, self.approval.tool_input) or [self.approval.summary]
         yield from map(card_line, lines)
-        self.hint = Static(self.hint_text(focused=False), classes="card-hint")
+        self.hint = Static(self.hint_text(self.has_focus), classes="card-hint")
         yield self.hint
 
     def hint_text(self, focused):
-        keys = f"{SHOW_ALL_HINT} · {ANSWER_HINT}" if self.cut else ANSWER_HINT
+        if self.listing:
+            keys = REASON_HINT
+        else:
+            keys = f"{SHOW_ALL_HINT} · {ANSWER_HINT}" if self.cut else ANSWER_HINT
         return keys if focused else f"ctrl+o to answer · {keys}"
+
+    def check_action(self, action, parameters):
+        """The list of reasons takes its own keys, and only those."""
+        for_the_list = action == "decide" and not parameters[0]
+        return self.listing == for_the_list
+
+    def action_list_reasons(self):
+        self.listing = True
+        self.refresh(recompose=True)
 
     def on_mount(self):
         if self.session.active and not self.screen.query_one(PromptBox).text:
@@ -105,11 +128,12 @@ class ApprovalCard(Widget, can_focus=True):
         self.mount_all(map(card_line, every_line(self.approval.tool_input)), before=self.hint)
         self.hint.update(self.hint_text(focused=True))
 
-    def action_decide(self, allowed):
+    def action_decide(self, allowed, reason=""):
         if allowed:
             self.approval.allow()
         else:
-            self.approval.deny("The person denied this change.")
+            why = f": {reason}" if reason else ""
+            self.approval.deny(f"The person denied this change{why}.")
         verdict = "✓ allowed" if allowed else "✗ denied"
         record = f"{verdict} {self.approval.tool} {self.summary}"
         self.show_record(allowed, chat_line("decision", record))

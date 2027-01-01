@@ -107,11 +107,53 @@ async def test_n_denies_and_the_card_becomes_a_denied_line():
     approval, agent, app = await asking_app()
     async with app.run_test() as pilot:
         await ask(pilot)
-        await pilot.press("n")
+        await pilot.press("n", "enter")
         await pilot.pause()
         assert agent.answers[0][0] is False
         assert "✗ denied Edit a.py" in transcript(app)
         assert not app.query(ApprovalCard)
+
+
+REASONS = ["  1. not now", "  2. smaller change", "  3. ask me first", "  4. stop"]
+
+
+async def test_n_lists_the_reasons_and_a_number_denies_with_that_one():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        await pilot.press("n")
+        await pilot.pause()
+        assert card_lines(app) == REASONS
+        assert hint(app) == "1-4 deny with reason · enter deny"
+        await pilot.press("y", "e", "5")
+        assert not approval.answer.done()
+        await pilot.press("2")
+        await pilot.pause()
+        assert agent.answers == [(False, "The person denied this change: smaller change.")]
+        assert "✗ denied Edit a.py" in transcript(app)
+        assert not app.query(ApprovalCard)
+        assert isinstance(app.focused, PromptBox)
+
+
+async def test_enter_on_the_list_of_reasons_denies_without_one():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        await pilot.press("n", "enter")
+        await pilot.pause()
+        assert agent.answers == [(False, "The person denied this change.")]
+        assert not app.query(ApprovalCard)
+
+
+async def test_the_list_of_reasons_fits_an_80_by_24_window():
+    app = long_app()
+    async with app.run_test(size=(80, 24)) as pilot:
+        await ask(pilot)
+        await pilot.press("e", "n")
+        await pilot.pause()
+        card = app.query_one(ApprovalCard)
+        assert card.outer_size.height <= app.active.log.content_region.height
+        assert card_lines(app) == REASONS
 
 
 async def test_typing_in_the_input_does_not_answer_the_card():
@@ -321,13 +363,13 @@ async def test_a_background_card_leaves_the_visible_card_focused():
         assert not hidden.answer.done()
 
 
-@pytest.mark.parametrize("key", ["y", "n"])
-async def test_the_input_regains_focus_after_the_answer(key):
+@pytest.mark.parametrize("keys", [["y"], ["n", "enter"]])
+async def test_the_input_regains_focus_after_the_answer(keys):
     approval, agent, app = await asking_app()
     async with app.run_test() as pilot:
         await ask(pilot)
         assert isinstance(app.focused, ApprovalCard)
-        await pilot.press(key)
+        await pilot.press(*keys)
         await pilot.pause()
         assert isinstance(app.focused, PromptBox)
 
