@@ -32,6 +32,8 @@ def item_lines(item, items):
         ("Labels", ", ".join(item.labels)),
         ("Branch", item.branch),
     ]
+    if board.several_projects(items):
+        fields.insert(0, ("Project", item.project))
     widgets = [line(f"{item.key} {item.title}", "item-title")]
     widgets += [line(f"{name}: {value or 'none'}", "item-line") for name, value in fields]
     if item.excerpt:
