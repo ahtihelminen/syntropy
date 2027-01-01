@@ -382,7 +382,19 @@ async def test_a_new_app_for_the_same_folder_shows_the_earlier_choices():
         assert shown(app, "card-position") == "1 of 3 · accepted"
 
 
-@pytest.mark.parametrize("make_app", [failing_app, lambda: app_with(EMPTY_NIGHT)])
+async def test_accepting_a_card_accepted_before_the_restart_sends_no_prompt():
+    # Skipped after it was accepted: the step is with the operator all the same.
+    await decide("enter", "p", "s")
+    app = app_with(NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("p", "p", "enter")
+        await pilot.pause()
+        assert app.agent.prompts == []
+        assert not app.screen.query("#sent")
+
+
+@pytest.mark.parametrize("make_app", [failing_app,lambda: app_with(EMPTY_NIGHT)])
 async def test_the_card_keys_do_nothing_when_there_is_no_card(make_app):
     app = make_app()
     async with app.run_test() as pilot:
