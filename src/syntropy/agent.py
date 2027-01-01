@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -17,12 +18,31 @@ from claude_agent_sdk import (
     StreamEvent,
     TextBlock,
     ToolUseBlock,
+    get_session_messages,
+    list_sessions,
 )
 
 PERMISSION_MODES = {"manual": "default", "auto": "acceptEdits"}
 QUESTION_TOOL = "AskUserQuestion"
 # the SDK has no error class of its own for this, only the text
 MISSING_CONVERSATION = "No conversation found with session ID"
+# what Claude Code writes down as the person's, though they did not type it
+NOT_TYPED = (
+    "<local-command-",
+    "<bash-",
+    "<task-notification>",
+    "<system-reminder>",
+    "[Request interrupted by user",
+    "This session is being continued from a previous conversation",  # after a compaction
+)
+COMMAND_TAGS = ("command-name", "command-args")  # a slash command is written down in these
+
+
+@dataclass
+class Prompt:
+    """A prompt of the person's from earlier in the conversation."""
+
+    text: str
 
 
 @dataclass
@@ -104,6 +124,7 @@ class ClaudeAgent:
             can_use_tool=self.can_use_tool,
             include_partial_messages=True,
         )
+        self.options = options  # every client gets this one object, so it stays current
         self.client = ClaudeSDKClient(options)
         self.continues_conversation = bool(remembered or options.continue_conversation)
         self.connected = False
@@ -114,6 +135,18 @@ class ClaudeAgent:
         self.mode = "manual"
         self.events = asyncio.Queue()
         self.commands = {}  # the agent's slash commands, name to description, once connected
+
+    def history(self):
+        """The prompts, replies and tool steps of the conversation to carry on, oldest first."""
+        folder = str(self.options.cwd)
+        session_id = self.options.resume
+        if not session_id and self.options.continue_conversation:
+            latest = list_sessions(folder, limit=1, include_worktrees=False)
+            session_id = latest[0].session_id if latest else None
+        if not session_id:
+            return []
+        messages = get_session_messages(session_id, folder)
+        return [event for message in messages for event in past_events(message)]
 
     async def ask(self, prompt):
         self.interrupt_requested = False
@@ -262,6 +295,32 @@ class ClaudeAgent:
             await self.client.set_permission_mode(PERMISSION_MODES[mode])
         else:
             self.client.options.permission_mode = PERMISSION_MODES[mode]
+
+
+def past_events(message):
+    """What one message of a transcript showed in the chat."""
+    content = message.message["content"]
+    blocks = [{"type": "text", "text": content}] if isinstance(content, str) else content
+    texts = [block["text"] for block in blocks if block["type"] == "text"]
+    if message.type == "user":
+        if prompt := typed_prompt("\n".join(texts)):
+            yield Prompt(prompt)
+        return
+    for block in blocks:
+        if block["type"] == "text":
+            yield Say(block["text"])
+        elif block["type"] == "tool_use":
+            yield UseTool(block["name"], summarize(block["name"], block["input"]))
+
+
+def typed_prompt(text):
+    """The prompt as the person typed it, or "" for a message that is not one of theirs."""
+    if text.startswith(NOT_TYPED):
+        return ""
+    if not text.startswith(("<command-message>", "<command-name>")):
+        return text
+    parts = [re.search(f"<{tag}>(.*?)</{tag}>", text, re.DOTALL) for tag in COMMAND_TAGS]
+    return " ".join(part[1] for part in parts if part and part[1])
 
 
 def state_folder():
