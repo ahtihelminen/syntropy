@@ -9,6 +9,7 @@ from textual.screen import Screen
 from textual.widgets import Static
 
 from syntropy import board
+from syntropy.client import ClientError
 from syntropy.job_screen import JobScreen
 
 START_KEY = "enter start"
@@ -84,12 +85,22 @@ class ItemScreen(Screen):
         self.run_worker(self.open_job())
 
     async def open_job(self):
-        jobs = await self.client.jobs()
-        number = next(job["id"] for job in jobs if job["subject"] == self.item.key)
+        try:
+            jobs = await self.client.jobs()
+        except ClientError as error:
+            self.say(" ".join(str(error).split()))
+            return
+        number = next((job["id"] for job in jobs if job["subject"] == self.item.key), None)
+        if number is None:
+            self.say(f"The belt lists no job for {self.item.key}.")
+            return
         self.app.push_screen(JobScreen(self.client, number, self.item.key))
+
+    def say(self, text):
+        self.query_one(".item-notice", Static).update(text)
 
     def action_start(self):
         if self.item.refusal:
-            self.query_one(".item-notice", Static).update(self.item.refusal)
+            self.say(self.item.refusal)
             return
         self.dismiss()
