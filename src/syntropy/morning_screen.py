@@ -89,13 +89,18 @@ class MorningScreen(Screen):
         except ClientError as error:
             self.message = " ".join(str(error).split())
         else:
+            on_screen = card_id(self.waiting[self.position]) if self.waiting else None
             self.night = night
             self.items = items
             titles = {item.key: item.title for item in items}
             waiting = [{"title": titles.get(card["key"], ""), **card} for card in night["waiting"]]
             inbox = [inbox_card(item) for item in items if item.status_role == "inbox"]
             self.waiting = waiting + inbox
-            self.position = next(self.undecided(range(len(self.waiting))), 0)
+            listed = [card_id(card) for card in self.waiting]
+            if on_screen in listed:
+                self.position = listed.index(on_screen)
+            else:
+                self.position = next(self.undecided(range(len(listed))), 0)
         await self.recompose()
         if self.night:
             self.show_card()

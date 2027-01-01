@@ -216,6 +216,19 @@ async def test_u_keeps_each_choice_and_a_deferred_card_waits_until_the_queue_is_
         assert shown(app, "still-to-decide") == "1 still to decide"
 
 
+async def test_u_stays_on_the_card_on_screen_when_it_is_still_listed():
+    runner = NightRunner(NIGHT)
+    app = app_reading(runner)
+    first, second, third = NIGHT["waiting"]
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("n")
+        runner.outputs["report"] = json.dumps({**NIGHT, "waiting": [third, first, second]})
+        await reload_queue(pilot)
+        assert shown(app, "card-name").startswith("CON-381")
+        assert shown(app, "card-position") == "3 of 3"
+
+
 async def test_enter_s_and_d_mark_each_card_and_clear_the_queue():
     app = app_with(NIGHT)
     async with app.run_test() as pilot:
