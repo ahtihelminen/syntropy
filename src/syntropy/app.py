@@ -292,7 +292,8 @@ class SyntropyApp(App):
         step = session.step if self.focus_mode else ""  # with focus off the log shows every step
         # A loop, not query_one: the timer can fire at shutdown, after the line is removed.
         for working in self.query("#working"):
-            working.update(working_text(session.ticks, session.seconds_running, step))
+            queued = session.prompts.qsize()
+            working.update(working_text(session.ticks, session.seconds_running, step, queued))
 
     def on_text_area_changed(self, changed):
         suggestions = self.query_one("#suggestions", OptionList)
@@ -340,6 +341,7 @@ class SyntropyApp(App):
             return
         self.sent[self.active.name].append(prompt)
         self.active.prompts.put_nowait(prompt)
+        self.show_working()
 
     def deny_pending_approvals(self):
         self.active.deny_pending_approvals()

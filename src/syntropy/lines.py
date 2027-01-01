@@ -9,10 +9,12 @@ def spinner_frame(tick):
     return WORKING_FRAMES[tick % len(WORKING_FRAMES)]
 
 
-def working_text(tick, seconds, step=""):
-    """One frame of the working indicator: a spinner, a short word, the seconds and the step."""
+def working_text(tick, seconds, step="", queued=0):
+    """One frame of the working indicator: spinner, word, seconds, step and prompts queued."""
     text = f"{spinner_frame(tick)} working {seconds}s"
-    return f"{text} · {step}" if step else text
+    if step:
+        text = f"{text} · {step}"
+    return f"{text} · {queued} queued" if queued else text
 
 
 def chat_line(kind, text):
