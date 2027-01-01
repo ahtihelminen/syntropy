@@ -2,13 +2,15 @@ import asyncio
 
 import pytest
 from test_chat import ScriptedAgent, transcript
+from test_client import RecordingRunner
 from textual import events
 
 from syntropy import commands
 from syntropy.agent import Say
 from syntropy.app import SyntropyApp
 from syntropy.board_screen import BoardScreen
-from syntropy.client import FakeClient
+from syntropy.client import Client, FakeClient
+from syntropy.jobs_screen import JobsScreen
 
 NEW_NOTICE = "new conversation: the next prompt starts it"
 
@@ -161,7 +163,7 @@ async def test_typing_a_slash_lists_the_commands_and_filters_by_prefix():
     async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
         await pilot.press("/")
         names = ["help", "clear", "new", "quit", "focus", "issues", "sessions", "morning", "belt"]
-        names += ["close", "copy"]
+        names += ["jobs", "close", "copy"]
         assert suggested(pilot.app) == names
         await pilot.press("c")
         assert suggested(pilot.app) == ["clear", "close", "copy"]
@@ -242,6 +244,17 @@ async def test_help_lists_belt():
     async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
         await send(pilot, "/help")
         assert "/belt" in transcript(pilot.app)[0]
+
+
+async def test_jobs_opens_the_screen_and_help_lists_it():
+    agent = ScriptedAgent()
+    client = Client(runner=RecordingRunner(stdout="[]"), environ={})
+    async with SyntropyApp(agent, client=client).run_test() as pilot:
+        await send(pilot, "/help")
+        assert "/jobs" in transcript(pilot.app)[0]
+        await send(pilot, "/jobs")
+        assert isinstance(pilot.app.screen, JobsScreen)
+        assert agent.prompts == []
 
 
 @pytest.mark.parametrize("value", ["7", "d", "0d", "0.0h", "-2d", "7w", "7D", "7 d", "7d now"])
