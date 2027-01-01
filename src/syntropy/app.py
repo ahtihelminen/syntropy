@@ -371,7 +371,8 @@ class SyntropyApp(App):
         """Go back to taking prompts. What was typed of a reason is dropped."""
         if self.denying:
             box = self.screen_stack[0].query_one(PromptBox)  # another screen may be on top
-            self.denying = None
+            card, self.denying = self.denying, None
+            card.hint.update(card.hint_text(card.has_focus))
             box.placeholder = self.usual_placeholder
             box.text = ""
 
