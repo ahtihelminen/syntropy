@@ -10,7 +10,7 @@ from syntropy.job_screen import JobScreen, cost_text
 
 READING = "Reading the night…"
 BACK_KEY = "esc back"
-CARD_KEYS = "enter accept · s skip · d defer · n/p move"
+CARD_KEYS = "enter accept · s skip · d defer · t say · n/p move"
 JOB_KEY = "o job"
 ITEM_KEY = "v view"
 INBOX_REASON = "The item is in the inbox and not yet accepted."
