@@ -621,6 +621,33 @@ async def test_ctrl_c_that_stopped_a_turn_counts_towards_quitting():
         assert not app.is_running
 
 
+async def drag_across(pilot, line):
+    """Select the text of a chat line with the mouse, as a person does."""
+    await pilot.mouse_down(line)
+    await pilot.hover(line, offset=(line.size.width - 1, 0))
+    await pilot.mouse_up(line, offset=(line.size.width - 1, 0))
+    await pilot.pause()
+
+
+async def test_ctrl_c_with_text_selected_in_the_chat_copies_it_and_stops_nothing():
+    agent = ScriptedAgent(Say("make check"), gate=asyncio.Event())
+    app = SyntropyApp(agent)
+    app.clock = lambda: 100.0
+    copied = []
+    app.copy_to_clipboard = copied.append
+    async with app.run_test() as pilot:
+        await pilot.press(*"go", "enter")
+        await settle(pilot)
+        await drag_across(pilot, app.query_one(".line.user"))
+        await pilot.press("ctrl+c", "ctrl+c")
+        await pilot.pause()
+        assert copied == ["> go", "> go"]
+        assert agent.interrupts == 0
+        assert app.is_running
+        assert transcript(app) == ["> go", "make check"]
+        agent.gate.set()
+
+
 async def test_ctrl_q_does_nothing_and_shows_no_notification():
     app = SyntropyApp(ScriptedAgent())
     async with app.run_test() as pilot:
