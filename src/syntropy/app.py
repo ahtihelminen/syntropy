@@ -292,7 +292,7 @@ class SyntropyApp(App):
         step = session.step if self.focus_mode else ""  # with focus off the log shows every step
         # A loop, not query_one: the timer can fire at shutdown, after the line is removed.
         for working in self.query("#working"):
-            queued = session.prompts.qsize()
+            queued = session.prompts.count_prompts()
             working.update(working_text(session.ticks, session.seconds_running, step, queued))
 
     def on_text_area_changed(self, changed):
