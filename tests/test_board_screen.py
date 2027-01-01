@@ -1140,6 +1140,85 @@ async def test_a_board_opened_again_without_the_item_highlights_the_first_row():
         assert highlighted_key(app) == "AB-1"
 
 
+TWO_PROJECTS = (
+    {"key": "AB-1", "project": "maps", "group": "G"},
+    {"key": "CD-1", "project": "roads", "group": "G", "status": "Active"},
+    {"key": "AB-2", "project": "maps", "status": "Active"},
+    {"key": "CD-2", "project": "roads"},
+)
+
+
+def board_lines(app):
+    """Each line of the board as (its kind, its text), in the order shown."""
+    return [
+        (next(name for name in widget.classes if name.startswith("board-")), str(widget.render()))
+        for widget in app.screen.query("#board > *")
+    ]
+
+
+async def test_two_projects_are_each_listed_under_their_own_heading():
+    app = app_with_items(*TWO_PROJECTS)
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        assert board_lines(app) == [
+            ("board-project", "maps"),
+            ("board-heading", "Open"),
+            ("board-group", "G"),
+            ("board-row", "AB-1 t"),
+            ("board-heading", "Active"),
+            ("board-group", "no group"),
+            ("board-row", "AB-2 t"),
+            ("board-project", "roads"),
+            ("board-heading", "Active"),
+            ("board-group", "G"),
+            ("board-row", "CD-1 t"),
+            ("board-heading", "Open"),
+            ("board-group", "no group"),
+            ("board-row", "CD-2 t"),
+        ]
+        headings = app.screen.query(".board-heading")
+        colours = {(str(h.render()), c) for h in headings for c in h.classes if "status-" in c}
+        assert colours == {("Open", "status-0"), ("Active", "status-1")}
+
+
+async def test_items_without_a_project_among_several_are_headed_as_having_none():
+    app = app_with_items(*TWO_PROJECTS, {"key": "EF-1"})
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        assert board_texts(app, ".board-project") == ["maps", "roads", "no project"]
+
+
+async def test_a_filter_that_leaves_one_project_still_names_it():
+    app = app_with_items(*TWO_PROJECTS)
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await find(pilot, "cd-")
+        assert board_texts(app, ".board-project") == ["roads"]
+
+
+@pytest.mark.parametrize(
+    "projects",
+    [("maps", "maps"), ("", ""), ("maps", "")],
+    ids=["one", "none named", "one and unnamed"],
+)
+async def test_with_one_project_or_none_named_the_board_names_no_project(projects):
+    first, second = projects
+    app = app_with_items(
+        {"key": "AB-1", "project": first},
+        {"key": "AB-2", "project": second, "status": "Active"},
+    )
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        assert board_lines(app) == [
+            ("board-heading", "Open"),
+            ("board-group", "no group"),
+            ("board-row", "AB-1 t"),
+            ("board-heading", "Active"),
+            ("board-group", "no group"),
+            ("board-row", "AB-2 t"),
+        ]
+
+
 def test_the_board_screen_holds_no_style_literals():
     source = (Path(syntropy.__file__).parent / "board_screen.py").read_text()
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:red|green|yellow|blue|magenta|cyan)\b", source)

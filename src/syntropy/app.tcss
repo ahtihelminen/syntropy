@@ -178,6 +178,11 @@ ApprovalCard:focus {
     padding: 1 2;
 }
 
+.board-project {
+    text-style: bold underline;
+    margin-top: 1;
+}
+
 .board-heading {
     text-style: bold;
     margin-top: 1;

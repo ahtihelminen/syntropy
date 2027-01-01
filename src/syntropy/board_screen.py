@@ -15,6 +15,7 @@ EMPTY_BOARD = "Nothing is open."
 NOTHING_READY = "Nothing is ready to start."
 NO_MATCH = "Nothing matches."
 NO_READY_MATCH = "Nothing ready matches."
+NO_PROJECT = "no project"
 KEYS = "↑/↓ move · enter start · v view · / find · r ready · u reload · esc back"
 
 
@@ -94,28 +95,38 @@ class BoardScreen(Screen):
             and (text in item.key.casefold() or text in item.title.casefold())
         ]
         widgets = []
-        for position, (status, groups) in enumerate(board.group_items(listed)):
-            status_class = f"status-{position % STATUS_CLASSES}"
-            widgets.append(line(status, f"board-heading {status_class}"))
-            for group, group_rows in groups:
-                heading = f"{group} {titles[group]}" if group in titles else group
-                widgets.append(line(heading, f"board-group {status_class}"))
-                for item, depth, parent in board.tree(group_rows):
-                    mark = "  " * (depth - 1) + "└ " if depth else ""
-                    text = f"{mark}{item.key} {item.title}"
-                    if item.epic:
-                        text += "  epic"
-                    if item.held:
-                        text += "  on the belt"
-                    elif item.agent:
-                        text += "  for the belt"
-                    # The tree already shows the parent; the other open blockers are named.
-                    blockers = [k for k in item.blocked_by if k in open_keys and k != parent]
-                    if blockers:
-                        text += f"  ⊘ blocked by {', '.join(blockers)}"
-                    if item.blocks:
-                        text += f"  blocks {item.blocks}"
-                    widgets.append(line(text, f"board-row {status_class}", item.key))
+        # Of all the items, so that a filter which leaves one project still names it.
+        several = board.several_projects(self.items)
+        projects = {}
+        for item in listed:
+            projects.setdefault(item.project if several else "", []).append(item)
+        # Across the projects, so that a status has one colour on the whole board.
+        statuses = list(dict.fromkeys(item.status for item in listed))
+        for project, project_rows in projects.items():
+            if several:
+                widgets.append(line(project or NO_PROJECT, "board-project"))
+            for status, groups in board.group_items(project_rows):
+                status_class = f"status-{statuses.index(status) % STATUS_CLASSES}"
+                widgets.append(line(status, f"board-heading {status_class}"))
+                for group, group_rows in groups:
+                    heading = f"{group} {titles[group]}" if group in titles else group
+                    widgets.append(line(heading, f"board-group {status_class}"))
+                    for item, depth, parent in board.tree(group_rows):
+                        mark = "  " * (depth - 1) + "└ " if depth else ""
+                        text = f"{mark}{item.key} {item.title}"
+                        if item.epic:
+                            text += "  epic"
+                        if item.held:
+                            text += "  on the belt"
+                        elif item.agent:
+                            text += "  for the belt"
+                        # The tree already shows the parent; the other open blockers are named.
+                        blockers = [k for k in item.blocked_by if k in open_keys and k != parent]
+                        if blockers:
+                            text += f"  ⊘ blocked by {', '.join(blockers)}"
+                        if item.blocks:
+                            text += f"  blocks {item.blocks}"
+                        widgets.append(line(text, f"board-row {status_class}", item.key))
         if not listed:
             message = NOTHING_READY if self.items else EMPTY_BOARD
             if self.items and text:
