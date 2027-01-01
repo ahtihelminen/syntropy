@@ -3,7 +3,7 @@
 from textual.binding import Binding
 from textual.containers import VerticalScroll
 from textual.screen import Screen
-from textual.widgets import Static
+from textual.widgets import Input, Static
 
 from syntropy import board
 from syntropy.client import ClientError
@@ -13,7 +13,7 @@ STATUS_CLASSES = 6
 READING = "Reading the board…"
 EMPTY_BOARD = "Nothing is open."
 NOTHING_READY = "Nothing is ready to start."
-KEYS = "↑/↓ move · enter start · v view · r ready · u reload · esc back"
+KEYS = "↑/↓ move · enter start · v view · / find · r ready · u reload · esc back"
 
 
 def line(text, classes, name=None):
@@ -27,6 +27,7 @@ class BoardScreen(Screen):
         Binding("up,k", "previous", "previous", show=False),
         Binding("enter", "start", "start"),
         Binding("v", "view", "view"),
+        Binding("slash", "find", "find"),
         Binding("r", "toggle_ready", "ready"),
         Binding("u", "reload", "reload"),
     ]
@@ -41,6 +42,7 @@ class BoardScreen(Screen):
     def compose(self):
         with VerticalScroll(id="board"):
             yield line(READING, "board-message")
+        yield Input(placeholder="Find by key or title", id="find")
         yield line("", "board-notice")
         yield Static(KEYS, classes="key-hint", markup=False)
 
@@ -160,6 +162,11 @@ class BoardScreen(Screen):
             return
         # The view dismisses itself to start the item; escape pops it and calls nothing.
         self.app.push_screen(ItemScreen(item, self.items), lambda _: self.start(item))
+
+    def action_find(self):
+        field = self.query_one("#find", Input)
+        field.display = True
+        field.focus()
 
     async def action_toggle_ready(self):
         self.ready_only = not self.ready_only

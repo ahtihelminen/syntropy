@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from test_chat import ScriptedAgent, transcript
+from textual.widgets import Input
 
 import syntropy
 from syntropy.app import SyntropyApp
@@ -348,7 +349,7 @@ async def test_the_board_names_the_move_start_ready_and_back_keys_also_at_the_la
 
         def assert_keys_named():
             hint = app.screen.query_one(".key-hint")
-            keys_named = "↑/↓ move · enter start · v view · r ready · u reload · esc back"
+            keys_named = "↑/↓ move · enter start · v view · / find · r ready · u reload · esc back"
             assert str(hint.render()) == keys_named
             assert app.screen.region.contains_region(hint.region) and hint.region.area
 
@@ -952,6 +953,24 @@ async def test_v_on_an_empty_or_failed_board_does_nothing(client):
         await open_board(pilot)
         await view_item(pilot)
         assert app.is_running
+        assert isinstance(app.screen, BoardScreen)
+
+
+def find_field(app):
+    return app.screen.query_one("#find", Input)
+
+
+async def test_slash_opens_a_one_line_find_field_that_takes_the_typed_keys():
+    app = app_with_items({"key": "AB-1"})
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        assert not find_field(app).display
+        await pilot.press("slash")
+        await pilot.pause()
+        assert find_field(app).has_focus
+        assert find_field(app).region.height == 1
+        await pilot.press(*"rvujk/")
+        assert find_field(app).value == "rvujk/"
         assert isinstance(app.screen, BoardScreen)
 
 

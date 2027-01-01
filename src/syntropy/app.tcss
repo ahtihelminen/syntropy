@@ -201,6 +201,13 @@ ApprovalCard:focus {
     color: $text-muted;
 }
 
+#find {
+    display: none;
+    height: 1;
+    border: none;
+    padding: 0 2;
+}
+
 .board-notice, .item-notice {
     padding: 0 2;
     color: $warning;
