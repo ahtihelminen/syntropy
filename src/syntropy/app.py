@@ -28,7 +28,7 @@ from syntropy.status_bar import StatusBar, mode_hint
 from syntropy.watch import DOWN_NOTICE, DOWN_TEXT, START, UP_NOTICE, next_state
 
 QUIT_WINDOW = 2.0
-NEXT_MODE ={"manual": "auto", "auto": "manual"}
+NEXT_MODE = {"manual": "auto", "auto": "manual"}
 REASON_PLACEHOLDER = "Type the reason for the denial"
 MAX_FILES = 50  # typing more of the path narrows a longer list
 
@@ -374,8 +374,12 @@ class SyntropyApp(App):
         else:
             row, column = box.cursor_location
             path = "@" + self.highlighted_suggestion()
-            box.replace(path, (row, column - len(self.partial) - 1), (row, column),
-                        maintain_selection_offset=False)
+            box.replace(
+                path,
+                (row, column - len(self.partial) - 1),
+                (row, column),
+                maintain_selection_offset=False,
+            )
 
     def on_prompt_box_submitted(self, submitted):
         prompt = submitted.text

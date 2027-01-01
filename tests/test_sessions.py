@@ -195,8 +195,7 @@ class ForgetfulClient(SdkClient):
     async def connect(self):
         if self.options.resume == "gone":
             raise ResultError(
-                "Claude Code returned an error result: "
-                "No conversation found with session ID: gone",
+                "Claude Code returned an error result: No conversation found with session ID: gone",
                 exit_code=1,
             )
         await super().connect()

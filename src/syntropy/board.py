@@ -137,6 +137,7 @@ def tree(rows):
     for item in rows:
         if item.key not in placed and not waiting_on(item):
             place(item)
+
     def in_cycle(item):
         seen = set()
         while item.key not in seen:
