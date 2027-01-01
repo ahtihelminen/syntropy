@@ -200,6 +200,23 @@ async def test_escape_while_typing_the_reason_returns_to_the_card():
         assert agent.answers == [(True, "")]
 
 
+@pytest.mark.parametrize("ending", ["enter", "escape"])
+async def test_a_draft_is_set_aside_while_the_reason_is_typed_and_comes_back(ending):
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask_while_typing(pilot, app)
+        box = app.query_one(PromptBox)
+        await pilot.press("ctrl+o", "r")
+        assert box.text == ""
+        await pilot.press(*"no", ending)
+        await pilot.pause()
+        assert box.text == "tr"
+        assert agent.answers == ([(False, "no")] if ending == "enter" else [])
+        box.focus()
+        await pilot.press("y")
+        assert box.text == "try"  # the cursor is at the end
+
+
 async def test_ctrl_o_reaches_a_waiting_card_from_the_prompt_box():
     approval, agent, app = await asking_app()
     async with app.run_test() as pilot:

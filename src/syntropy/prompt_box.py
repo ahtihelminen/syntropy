@@ -23,9 +23,10 @@ class PromptBox(TextArea):
     denying = None  # the card whose reason for the denial is being typed
 
     def ask_reason(self, card):
-        """Take the reason for denying `card`."""
+        """Take the reason for denying `card`, with what was being typed set aside."""
         self.denying = card
         self.usual_placeholder, self.placeholder = self.placeholder, REASON_PLACEHOLDER
+        self.draft, self.text, self.browsed = self.text, "", None
         self.focus()
 
     def end_reason(self):
@@ -33,7 +34,8 @@ class PromptBox(TextArea):
         if self.denying:
             self.denying = None
             self.placeholder = self.usual_placeholder
-            self.text = ""
+            self.text, self.browsed = self.draft, None
+            self.move_cursor(self.document.end)
 
     def recall(self, step):
         """Show the older (-1) or newer (1) line. False if there is none."""
