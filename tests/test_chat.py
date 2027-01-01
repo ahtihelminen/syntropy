@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 import pytest
-from test_agent import write_transcript
+from test_agent import EndsWith, write_transcript
 from textual import events
 from textual.screen import Screen
 from textual.widgets import Markdown, Static
@@ -333,6 +333,45 @@ async def test_a_turn_that_ends_in_an_error_shows_an_error_line_and_marks_its_ta
         assert transcript(session.log) == ["> go", "! the turn ended in an error: max_turns"]
         assert session.log.query_one(".line.error")
         assert "●" in str(app.query(".tab")[1].render())
+
+
+@pytest.mark.parametrize("focus_mode", [True, False])
+async def test_a_successful_result_adds_no_line(focus_mode):
+    agent = ClaudeAgent("/project", new_conversation=True)
+    agent.client = EndsWith("success", False, result="done")
+    app = SyntropyApp(agent)
+    app.focus_mode = focus_mode
+    async with app.run_test() as pilot:
+        await send(pilot, "go")
+        assert not app.operator.busy
+        assert transcript(app) == ["> go"]
+
+
+class RunsUntilInterrupted(EndsWith):
+    """Its turn goes on until it is stopped, and then ends in an error result."""
+
+    async def receive_response(self):
+        await self.finish.wait()
+        yield self.result
+
+    async def interrupt(self):
+        self.finish.set()
+
+
+@pytest.mark.parametrize("focus_mode", [True, False])
+async def test_a_turn_the_person_stopped_adds_no_error_line(focus_mode):
+    agent = ClaudeAgent("/project", new_conversation=True)
+    agent.client = RunsUntilInterrupted(
+        "error_during_execution", True, terminal_reason="aborted_streaming"
+    )
+    app = SyntropyApp(agent)
+    app.focus_mode = focus_mode
+    async with app.run_test() as pilot:
+        await send(pilot, "go")
+        await pilot.press("escape")
+        await pilot.pause()
+        assert not app.operator.busy
+        assert transcript(app) == ["> go", "stopped"]
 
 
 async def test_the_first_event_is_shown_before_the_reply_ends():
