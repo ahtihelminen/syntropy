@@ -1031,6 +1031,39 @@ async def test_text_typed_while_the_items_are_still_being_read_filters_them_when
         assert row_keys(app) == ["AB-2"]
 
 
+async def test_enter_in_the_find_field_goes_back_to_the_rows_and_starts_nothing():
+    app, made = app_with_new_agents()
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await find(pilot, "ab-")
+        keys = row_keys(app)
+        await pilot.press("enter")
+        await pilot.pause()
+        assert isinstance(app.screen, BoardScreen)
+        assert len(app.sessions) == 1 and not made
+        assert app.operator.agent.prompts == []
+        assert not find_field(app).has_focus
+        assert find_field(app).display and find_field(app).value == "ab-"
+        assert row_keys(app) == keys
+        await pilot.press("j")
+        assert highlighted_key(app) == keys[1]
+        await pilot.press("enter")
+        await pilot.pause()
+        assert app.active.name == keys[1]
+
+
+async def test_enter_in_an_empty_find_field_closes_it():
+    app = app_with_items({"key": "AB-1"})
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await find(pilot, "")
+        await pilot.press("enter")
+        await pilot.pause()
+        assert not find_field(app).display
+        assert isinstance(app.screen, BoardScreen)
+        assert len(app.sessions) == 1
+
+
 def test_the_board_screen_holds_no_style_literals():
     source = (Path(syntropy.__file__).parent / "board_screen.py").read_text()
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:red|green|yellow|blue|magenta|cyan)\b", source)
