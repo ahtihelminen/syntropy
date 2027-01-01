@@ -348,7 +348,8 @@ async def test_the_board_names_the_move_start_ready_and_back_keys_also_at_the_la
 
         def assert_keys_named():
             hint = app.screen.query_one(".key-hint")
-            assert str(hint.render()) == "↑/↓ move · enter start · v view · r ready · esc back"
+            keys_named = "↑/↓ move · enter start · v view · r ready · u reload · esc back"
+            assert str(hint.render()) == keys_named
             assert app.screen.region.contains_region(hint.region) and hint.region.area
 
         assert_keys_named()
@@ -602,6 +603,76 @@ async def test_escape_leaves_while_the_items_are_still_being_read_and_they_arriv
         await pilot.pause()
         assert app.is_running
         assert not isinstance(app.screen, BoardScreen)
+
+
+class ChangingClient:
+    """Each read returns the next of the listings; an error in the list is raised."""
+
+    def __init__(self, *listings):
+        self.listings = list(listings)
+
+    async def items(self):
+        listing = self.listings.pop(0)
+        if isinstance(listing, ClientError):
+            raise listing
+        return await FakeClient(json.dumps(listing)).items()
+
+
+def entries(*keys, **fields):
+    return [{"key": key, "title": "t", "status": "Open", "group": "", **fields} for key in keys]
+
+
+async def reload(pilot):
+    await pilot.press("u")
+    await pilot.pause()
+    await pilot.pause()
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        (entries("AB-1"), entries("AB-1", "AB-2")),
+        (entries("AB-1", "AB-2"), entries("AB-2")),
+        ([], entries("AB-1")),
+        (ClientError("no tracker"), entries("AB-1")),
+    ],
+    ids=["added", "removed", "was empty", "had failed"],
+)
+async def test_u_reads_the_items_again_and_shows_the_new_rows(before, after):
+    app = SyntropyApp(ScriptedAgent(), client=ChangingClient(before, after))
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await reload(pilot)
+        assert row_keys(app) == [entry["key"] for entry in after]
+        assert not app.screen.query(".board-message")
+
+
+async def test_u_says_nothing_is_open_when_the_last_item_is_gone():
+    app = SyntropyApp(ScriptedAgent(), client=ChangingClient(entries("AB-1"), []))
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await reload(pilot)
+        assert board_texts(app, "#board > *") == ["Nothing is open."]
+
+
+async def test_u_while_a_read_is_still_running_does_not_start_another():
+    arrived = asyncio.Event()
+    reads = []
+
+    async def slow(args):
+        reads.append(args)
+        await arrived.wait()
+        return 0, FIXTURE, ""
+
+    app = SyntropyApp(ScriptedAgent(), client=Client(runner=slow, environ={}))
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await reload(pilot)
+        assert len(reads) == 1
+        arrived.set()
+        await pilot.pause()
+        await reload(pilot)
+        assert len(reads) == 2
 
 
 async def view_item(pilot):
