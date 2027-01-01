@@ -381,7 +381,7 @@ class SyntropyApp(App):
             card.action_decide(False, prompt.strip() or DENIED)
             return
         one_word = prompt.startswith("/") and " " not in prompt
-        if one_word and self.query_one("#suggestions").display:
+        if one_word and self.partial is None and self.query_one("#suggestions").display:
             prompt = "/" + self.highlighted_suggestion()
         submitted.prompt_box.clear()
         if not prompt.strip():
