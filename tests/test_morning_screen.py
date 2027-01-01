@@ -501,7 +501,7 @@ async def test_inbox_cards_follow_the_waiting_cards_and_other_roles_get_none():
             ("4 of 5", "CON-501  Name the tabs"),
             ("5 of 5", "CON-504  Show the [bold] cost"),
         ]
-        assert shown(app, "card-proposed") == "Accept it, or close it"
+        assert shown(app, "card-proposed") == "Accept the item"
         assert shown(app, "still-to-decide") == "5 still to decide"
 
 
@@ -523,8 +523,28 @@ async def test_accepting_an_inbox_card_sends_one_prompt_with_its_key_reason_and_
         await pilot.pause()
         assert app.agent.prompts == [
             f"Carry out the proposed step for CON-501. Why it waits for me: {INBOX_WHY} "
-            "Proposed step: Accept it, or close it"
+            "Proposed step: Accept the item"
         ]
+
+
+async def test_an_inbox_card_proposes_accepting_the_item_only():
+    app = app_with(EMPTY_NIGHT, ISSUES)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        step = shown(app, "card-proposed")
+        assert step == "Accept the item"
+        assert "close" not in step.lower()
+
+
+@pytest.mark.parametrize("key", ["s", "d"], ids=["skip", "defer"])
+async def test_skipping_or_deferring_an_inbox_card_sends_the_operator_nothing(key):
+    app = app_with(EMPTY_NIGHT, ISSUES)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press(key)
+        await pilot.pause()
+        assert shown(app, "still-to-decide") == "1 still to decide"
+        assert app.operator.agent.prompts == []
 
 
 async def test_morning_shows_the_error_of_a_failing_issues_command():
