@@ -214,6 +214,24 @@ async def test_a_report_with_a_group_on_hold_without_a_title_is_read():
     assert read == night
 
 
+HELD_ITEM = {**HELD_GROUP, "kind": "held_item", "job": None}
+
+
+async def test_a_report_with_a_held_item_without_a_title_is_read():
+    night = night_with(waiting=[HELD_ITEM])
+
+    read = await Client(runner=RecordingRunner(stdout=json.dumps(night)), environ={}).report()
+
+    assert read == night
+
+
+async def test_a_handed_back_entry_without_a_title_is_still_refused():
+    night = night_with(waiting=[{**HELD_GROUP, "kind": "handed_back"}])
+
+    with pytest.raises(ClientError, match=r"KeyError\('title'\)"):
+        await Client(runner=RecordingRunner(stdout=json.dumps(night)), environ={}).report()
+
+
 @pytest.mark.parametrize("title", [None, 3])
 async def test_a_group_on_hold_with_a_title_that_is_not_text_raises_a_one_line_error(title):
     night = night_with(waiting=[{**HELD_GROUP, "title": title}])

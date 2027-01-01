@@ -875,6 +875,24 @@ async def test_o_shows_the_job_behind_a_group_on_hold():
         assert screen_text(app).splitlines()[0] == "Job 240 · CON-558"
 
 
+HELD_ITEM = {**HELD_GROUP, "kind": "held_item", "job": None}
+
+
+@pytest.mark.parametrize(
+    "issues, name",
+    [
+        ([issue("CON-558", "Read the [bold] night", None)], "CON-558  Read the [bold] night"),
+        (ISSUES, "CON-558"),
+    ],
+)
+async def test_the_card_of_a_held_item_takes_its_title_from_the_items(issues, name):
+    app = app_with({**NIGHT, "waiting": [HELD_ITEM]}, issues)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        assert shown(app, "card-headline") == "Held item"
+        assert shown(app, "card-name") == name
+
+
 def night_with_change(change):
     return {**NIGHT, "waiting": [{**NIGHT["waiting"][0], "change": change}]}
 
