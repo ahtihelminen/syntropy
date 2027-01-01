@@ -5,8 +5,6 @@ from dataclasses import dataclass
 from textual.message import Message
 from textual.widgets import TextArea
 
-REASON_PLACEHOLDER = "Type the reason for the denial"
-
 
 class PromptBox(TextArea):
     """Keeps every line of what is typed or pasted. `ctrl+j` adds a line, and `enter` sends."""
@@ -19,23 +17,6 @@ class PromptBox(TextArea):
     # While the arrows browse: the sent prompts and then what was being typed, with any edits.
     browsed = None
     place = 0  # the line of `browsed` that is in the box
-
-    denying = None  # the card whose reason for the denial is being typed
-
-    def ask_reason(self, card):
-        """Take the reason for denying `card`, with what was being typed set aside."""
-        self.denying = card
-        self.usual_placeholder, self.placeholder = self.placeholder, REASON_PLACEHOLDER
-        self.draft, self.text, self.browsed = self.text, "", None
-        self.focus()
-
-    def end_reason(self):
-        """Go back to taking prompts. What was typed of a reason is dropped."""
-        if self.denying:
-            self.denying = None
-            self.placeholder = self.usual_placeholder
-            self.text, self.browsed = self.draft, None
-            self.move_cursor(self.document.end)
 
     def recall(self, step):
         """Show the older (-1) or newer (1) line. False if there is none."""
@@ -87,7 +68,3 @@ class PromptBox(TextArea):
             event.stop()
             event.prevent_default()
             self.replace("\n", *self.selection, maintain_selection_offset=False)
-        elif event.key == "escape" and self.denying:
-            event.stop()  # the app's escape would stop the turn
-            event.prevent_default()
-            self.denying.focus()

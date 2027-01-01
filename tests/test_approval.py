@@ -256,7 +256,7 @@ async def test_a_new_card_leaves_the_box_that_is_asking_for_a_reason_focused():
         await pilot.pause()
         box = app.query_one(PromptBox)
         assert app.focused is box
-        assert box.denying is card
+        assert app.denying is card
 
 
 async def test_ctrl_o_reaches_a_waiting_card_from_the_prompt_box():

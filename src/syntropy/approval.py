@@ -91,11 +91,11 @@ class ApprovalCard(Widget, can_focus=True):
 
     def on_mount(self):
         box = self.screen.query_one(PromptBox)
-        if self.session.active and not (box.text or box.denying):
+        if self.session.active and not (box.text or self.app.denying):
             self.focus()
 
     def on_focus(self):
-        self.screen.query_one(PromptBox).end_reason()
+        self.app.end_reason()
         self.hint.update(self.hint_text(focused=True))
 
     def on_blur(self):
@@ -110,7 +110,7 @@ class ApprovalCard(Widget, can_focus=True):
         self.hint.update(self.hint_text(focused=True))
 
     def action_give_reason(self):
-        self.screen.query_one(PromptBox).ask_reason(self)
+        self.app.ask_reason(self)
 
     def action_decide(self, allowed, reason=DENIED):
         if allowed:
@@ -120,9 +120,8 @@ class ApprovalCard(Widget, can_focus=True):
         verdict = "✓ allowed" if allowed else "✗ denied"
         record = f"{verdict} {self.approval.tool} {self.summary}"
         self.show_record(allowed, chat_line("decision", record))
-        box = self.screen.query_one(PromptBox)
-        if box.denying is self:
-            box.end_reason()
+        if self.app.denying is self:
+            self.app.end_reason()
         had_focus = self.has_focus
         self.remove()
         if had_focus:

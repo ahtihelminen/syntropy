@@ -27,6 +27,7 @@ from syntropy.watch import DOWN_NOTICE, DOWN_TEXT, START, UP_NOTICE, next_state
 
 QUIT_WINDOW = 2.0
 NEXT_MODE ={"manual": "auto", "auto": "manual"}
+REASON_PLACEHOLDER = "Type the reason for the denial"
 
 
 def tab_state(session):
@@ -39,6 +40,7 @@ def tab_state(session):
 
 
 class SyntropyApp(App):
+    denying = None  # the card whose reason for the denial is being typed
     CSS_PATH = "app.tcss"
     TITLE = "syntropy"
     AUTO_FOCUS = "PromptBox"
@@ -47,7 +49,7 @@ class SyntropyApp(App):
         Binding("down", "move_highlight(1)", priority=True),
         Binding("up", "move_highlight(-1)", priority=True),
         Binding("tab", "complete", priority=True),
-        Binding("escape", "interrupt"),
+        Binding("escape", "back_or_interrupt"),
         Binding("ctrl+o", "reach_card", show=False),
         Binding("pageup", "page_chat(-1)", show=False),
         Binding("pagedown", "page_chat(1)", show=False),
@@ -209,7 +211,7 @@ class SyntropyApp(App):
         box = self.query_one(PromptBox)
         if self.active is not leaving:
             self.screen_stack[0].clear_selection()  # it would stay selected in the hidden chat
-            box.end_reason()  # its card is in the tab that was left
+            self.end_reason()  # its card is in the tab that was left
             box.change_tab(self.active.name)
         card = None if box.text else self.active.waiting_card()
         (card or box).focus()
@@ -328,9 +330,8 @@ class SyntropyApp(App):
 
     def on_prompt_box_submitted(self, submitted):
         prompt = submitted.text
-        box = submitted.prompt_box
-        if card := box.denying:
-            box.end_reason()
+        if card := self.denying:
+            self.end_reason()
             card.action_decide(False, prompt.strip() or DENIED)
             return
         one_word = prompt.startswith("/") and " " not in prompt
@@ -344,6 +345,29 @@ class SyntropyApp(App):
             return
         self.sent[self.active.name].append(prompt)
         self.active.prompts.put_nowait(prompt)
+
+    def ask_reason(self, card):
+        """Have the prompt box take the reason for denying `card`, with its draft set aside."""
+        box = self.query_one(PromptBox)
+        self.denying = card
+        self.usual_placeholder, box.placeholder = box.placeholder, REASON_PLACEHOLDER
+        self.draft, box.text, box.browsed = box.text, "", None
+        box.focus()
+
+    def end_reason(self):
+        """Go back to taking prompts. What was typed of a reason is dropped."""
+        if self.denying:
+            box = self.screen_stack[0].query_one(PromptBox)  # another screen may be on top
+            self.denying = None
+            box.placeholder = self.usual_placeholder
+            box.text, box.browsed = self.draft, None
+            box.move_cursor(box.document.end)
+
+    async def action_back_or_interrupt(self):
+        if self.denying:
+            self.denying.focus()
+        else:
+            await self.action_interrupt()
 
     def deny_pending_approvals(self):
         self.active.deny_pending_approvals()
