@@ -360,6 +360,28 @@ async def test_a_choice_for_a_card_that_left_the_list_is_not_counted():
         assert shown(app, "still-to-decide") == "2 still to decide"
 
 
+async def decide(*keys):
+    """Run an app over the night, press the keys on its morning screen and close it."""
+    app = app_with(NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press(*keys)
+        await pilot.pause()
+
+
+async def test_a_new_app_for_the_same_folder_shows_the_earlier_choices():
+    await decide("enter", "s")
+    app = app_with(NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        assert shown(app, "card-position") == "3 of 3"
+        assert shown(app, "still-to-decide") == "1 still to decide"
+        await pilot.press("p")
+        assert shown(app, "card-position") == "2 of 3 · skipped"
+        await pilot.press("p")
+        assert shown(app, "card-position") == "1 of 3 · accepted"
+
+
 @pytest.mark.parametrize("make_app", [failing_app, lambda: app_with(EMPTY_NIGHT)])
 async def test_the_card_keys_do_nothing_when_there_is_no_card(make_app):
     app = make_app()

@@ -112,7 +112,7 @@ class MorningScreen(Screen):
         return next((item for item in self.items if item.key == key), None)
 
     def undecided(self, positions):
-        choices = self.app.morning_choices
+        choices = self.app.morning.choices
         return (i for i in positions if card_id(self.waiting[i]) not in choices)
 
     def show_card(self):
@@ -126,7 +126,7 @@ class MorningScreen(Screen):
         if card.get("change") is not None:
             proposed.append(f"Change: {card['change']}")
         place = [f"{self.position + 1} of {len(self.waiting)}"]
-        if choice := self.app.morning_choices.get(card_id(card)):
+        if choice := self.app.morning.choices.get(card_id(card)):
             place.append(choice)
         headline = self.query_one("#card-headline", Static)
         headline.set_classes(f"kind-{card['kind']}")
@@ -179,9 +179,13 @@ class MorningScreen(Screen):
     def action_choose(self, choice):
         """Mark the card and move to the next one still to decide, wrapping at the end."""
         card = self.waiting[self.position]
-        self.app.morning_choices[card_id(card)] = choice
-        if choice == "accepted" and card_id(card) not in self.app.morning_handed_over:
-            self.app.morning_handed_over.add(card_id(card))
+        memory = self.app.morning
+        memory.choices[card_id(card)] = choice
+        send = choice == "accepted" and card_id(card) not in memory.handed_over
+        if send:
+            memory.handed_over.add(card_id(card))
+        memory.save()  # before the step is sent: stopping in between must not send it twice
+        if send:
             why = f"Why it waits for me: {card['reason']} " if "reason" in card else ""
             change = f" Change: {card['change']}" if card.get("change") is not None else ""
             self.app.operator.prompts.put_nowait(
