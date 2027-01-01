@@ -19,6 +19,7 @@ from syntropy.client import Client
 from syntropy.commands import run_command
 from syntropy.header import Header
 from syntropy.lines import chat_line, spinner_frame, working_text
+from syntropy.morning_memory import MorningMemory
 from syntropy.prompt_box import PromptBox
 from syntropy.session import Session
 from syntropy.status_bar import StatusBar, mode_hint
@@ -76,8 +77,7 @@ class SyntropyApp(App):
         self.status_bar = StatusBar(id="status-bar")
         self.belt_state = START
         self.client = client or Client()
-        self.morning_choices = {}
-        self.morning_handed_over = set()
+        self.morning = MorningMemory()
         self.folder = folder or Path.cwd().name
         self.theme = "ansi-dark"
         self.focus_mode = True

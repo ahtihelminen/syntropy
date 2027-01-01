@@ -247,12 +247,17 @@ class ClaudeAgent:
             self.client.options.permission_mode = PERMISSION_MODES[mode]
 
 
+def state_folder():
+    """Where syntropy keeps what must outlive a run."""
+    state = os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state"
+    return Path(state) / "syntropy"
+
+
 def session_file(project_dir, item=None):
     """Where the session id to resume is kept: the operator's in this folder, or an item's."""
-    state = os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state"
     owner = f"{project_dir}\0{item}" if item else str(project_dir)
     name = hashlib.sha256(owner.encode()).hexdigest()
-    return Path(state) / "syntropy" / "sessions" / name
+    return state_folder() / "sessions" / name
 
 
 def summarize(tool_input):
