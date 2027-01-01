@@ -297,7 +297,7 @@ async def test_a_reopened_queue_shows_each_choice_and_counts_only_the_undecided(
         await open_morning(pilot)
         await pilot.press("enter", "s", "d")
         await reopen_morning(pilot)
-        assert shown(app, "still-to-decide") == "2 still to decide"
+        assert shown(app, "still-to-decide") == "3 still to decide"
         await pilot.press("p", "p", "p", "p")
         positions = []
         for _ in range(4):
@@ -306,7 +306,7 @@ async def test_a_reopened_queue_shows_each_choice_and_counts_only_the_undecided(
         assert positions == [
             "1 of 5 · accepted",
             "2 of 5 · skipped",
-            "3 of 5 · deferred",
+            "3 of 5",
             "4 of 5",
         ]
 
@@ -343,15 +343,15 @@ async def test_a_choice_follows_its_card_when_the_nights_list_has_changed():
         runner.outputs["report"] = json.dumps({**NIGHT, "waiting": [third, requeued, first]})
         runner.outputs["issues"] = json.dumps([ISSUES[3], ISSUES[0]])
         await reopen_morning(pilot)
-        assert shown(app, "still-to-decide") == "2 still to decide"
-        assert shown(app, "card-position") == "2 of 5"
+        assert shown(app, "still-to-decide") == "3 still to decide"
+        assert shown(app, "card-position") == "1 of 5"
         cards = []
         await pilot.press("p")
         for _ in range(5):
             cards.append((shown(app, "card-name").split()[0], shown(app, "card-position")))
             await pilot.press("n")
         assert cards == [
-            ("CON-382", "1 of 5 · deferred"),
+            ("CON-382", "1 of 5"),
             ("CON-381", "2 of 5"),
             ("CON-380", "3 of 5 · accepted"),
             ("CON-504", "4 of 5"),
@@ -395,9 +395,57 @@ async def test_a_new_app_for_the_same_folder_shows_the_earlier_choices():
         assert shown(app, "card-position") == "1 of 3 · accepted"
 
 
-async def test_accepting_a_card_accepted_before_the_restart_sends_no_prompt():
-    # Skipped after it was accepted: the step is with the operator all the same.
-    await decide("enter", "p", "s")
+async def test_d_marks_a_card_deferred_and_the_queue_moves_on():
+    app = app_with(NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("d")
+        assert shown(app, "card-position") == "2 of 3"
+        assert shown(app, "still-to-decide") == "2 still to decide"
+        await pilot.press("p")
+        assert shown(app, "card-position") == "1 of 3 · deferred"
+
+
+async def test_the_next_morning_counts_a_deferred_card_as_still_to_decide():
+    app = app_with(NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("d")
+        await reopen_morning(pilot)
+        assert shown(app, "card-position") == "1 of 3"
+        assert shown(app, "still-to-decide") == "3 still to decide"
+
+
+async def test_after_a_restart_only_the_deferred_card_is_still_to_decide():
+    await decide("enter", "s", "d")
+    app = app_with(NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        assert shown(app, "card-position") == "3 of 3"
+        assert shown(app, "still-to-decide") == "1 still to decide"
+        await pilot.press("p")
+        assert shown(app, "card-position") == "2 of 3 · skipped"
+        await pilot.press("p")
+        assert shown(app, "card-position") == "1 of 3 · accepted"
+
+
+async def test_a_card_accepted_then_deferred_comes_back_and_sends_nothing_more():
+    app = app_with(NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("enter", "p", "d")
+        await reopen_morning(pilot)
+        assert shown(app, "card-position") == "1 of 3"
+        assert shown(app, "still-to-decide") == "3 still to decide"
+        await pilot.press("enter")
+        await pilot.pause()
+        assert app.agent.prompts == [step_prompt(NIGHT["waiting"][0])]
+
+
+@pytest.mark.parametrize("later", ["s", "d"], ids=["then skipped", "then deferred"])
+async def test_accepting_a_card_accepted_before_the_restart_sends_no_prompt(later):
+    # Whatever came after the accept, the step is with the operator all the same.
+    await decide("enter", "p", later)
     app = app_with(NIGHT)
     async with app.run_test() as pilot:
         await open_morning(pilot)
