@@ -293,7 +293,9 @@ class SyntropyApp(App):
         # A loop, not query_one: the timer can fire at shutdown, after the line is removed.
         for working in self.query("#working"):
             queued = session.prompts.count_prompts()
-            working.update(working_text(session.ticks, session.seconds_running, step, queued))
+            width = working.content_region.width
+            text = working_text(session.ticks, session.seconds_running, step, queued, width)
+            working.update(text)
 
     def on_text_area_changed(self, changed):
         suggestions = self.query_one("#suggestions", OptionList)
