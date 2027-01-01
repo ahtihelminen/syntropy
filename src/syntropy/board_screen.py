@@ -13,6 +13,8 @@ STATUS_CLASSES = 6
 READING = "Reading the board…"
 EMPTY_BOARD = "Nothing is open."
 NOTHING_READY = "Nothing is ready to start."
+NO_MATCH = "Nothing matches."
+NO_READY_MATCH = "Nothing ready matches."
 KEYS = "↑/↓ move · enter start · v view · / find · r ready · u reload · esc back"
 
 
@@ -109,6 +111,8 @@ class BoardScreen(Screen):
                     widgets.append(line(text, f"board-row {status_class}", item.key))
         if not listed:
             message = NOTHING_READY if self.items else EMPTY_BOARD
+            if self.items and text:
+                message = NO_READY_MATCH if self.ready_only else NO_MATCH
             widgets = [line(message, "board-message")]
         rows = self.rows()
         highlighted = rows[self.cursor].name if rows else None
