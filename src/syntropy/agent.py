@@ -332,10 +332,12 @@ def tool_results(messages):
 
 def chosen_answers(tool_input, result):
     """Each question with its answer, read from Claude Code's wording: "question"="answer"."""
-    question = tool_input["questions"][0]["question"]
-    pair = f'"{re.escape(question)}"="(.*?)"(?=, "|\\. | selected preview:| notes:)'
-    answer = re.search(pair, result, re.DOTALL)
-    return f"{question} → {answer[1]}" if answer else ""
+    chosen = []
+    for question in (question["question"] for question in tool_input["questions"]):
+        pair = f'"{re.escape(question)}"="(.*?)"(?=, "|\\. | selected preview:| notes:)'
+        if answer := re.search(pair, result, re.DOTALL):
+            chosen.append(f"{question} → {answer[1]}")
+    return " · ".join(chosen)
 
 
 def past_events(message, results):
