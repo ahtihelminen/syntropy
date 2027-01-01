@@ -10,6 +10,7 @@ from syntropy.agent import (
     QUESTION_TOOL,
     Answered,
     Approval,
+    Failed,
     Prompt,
     Say,
     SayEnd,
@@ -203,6 +204,8 @@ class Session:
                             break  # the agent has not sent the prompt yet
                     case Say(text):
                         self.show(Markdown(text, classes="line agent"))
+                    case Failed(reason):
+                        self.show(chat_line("error", f"! the turn ended in an error: {reason}"))
                     case UseTool(name, summary, subagent):
                         if not subagent:
                             reply = None
