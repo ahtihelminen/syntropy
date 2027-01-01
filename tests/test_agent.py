@@ -33,6 +33,11 @@ class StubClient:
     async def connect(self):
         await self.connect_finish.wait()
 
+    async def get_server_info(self):
+        compact = {"name": "compact", "description": "Compact the chat.", "argumentHint": ""}
+        carry = {"name": "conveyor:carry", "description": "Carry an item.\nThen\tstop."}
+        return {"commands": [compact, carry]}
+
     async def query(self, prompt):
         self.queries.append(prompt)
 
@@ -419,6 +424,16 @@ async def test_a_subagents_approval_does_not_split_the_reply_in_the_chat():
 async def test_the_main_agents_approval_starts_a_new_reply_line():
     context = ToolPermissionContext()
     assert await reply_lines_and_cards_with_an_approval_mid_stream(context) == (["Hel", "lo"], 1)
+
+
+async def test_the_agent_gives_its_commands_once_it_has_connected(clients):
+    agent = ClaudeAgent("/project", new_conversation=True)
+    assert agent.commands == {}
+    await agent.connect()
+    assert agent.commands == {
+        "compact": "Compact the chat.",
+        "conveyor:carry": "Carry an item. Then stop.",
+    }
 
 
 def test_the_agent_asks_the_sdk_for_partial_messages():

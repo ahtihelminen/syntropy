@@ -113,6 +113,7 @@ class ClaudeAgent:
         self.interrupt_requested = False
         self.mode = "manual"
         self.events = asyncio.Queue()
+        self.commands = {}  # the agent's slash commands, name to description, once connected
 
     async def ask(self, prompt):
         self.interrupt_requested = False
@@ -149,6 +150,11 @@ class ClaudeAgent:
             await self.forget(dropped=False)
             await self.client.connect()
         self.connected = True
+        info = await self.client.get_server_info()
+        self.commands = {  # each description on one line
+            command["name"]: " ".join(command["description"].split())
+            for command in info.get("commands", [])
+        }
         gone, self.gone = self.gone, False
         return gone
 
