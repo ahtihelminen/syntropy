@@ -1282,6 +1282,20 @@ async def test_enter_with_files_listed_sends_the_prompt_as_typed(project, prompt
         assert offered(pilot.app) == []
 
 
+async def test_the_arrows_go_on_past_a_recalled_prompt_that_ends_in_an_at_word(project):
+    async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
+        box = pilot.app.query_one("PromptBox")
+        for prompt in ("first", "see @src"):
+            await pilot.press(*prompt, "enter")
+        await pilot.press("up")
+        assert box.text == "see @src"
+        assert offered(pilot.app) == []
+        await pilot.press("up")
+        assert box.text == "first"
+        await pilot.press("down", "backspace")  # an edit asks for the files again
+        assert offered(pilot.app) == ["src/app.py", "src/lines.py"]
+
+
 async def test_slash_commands_are_still_listed_and_completed_in_a_project_with_files(project):
     async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
         box = pilot.app.query_one("PromptBox")
