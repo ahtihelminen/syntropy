@@ -787,6 +787,17 @@ async def test_the_working_line_ends_with_the_number_of_prompts_queued():
         assert working_line(app).endswith(" · 2 queued")
 
 
+async def test_a_long_step_is_cut_short_so_that_the_working_line_still_ends_with_the_count():
+    step = UseTool("Bash", "uv run pytest -q " * 10)
+    app = SyntropyApp(ScriptedAgent(step, gate=asyncio.Event()))
+    async with app.run_test(size=(80, 24)) as pilot:
+        await send(pilot, "one", "two")
+        working = app.query_one("#working")
+        drawn = working.render_line(0).text.rstrip()
+        assert "· Bash uv run" in drawn
+        assert drawn.endswith("… · 1 queued")
+
+
 async def test_the_queued_count_drops_as_each_prompt_starts_and_is_gone_when_none_wait():
     turns = asyncio.Semaphore(0)
 
