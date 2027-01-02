@@ -533,6 +533,25 @@ async def test_accepting_a_card_accepted_before_the_restart_sends_no_prompt(late
         assert not app.screen.query("#sent")
 
 
+SENT = "Step sent to the operator."
+
+
+async def test_a_card_whose_step_was_sent_says_so_also_after_a_restart():
+    app = app_with(NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        assert SENT not in screen_text(app)
+        await pilot.press("enter")
+        assert SENT not in screen_text(app)  # the next card
+        await pilot.press("p")
+        assert SENT in shown(app, "card-proposed").splitlines()
+    app = app_with(NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("p")
+        assert SENT in shown(app, "card-proposed").splitlines()
+
+
 def as_a_folder(path):
     path.unlink()
     path.mkdir()
