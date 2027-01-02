@@ -54,6 +54,13 @@ def test_every_registered_command_is_named_in_the_readme():
     assert missing == []
 
 
+def test_every_syntropy_variable_read_in_src_is_named_in_the_readme():
+    sources = [path.read_text() for path in (ROOT / "src").rglob("*.py")]
+    read = set(re.findall(r"\bSYNTROPY_[A-Z0-9_]+", "".join(sources)))
+    assert "SYNTROPY_PLUGIN_DIR" in read
+    assert sorted(name for name in read if not re.search(rf"\b{name}\b", README)) == []
+
+
 async def test_help_names_the_key_that_adds_a_line():
     async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
         await send(pilot, "/help")

@@ -14,6 +14,31 @@ uv sync --frozen
 uv run syntropy
 ```
 
+## Set up conveyor
+
+Before `/issues` works, do this and then start syntropy:
+
+1. Install [conveyor](https://github.com/ahtihelminen/conveyor), so that `conveyor` is on your
+   `PATH`.
+2. Set `CONVEYOR_CONFIG` to your conveyor config file.
+
+To work on an item from the board, the agent also needs the conveyor skills. If they are not
+installed as a Claude Code plugin, set `SYNTROPY_PLUGIN_DIR` to the plugin's folder.
+
+Syntropy reads conveyor by running these commands. Set a variable to run something else:
+
+| Variable | Replaces |
+| --- | --- |
+| `SYNTROPY_ITEMS_COMMAND` | `conveyor issues --json` |
+| `SYNTROPY_REPORT_COMMAND` | `conveyor report --since <window> --json` |
+| `SYNTROPY_STATUS_COMMAND` | `conveyor status --json` |
+| `SYNTROPY_JOB_COMMAND` | `conveyor job`; the job number and `--json` are added |
+| `SYNTROPY_JOBS_COMMAND` | `conveyor jobs --json` and `conveyor jobs --all --json` |
+
+A replaced report command gets no window, so `/morning 7d` does not change what it reads.
+
+## Use it
+
 Syntropy carries on your own last conversation in the project folder, not one from an issue tab.
 An item's tab carries on that item's own conversation when you open it again.
 The item tabs that were open come back after a restart, and send nothing until you do.
