@@ -1115,7 +1115,10 @@ async def test_closing_a_session_while_its_mode_is_switching_raises_nothing():
         assert badge.has_class("mode-manual") and not badge.has_class("mode-auto")
 
 
-async def test_switching_tabs_while_the_mode_is_switching_keeps_each_tabs_mode():
+async def test_switching_tabs_while_the_mode_is_switching_keeps_each_tabs_mode(
+    monkeypatch, tmp_path
+):
+    monkeypatch.chdir(tmp_path)  # no branch for the header to name
     issue = SlowToSwitch()
     app = SyntropyApp(ScriptedAgent())
     async with app.run_test() as pilot:
