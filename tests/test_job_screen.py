@@ -1,8 +1,11 @@
+from datetime import datetime
+
 from test_belt_screen import GatedRunner, ReloadRunner, app_reading, reload, screen_lines
 
 from syntropy.job_screen import JobScreen
 
 KEYS = "u reload · esc back"
+STARTED = datetime(2027, 1, 2, 14, 5).timestamp()  # local time
 
 
 def job_view(stage, *roles):
@@ -15,6 +18,21 @@ async def open_job(app, pilot):
     app.push_screen(JobScreen(app.client, 231, "CON-150"))
     await pilot.pause()
     await pilot.pause()
+
+
+async def run_row(**times):
+    """The row of a run that has these time fields."""
+    view = job_view("implement", "implementer")
+    view["runs"][0] |= times
+    app = app_reading(ReloadRunner(view))
+    async with app.run_test() as pilot:
+        await open_job(app, pilot)
+        return screen_lines(app)[-2]
+
+
+async def test_an_ended_run_shows_its_start_and_minutes():
+    row = await run_row(started=STARTED, ended=STARTED + 12 * 60 + 59)
+    assert row == "implementer · running · no cost · 14:05 · 12 min"
 
 
 async def test_u_shows_the_new_stage_and_runs_and_the_key_line_names_it():
