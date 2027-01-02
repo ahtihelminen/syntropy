@@ -35,6 +35,11 @@ async def test_an_ended_run_shows_its_start_and_minutes():
     assert row == "implementer · running · no cost · 14:05 · 12 min"
 
 
+async def test_a_run_with_no_end_says_it_is_still_running():
+    row = await run_row(started=STARTED, ended=None)
+    assert row == "implementer · running · no cost · 14:05 · still running"
+
+
 async def test_u_shows_the_new_stage_and_runs_and_the_key_line_names_it():
     runner = ReloadRunner(
         job_view("implement", "implementer"), job_view("review", "implementer", "reviewer")
