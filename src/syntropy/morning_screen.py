@@ -15,6 +15,9 @@ JOB_KEY = "o job"
 ITEM_KEY = "v view"
 INBOX_REASON = "The item is in the inbox and not yet accepted."
 INBOX_STEP = "Accept the item"
+# The person answers a question: the operator only records what it is told.
+QUESTION_STEP = "Ask me for the answer, then record it with:"
+REFUSED_STEP = "Fix what keeps the belt from taking the item"
 SENT = "Step sent to the operator."
 AGAIN = "Step already sent. Press enter again to send it again."
 
@@ -26,6 +29,23 @@ def line(name, text=""):
 def inbox_card(item):
     card = {"key": item.key, "title": item.title, "kind": "inbox"}
     return {**card, "reason": INBOX_REASON, "proposed_step": INBOX_STEP}
+
+
+def question_card(question):
+    where = "/".join(filter(None, (question["project"], question["repository"])))
+    return {
+        "key": question["id"],
+        "title": question["title"],
+        "kind": "question",
+        "reason": f"Decision {question['status']} in {where}: {question['question']}",
+        "proposed_step": f"{QUESTION_STEP} {question['command']}",
+    }
+
+
+def refused_card(entry, title):
+    card = {"key": entry["key"], "title": title, "kind": "refused"}
+    reason = f"The belt will not take it: {'; '.join(entry['reasons'])}"
+    return {**card, "reason": reason, "proposed_step": REFUSED_STEP}
 
 
 def took_text(runs):
@@ -100,8 +120,13 @@ class MorningScreen(Screen):
             self.items = items
             titles = {item.key: item.title for item in items}
             waiting = [{"title": titles.get(card["key"], ""), **card} for card in night["waiting"]]
+            questions = [question_card(question) for question in night.get("questions", [])]
+            refused = [
+                refused_card(entry, titles.get(entry["key"], ""))
+                for entry in night.get("refused", [])
+            ]
             inbox = [inbox_card(item) for item in items if item.status_role == "inbox"]
-            self.waiting = waiting + inbox
+            self.waiting = waiting + questions + refused + inbox
             listed = [card_id(card) for card in self.waiting]
             if on_screen in listed:
                 self.position = listed.index(on_screen)
