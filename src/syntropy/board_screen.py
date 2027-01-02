@@ -41,6 +41,8 @@ class BoardScreen(Screen):
         Binding("escape", "back", "back"),
         Binding("down,j", "next", "next", show=False),
         Binding("up,k", "previous", "previous", show=False),
+        Binding("pageup", "page(-1)", show=False),
+        Binding("pagedown", "page(1)", show=False),
         Binding("enter", "start", "start"),
         Binding("v", "view", "view"),
         Binding("t", "tell", "say"),
@@ -282,3 +284,6 @@ class BoardScreen(Screen):
 
     def action_previous(self):
         self.move(-1)
+
+    def action_page(self, step):
+        self.move(step * self.query_one("#board").content_region.height)
