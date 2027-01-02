@@ -78,7 +78,6 @@ async def shown_lines(status):
 
 
 NOW = datetime(2027, 1, 2, 12, 0, tzinfo=UTC)
-KEY_LINE = "↑/↓ move · enter job · u reload · esc back"
 
 
 async def lines_at(now, status):
@@ -95,6 +94,14 @@ async def test_a_stale_status_says_at_the_top_when_the_daemon_last_polled():
     lines = await lines_at(NOW, status)
 
     assert lines[:2] == ["the daemon last polled 2027-01-02 11:56 UTC", TRIPPED]
+
+
+@pytest.mark.parametrize("extra", [{"last_poll": "2027-01-02T11:57:00Z"}, {}])
+async def test_a_fresh_or_missing_last_poll_says_nothing_about_the_daemon(extra):
+    lines = await lines_at(NOW, dict(STATUS, **extra))
+
+    assert lines[0] == TRIPPED
+    assert [text for text in lines if "daemon" in text] == []
 
 
 async def test_belt_says_under_the_project_which_belt_is_paused():

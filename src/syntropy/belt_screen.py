@@ -10,7 +10,7 @@ from textual.widgets import Static
 
 from syntropy.client import ClientError
 from syntropy.job_screen import JobScreen
-from syntropy.watch import parse_time, utc_now
+from syntropy.watch import STALE_AFTER, parse_time, utc_now
 
 KEYS = "↑/↓ move · enter job · u reload · esc back"
 
@@ -22,12 +22,12 @@ def line(text, classes, name=None):
     return Static(text, classes=classes, name=name, markup=False)
 
 
-def status_lines(text):
+def status_lines(text, now):
     """The widgets for the printed status: a stopped daemon, the breaker, then each project."""
     status = json.loads(text)
     widgets = [line(status["breaker"], "error")] if status.get("breaker") else []
     last_poll = parse_time(status.get("last_poll"))
-    if last_poll:
+    if last_poll and now - last_poll > STALE_AFTER:
         polled = f"{last_poll.astimezone(UTC):%Y-%m-%d %H:%M} UTC"
         widgets.insert(0, line(f"the daemon last polled {polled}", "error"))
     for project in status["belt"]:
@@ -83,7 +83,7 @@ class BeltScreen(Screen):
 
     async def read_status(self):
         try:
-            widgets = await self.client.status(status_lines)
+            widgets = await self.client.status(lambda text: status_lines(text, self.clock()))
             self.listed = True
             self.say("")
         except ClientError as error:
