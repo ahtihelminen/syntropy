@@ -61,7 +61,8 @@ class BoardScreen(Screen):
         self.items = None  # until a read succeeds
 
     def compose(self):
-        with VerticalScroll(id="board"):
+        # Never focused: after a click it would take the page keys and leave the highlight behind.
+        with VerticalScroll(id="board", can_focus=False):
             yield line(READING, "board-message")
         yield Input(placeholder="Find by key or title", id="find")
         yield line("", "board-notice")

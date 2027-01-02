@@ -367,6 +367,16 @@ async def test_pagedown_and_pageup_move_the_highlight_by_a_screen_of_rows_and_ke
             await assert_highlight_in_view(pilot)
 
 
+async def test_pagedown_still_moves_the_highlight_after_a_click_on_the_board():
+    app = long_board()
+    async with app.run_test(size=(80, 16)) as pilot:
+        await open_board(pilot)
+        await pilot.click(".board-row")
+        await pilot.press("pagedown")
+        assert highlighted_key(app) != row_keys(app)[0]
+        await assert_highlight_in_view(pilot)
+
+
 async def test_the_board_names_the_move_start_ready_and_back_keys_also_at_the_last_row():
     app = SyntropyApp(ScriptedAgent(), client=FakeClient(FIXTURE))
     async with app.run_test(size=(80, 10)) as pilot:
