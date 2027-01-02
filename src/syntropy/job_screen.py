@@ -28,12 +28,16 @@ def cost_text(cost):
     return "no cost" if cost is None else f"${cost:.2f}"
 
 
+def is_time(value):
+    return type(value) in (int, float)  # a bool is an int, but not a time
+
+
 def time_text(run):
     """When a run started, local time, and how long it took. Nothing if that is not known."""
     match run:
-        case {"started": int() | float() as started, "ended": None}:
+        case {"started": started, "ended": None} if is_time(started):
             duration = "still running"
-        case {"started": int() | float() as started, "ended": int() | float() as ended}:
+        case {"started": started, "ended": ended} if is_time(started) and is_time(ended):
             duration = f"{int(ended - started) // 60} min"
         case _:
             return ""

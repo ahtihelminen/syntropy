@@ -43,6 +43,14 @@ async def test_a_run_with_no_end_says_it_is_still_running():
 
 @pytest.mark.parametrize(
     "times",
+    [{"started": True, "ended": None}, {"started": STARTED, "ended": True}],
+)
+async def test_a_boolean_run_time_shows_the_row_without_times(times):
+    assert await run_row(**times) == "implementer · running · no cost"
+
+
+@pytest.mark.parametrize(
+    "times",
     [
         {},
         {"started": STARTED},
