@@ -24,8 +24,9 @@ def app_started_with(monkeypatch, tmp_path, *arguments):
     """An app that makes its item agents as `syntropy` does, over a stand-in SDK client."""
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
     monkeypatch.setattr("syntropy.agent.ClaudeSDKClient", SdkClient)
-    new_agent = start(monkeypatch, *arguments)["new_agent"]
-    return SyntropyApp(ScriptedAgent(), new_agent=new_agent)
+    given = start(monkeypatch, *arguments)
+    del given["agent"], given["belt"]
+    return SyntropyApp(ScriptedAgent(), **given)
 
 
 async def open_item(app, pilot, key):
@@ -1289,6 +1290,35 @@ async def test_a_reopened_tab_whose_conversation_is_gone_sends_carry_ahead_of_th
         await type_line(pilot, "hello")
         assert app.active.agent.client.queries == ["/conveyor:carry CON-1", "hello"]
         assert GONE_NOTICE in transcript(app)
+
+
+async def test_the_new_flag_opens_no_item_tabs(tmp_path, monkeypatch):
+    await run_and_quit(monkeypatch, tmp_path, "CON-1")
+    app = app_started_with(monkeypatch, tmp_path, "--new")
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        assert open_tabs(app) == ["operator"]
+
+
+@pytest.mark.parametrize(
+    "content",
+    [b"[", b"\xff", b"7", None],
+    ids=["cut off", "not text", "not a list", "a folder"],
+)
+async def test_an_unreadable_tab_file_opens_no_item_tabs_and_raises_nothing(
+    tmp_path, monkeypatch, content
+):
+    await run_and_quit(monkeypatch, tmp_path, "CON-1")
+    (saved,) = (tmp_path / "syntropy" / "tabs").iterdir()
+    if content is None:
+        saved.unlink()
+        saved.mkdir()
+    else:
+        saved.write_bytes(content)
+    app = app_started_with(monkeypatch, tmp_path)
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        assert open_tabs(app) == ["operator"]
 
 
 def working_line(app):

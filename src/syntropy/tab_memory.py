@@ -12,11 +12,12 @@ class TabMemory:
         self.path = state_folder() / "tabs" / name
 
     def read(self):
-        """The item keys, in the order of their tabs."""
-        if not self.path.exists():
+        """The item keys in the order of their tabs, or none if the file cannot be read."""
+        try:
+            return list(json.loads(self.path.read_text())["items"])
+        except (OSError, ValueError, KeyError, TypeError):
             return []
-        return json.loads(self.path.read_text())
 
     def save(self, keys):
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(json.dumps(keys))
+        self.path.write_text(json.dumps({"items": keys}))

@@ -72,9 +72,11 @@ class SyntropyApp(App):
         belt=None,
         belt_interval=15,
         new_agent=None,
+        reopen_tabs=True,
     ):
         super().__init__(ansi_color=True)
         self.new_agent = new_agent
+        self.reopen_tabs = reopen_tabs  # the item tabs of the last run
         self.denying = None  # the card whose reason for the denial is being typed
         self.belt = belt
         self.belt_interval = belt_interval
@@ -290,7 +292,7 @@ class SyntropyApp(App):
         if self.belt:
             self.belt_timer = self.set_interval(self.belt_interval, self.tick_belt)
             self.run_worker(self.tick_belt())
-        for key in self.tab_memory.read():
+        for key in self.tab_memory.read() if self.reopen_tabs else []:
             await self.add_item_tab(key)
 
     def on_screen_change(self, screen):
