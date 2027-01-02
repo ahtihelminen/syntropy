@@ -565,6 +565,45 @@ async def test_a_path_under_the_project_folder_is_shown_relative_live_and_from_t
     assert await anext_all(agent) == [UseTool(tool, "src/a.py")]
 
 
+async def test_a_card_and_its_denied_line_show_a_path_under_the_project_folder_relative():
+    class AsksToEdit(StubClient):
+        async def receive_response(self):
+            tool_input = {"file_path": "/project/src/a.py", "old_string": "a", "new_string": "b"}
+            await agent.can_use_tool("Edit", tool_input, ToolPermissionContext())
+            yield AssistantMessage([TextBlock("done")], "model")
+
+    agent = stubbed_agent("manual")
+    agent.client = AsksToEdit()
+    app = SyntropyApp(agent)
+    app.focus_mode = False
+    async with app.run_test() as pilot:
+        await pilot.press(*"go", "enter")
+        await pilot.pause()
+        assert str(app.query_one(ApprovalCard).query(".card-line").first().render()) == "src/a.py"
+        await pilot.press("n")
+        await pilot.pause()
+        assert str(app.query_one(".line.decision").render()) == "✗ denied Edit src/a.py"
+
+
+@pytest.mark.parametrize(
+    ("tool", "tool_input"),
+    [
+        ("Write", {"file_path": "/project/a.py", "content": "b"}),
+        ("AskUserQuestion", {"questions": QUESTIONS, "file_path": "/project/a.py"}),
+    ],
+)
+async def test_the_tool_input_sent_back_to_the_agent_is_unchanged(tool, tool_input):
+    agent = stubbed_agent("manual")
+    sent = dict(tool_input)
+    context = ToolPermissionContext()
+    asking = asyncio.create_task(agent.can_use_tool(tool, tool_input, context))
+    (await first_approval(agent)).allow()
+    result = await asking
+    assert tool_input == sent
+    # None leaves the input as the agent gave it
+    assert result.updated_input in (None, {**sent, "answers": {}})
+
+
 @pytest.mark.parametrize(
     ("tool", "tool_input", "summary"),
     [
