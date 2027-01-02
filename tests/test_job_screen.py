@@ -49,6 +49,24 @@ async def test_a_boolean_run_time_shows_the_row_without_times(times):
     assert await run_row(**times) == "implementer · running · no cost"
 
 
+UNUSABLE_NUMBERS = [float("nan"), float("inf"), 1e20]
+
+
+@pytest.mark.parametrize("started", UNUSABLE_NUMBERS)
+async def test_an_unusable_start_shows_the_row_without_times_and_keeps_the_view(started):
+    view = job_view("implement", "implementer")
+    view["runs"][0] |= {"started": started, "ended": None}
+    app = app_reading(ReloadRunner(view))
+    async with app.run_test() as pilot:
+        await open_job(app, pilot)
+        assert screen_lines(app) == view_lines("implement", "implementer")
+
+
+@pytest.mark.parametrize("ended", UNUSABLE_NUMBERS)
+async def test_an_unusable_end_shows_the_row_without_times(ended):
+    assert await run_row(started=STARTED, ended=ended) == "implementer · running · no cost"
+
+
 @pytest.mark.parametrize(
     "times",
     [
