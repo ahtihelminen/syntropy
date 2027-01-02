@@ -97,12 +97,16 @@ class ItemScreen(Screen):
 
     async def read_item(self):
         try:
-            self.items = await self.client.items()
+            items = await self.client.items()
         except ClientError as error:
             self.say(" ".join(str(error).split()))
             return
+        item = next((item for item in items if item.key == self.item.key), None)
+        if item is None:
+            self.say(f"{self.item.key} is no longer open.")
+            return
         self.say("")
-        self.item = next(item for item in self.items if item.key == self.item.key)
+        self.item, self.items = item, items
         view = self.query_one("#item")
         await view.remove_children()
         await view.mount_all(item_lines(self.item, self.items))

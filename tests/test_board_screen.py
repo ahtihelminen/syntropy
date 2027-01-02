@@ -1655,6 +1655,21 @@ async def test_a_failed_reload_in_the_item_view_keeps_the_lines_and_shows_the_er
         assert board_texts(app, ".item-notice") == [""]
 
 
+async def test_u_in_the_view_of_an_item_no_longer_open_says_so_and_keeps_its_lines():
+    client = ChangingClient(entries("AB-1", "AB-2"), entries("AB-2"))
+    app = SyntropyApp(ScriptedAgent(), client=client)
+    async with app.run_test() as pilot:
+        await view_of_a_changing_item(pilot)
+        view = app.screen
+        shown = board_texts(app, "#item > *")
+        await reload(pilot)
+        assert app.is_running
+        assert app.screen is view
+        assert board_texts(app, "#item > *") == shown
+        assert board_texts(app, ".item-notice") == ["AB-1 is no longer open."]
+        assert view.query_one(".item-notice").region.area
+
+
 def test_the_board_screen_holds_no_style_literals():
     source = (Path(syntropy.__file__).parent / "board_screen.py").read_text()
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:red|green|yellow|blue|magenta|cyan)\b", source)
