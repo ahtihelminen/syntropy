@@ -61,6 +61,7 @@ class ItemScreen(Screen):
         Binding("t", "tell", "say"),
         Binding("h", "hand_over", "hand over"),
         Binding("o", "open_job", "job"),
+        Binding("u", "reload", "reload"),
     ]
 
     def __init__(self, client, item, items, can_start=True):
@@ -88,6 +89,17 @@ class ItemScreen(Screen):
         # A worker, so that escape still works while the command runs.
         # Exclusive, so that a second press does not open a second job view.
         self.run_worker(open_job(self, self.item.key), exclusive=True)
+
+    def action_reload(self):
+        # A worker, so that escape still works while the command runs.
+        self.run_worker(self.read_item())
+
+    async def read_item(self):
+        self.items = await self.client.items()
+        self.item = next(item for item in self.items if item.key == self.item.key)
+        view = self.query_one("#item")
+        await view.remove_children()
+        await view.mount_all(item_lines(self.item, self.items))
 
     def say(self, text):
         self.query_one(".item-notice", Static).update(text)
