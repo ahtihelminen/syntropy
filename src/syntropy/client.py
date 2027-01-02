@@ -25,6 +25,21 @@ REPORT_ENV_VAR = "SYNTROPY_REPORT_COMMAND"
 NUMBER_KEYS = ("merged", "runs", "cost_usd")
 REPORT_KEYS = (*NUMBER_KEYS, "waiting")
 CARD_FIELDS = ("kind", "key", "reason", "proposed_step")
+# What a report may also list, and the fields each entry of a list carries.
+LIST_FIELDS = {
+    "questions": {
+        "project": str,
+        "repository": str,
+        "id": str,
+        "status": str,
+        "requirement": str,
+        "provisional": bool,
+        "title": str,
+        "question": str,
+        "command": str,
+    },
+    "refused": {"project": str, "key": str, "reasons": list},
+}
 STATUS_COMMAND = ["conveyor", "status", "--json"]
 STATUS_ENV_VAR = "SYNTROPY_STATUS_COMMAND"
 # The job number and --json follow, also after a replacement.
@@ -74,6 +89,20 @@ def parse_report(text):
             raise TypeError("job of a waiting entry is not a number")
         if type(card.get("change")) not in (int, float, str, type(None)):
             raise TypeError("change of a waiting entry is not a number or text")
+    for name, fields in LIST_FIELDS.items():
+        if name not in report:
+            continue
+        night[name] = report[name]
+        if not isinstance(night[name], list):
+            raise TypeError(f"{name} is not a list")
+        for entry in night[name]:
+            for field, kind in fields.items():
+                if not isinstance(entry[field], kind):
+                    raise TypeError(f"{field} in {name} is not a {kind.__name__}")
+    for entry in night.get("refused", []):
+        reasons = entry["reasons"]
+        if not reasons or not all(isinstance(reason, str) for reason in reasons):
+            raise TypeError("reasons in refused is not a list of texts")
     return night
 
 
