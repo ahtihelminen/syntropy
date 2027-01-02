@@ -353,7 +353,9 @@ class SyntropyApp(App):
         if self.files is None:
             self.files = project_files(Path.cwd())
         typed = partial.casefold()
-        paths = [path for path in self.files if typed in path.casefold()][:MAX_FILES]
+        paths = [path for path in self.files if typed in path.casefold()]
+        paths.sort(key=lambda path: not Path(path).name.casefold().startswith(typed))
+        paths = paths[:MAX_FILES]
         if paths == [partial]:
             paths = []  # the word already names the only match
         self.show_suggestions(dict(zip(paths, paths, strict=True)), paths, partial)

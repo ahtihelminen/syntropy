@@ -13,7 +13,7 @@ from textual.widgets import Markdown, Static
 
 import syntropy
 from syntropy.agent import Approval, ClaudeAgent, Failed, Say, SayEnd, SayPart, UseTool
-from syntropy.app import SyntropyApp
+from syntropy.app import MAX_FILES, SyntropyApp
 from syntropy.header import Header
 from syntropy.lines import WORKING_FRAMES, chat_line, working_text
 
@@ -1371,6 +1371,14 @@ async def test_an_at_word_finds_a_file_whatever_its_case_and_tab_puts_its_real_p
         assert offered(pilot.app) == ["README.md"]
         await pilot.press("tab")
         assert pilot.app.query_one("PromptBox").text == "@README.md"
+
+
+async def test_the_best_match_is_listed_when_more_files_than_fit_contain_the_text(project):
+    write_files(project, *[f"app/{n:02}.txt" for n in range(MAX_FILES)])
+    async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
+        await pilot.press(*"@app")
+        assert offered(pilot.app)[0] == "src/app.py"
+        assert len(offered(pilot.app)) == MAX_FILES
 
 
 async def test_files_that_git_ignores_are_not_offered(project):
