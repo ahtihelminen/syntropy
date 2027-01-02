@@ -1698,6 +1698,33 @@ async def test_enter_after_a_reload_starts_an_item_that_the_belt_has_let_go():
         assert [session.name for session in app.sessions] == ["operator", "AB-1"]
 
 
+async def test_u_and_o_in_the_item_view_leave_a_running_reload_to_finish_alone():
+    arrived = asyncio.Event()
+    reads = []
+    item = {"key": "AB-1", "title": "t", "status": "Open", "group": "", "held": True}
+
+    async def runner(args):
+        if args[1] == "jobs":
+            return 0, "[]", ""
+        reads.append(args)
+        if len(reads) == 1:
+            return 0, json.dumps([item]), ""
+        await arrived.wait()
+        return 0, json.dumps([{**item, "status": "Active"}]), ""
+
+    app = SyntropyApp(ScriptedAgent(), client=Client(runner=runner, environ={}))
+    async with app.run_test() as pilot:
+        await view_of_a_changing_item(pilot)
+        await reload(pilot)
+        await reload(pilot)
+        await press_o(pilot)
+        assert len(reads) == 2
+        arrived.set()
+        await pilot.pause()
+        await pilot.pause()
+        assert board_texts(app, ".item-line")[0] == "Status: Active"
+
+
 def test_the_board_screen_holds_no_style_literals():
     source = (Path(syntropy.__file__).parent / "board_screen.py").read_text()
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:red|green|yellow|blue|magenta|cyan)\b", source)
