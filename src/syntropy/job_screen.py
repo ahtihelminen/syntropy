@@ -1,5 +1,7 @@
 """The job view: one job and its runs, read only. Escape goes back."""
 
+import time
+
 from textual.binding import Binding
 from textual.containers import VerticalScroll
 from textual.screen import Screen
@@ -26,6 +28,14 @@ def cost_text(cost):
     return "no cost" if cost is None else f"${cost:.2f}"
 
 
+def time_text(run):
+    """When a run started, local time, and how long it took."""
+    if "started" not in run:
+        return ""
+    start = time.strftime("%H:%M", time.localtime(run["started"]))
+    return f" · {start} · {int(run['ended'] - run['started']) // 60} min"
+
+
 def job_lines(view):
     job = view["job"]
     widgets = [
@@ -41,7 +51,7 @@ def job_lines(view):
     widgets.append(line("Runs", "job-heading"))
     for run in view["runs"]:
         text = f"{run['role']} · {run['status']} · {cost_text(run['cost_usd'])}"
-        widgets.append(line(text, "job-row"))
+        widgets.append(line(text + time_text(run), "job-row"))
     return widgets
 
 
