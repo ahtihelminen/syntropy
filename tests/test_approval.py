@@ -326,6 +326,40 @@ async def test_leaving_the_card_stops_asking_for_its_reason(leave):
         assert "hi" in (other if leave == "switch tabs" else agent).prompts
 
 
+async def test_a_reason_starting_with_a_slash_lists_no_commands():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        await pilot.press("r", *"/c")
+        await pilot.pause()
+        assert not app.query_one("#suggestions").display
+
+
+async def test_tab_leaves_a_reason_starting_with_a_slash_as_typed():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        await pilot.press("r", *"/c")
+        await pilot.pause()
+        await pilot.press("tab")
+        assert app.query_one(PromptBox).text == "/c"
+
+
+async def test_a_command_draft_lists_its_suggestions_again_after_the_reason_is_left():
+    approval, agent, app = await asking_app()
+    async with app.run_test() as pilot:
+        app.operator.prompts.put_nowait("go")
+        app.query_one(PromptBox).insert("/c")
+        await pilot.pause()
+        await pilot.press("ctrl+o", "r")
+        await pilot.pause()
+        assert not app.query_one("#suggestions").display
+        await pilot.press("escape")
+        await pilot.pause()
+        assert app.focused is app.query_one(ApprovalCard)
+        assert app.query_one("#suggestions").display
+
+
 async def test_ctrl_o_reaches_a_waiting_card_from_the_prompt_box():
     approval, agent, app = await asking_app()
     async with app.run_test() as pilot:

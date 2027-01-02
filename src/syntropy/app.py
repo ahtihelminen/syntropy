@@ -347,7 +347,8 @@ class SyntropyApp(App):
             rows = commands.command_rows(self.agent.commands)
             names = [name for name in rows if f"/{name}".startswith(box.text)]
             typed = box.text.removeprefix("/")
-            self.show_suggestions(rows, names if box.text.startswith("/") else [], typed)
+            command_line = box.text.startswith("/") and not self.denying
+            self.show_suggestions(rows, names if command_line else [], typed)
             return
         if self.files is None:
             self.files = project_files(Path.cwd())
