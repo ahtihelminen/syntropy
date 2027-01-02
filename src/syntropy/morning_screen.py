@@ -34,6 +34,7 @@ def inbox_card(item):
 def question_card(question):
     where = "/".join(filter(None, (question["project"], question["repository"])))
     return {
+        "memory_id": f"question {where} {question['id']}",
         "key": question["id"],
         "title": question["title"],
         "kind": "question",
@@ -44,6 +45,7 @@ def question_card(question):
 
 def refused_card(entry, title):
     card = {"key": entry["key"], "title": title, "kind": "refused"}
+    card["memory_id"] = f"refused {entry['project']} {entry['key']}"
     reason = f"The belt will not take it: {'; '.join(entry['reasons'])}"
     return {**card, "reason": reason, "proposed_step": REFUSED_STEP}
 
@@ -55,8 +57,11 @@ def took_text(runs):
 
 
 def card_id(card):
-    """A waiting card is its job, an inbox card its item key: positions change between reads."""
-    return card.get("job") or card["key"]
+    """A waiting card is its job, an inbox card its item key: positions change between reads.
+
+    A question or refused card names its own, since its key alone can be another card's.
+    """
+    return card.get("job") or card.get("memory_id") or card["key"]
 
 
 class MorningScreen(Screen):

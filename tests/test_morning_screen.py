@@ -802,6 +802,47 @@ async def test_each_question_and_each_refused_item_is_a_card_with_a_reason_and_a
         assert shown(app, "still-to-decide") == "4 still to decide"
 
 
+async def test_question_and_refused_cards_take_each_choice_and_keep_it_across_a_restart():
+    # Decision numbers are counted per repository, so two projects can both have a D6.
+    night = {**ASKING_NIGHT, "questions": [QUESTION, {**QUESTION, "project": "other"}]}
+    app = app_with(night)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("enter", "s", "d", "enter")
+        await pilot.pause()
+        assert app.agent.prompts == [
+            "Carry out the proposed step for D6. Why it waits for me: Decision open in syntropy: "
+            "How should the board show what blocks what? Proposed step: Ask me for the answer, "
+            "then record it with: conveyor decide decisions/D6.md --chosen TEXT",
+            "Carry out the proposed step for CON-2. Why it waits for me: The belt will not take "
+            "it: is blocked Proposed step: Fix what keeps the belt from taking the item",
+        ]
+    app = app_with(night)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        assert shown(app, "card-position") == "3 of 4"
+        assert shown(app, "still-to-decide") == "1 still to decide"
+        await pilot.press("p", "p")
+        places = []
+        for _ in range(4):
+            places.append(shown(app, "card-position"))
+            await pilot.press("n")
+        assert places == ["1 of 4 · accepted", "2 of 4 · skipped", "3 of 4", "4 of 4 · accepted"]
+
+
+async def test_a_refused_item_is_undecided_after_its_inbox_card_was_accepted():
+    runner = NightRunner(EMPTY_NIGHT, [issue("CON-1", "Name the tabs", "inbox")])
+    app = app_reading(runner)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("enter")
+        runner.outputs["report"] = json.dumps({**EMPTY_NIGHT, "refused": [REFUSED]})
+        runner.outputs["issues"] = json.dumps([issue("CON-1", "Name the tabs", "ready")])
+        await reopen_morning(pilot)
+        assert shown(app, "card-position") == "1 of 1"
+        assert shown(app, "still-to-decide") == "1 still to decide"
+
+
 async def test_inbox_cards_follow_the_waiting_cards_and_other_roles_get_none():
     app = app_with(NIGHT, ISSUES)
     async with app.run_test() as pilot:
