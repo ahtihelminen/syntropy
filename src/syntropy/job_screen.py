@@ -33,6 +33,8 @@ def time_text(run):
     if "started" not in run:
         return ""
     start = time.strftime("%H:%M", time.localtime(run["started"]))
+    if run["ended"] is None:
+        return f" · {start} · still running"
     return f" · {start} · {int(run['ended'] - run['started']) // 60} min"
 
 
