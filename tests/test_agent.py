@@ -661,6 +661,26 @@ async def test_a_to_do_list_is_summarised_by_the_item_in_progress_or_the_count(i
     assert await anext_all(agent) == [UseTool("TodoWrite", summary)]
 
 
+@pytest.mark.parametrize(
+    ("tool", "tool_input", "summary"),
+    [
+        ("Bash", {"command": "ls -l", "description": "List the files"}, "ls -l"),
+        ("Read", {"file_path": "/elsewhere/a.py", "limit": 5}, "/elsewhere/a.py"),
+        ("AskUserQuestion", {"questions": QUESTIONS}, "Which database? · Which port?"),
+    ],
+)
+async def test_commands_paths_and_questions_are_summarised_alike_live_and_from_the_history(
+    tool, tool_input, summary
+):
+    call = {"type": "tool_use", "id": "1", "name": tool, "input": tool_input}
+    write_transcript(Path.cwd(), EARLIER, ("user", "go"), ("assistant", [call]))
+    agent = ClaudeAgent(Path.cwd())
+    assert agent.history() == [Prompt("go"), UseTool(tool, summary)]
+    agent.client = ToolUsingClient(tool, tool_input)
+    agent.client.finish.set()
+    assert await anext_all(agent) == [UseTool(tool, summary)]
+
+
 def test_no_test_reads_the_real_claude_folder():
     folder = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude"))
     assert not folder.is_relative_to(Path.home() / ".claude")
