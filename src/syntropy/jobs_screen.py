@@ -11,7 +11,7 @@ from textual.widgets.option_list import Option
 from syntropy.client import ClientError
 from syntropy.job_screen import JobScreen
 
-KEYS = "↑/↓ move · enter job · esc back"
+KEYS = "↑/↓ move · enter job · u reload · esc back"
 
 
 def job_row(job):
@@ -22,7 +22,7 @@ def job_row(job):
 
 class JobsScreen(Screen):
     AUTO_FOCUS = "OptionList"  # so that the arrows and enter reach the list
-    BINDINGS = [Binding("escape", "app.pop_screen", "back")]
+    BINDINGS = [Binding("escape", "app.pop_screen", "back"), Binding("u", "reload", "reload")]
 
     def __init__(self, client):
         super().__init__()
@@ -33,6 +33,9 @@ class JobsScreen(Screen):
         yield Static(KEYS, classes="key-hint", markup=False)
 
     def on_mount(self):
+        self.action_reload()
+
+    def action_reload(self):
         # A worker, so that escape still works while the command runs.
         self.run_worker(self.read_jobs())
 
@@ -43,6 +46,7 @@ class JobsScreen(Screen):
         except ClientError as error:
             listed.add_option(Option(Text(" ".join(str(error).split())), disabled=True))
             return
+        listed.clear_options()
         if not jobs:
             listed.add_option(Option("No jobs.", disabled=True))
             return

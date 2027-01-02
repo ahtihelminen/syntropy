@@ -96,6 +96,36 @@ async def test_arrows_move_enter_opens_the_job_and_escape_goes_back():
         assert app.screen is chat
 
 
+class ReloadRunner:
+    """Answers each job list command with the next of the given answers."""
+
+    def __init__(self, *answers):
+        self.calls = []
+        self.answers = list(answers)
+
+    async def __call__(self, args):
+        self.calls.append(args)
+        return 0, json.dumps(self.answers.pop(0)), ""
+
+
+async def reload(pilot):
+    await pilot.press("u")
+    await pilot.pause()
+    await pilot.pause()
+
+
+async def test_u_reads_the_list_again_and_shows_a_job_that_appeared_since():
+    runner = ReloadRunner([MERGED], [MERGED, RUNNING])
+    app = app_reading(runner)
+    async with app.run_test() as pilot:
+        await open_jobs(pilot)
+        keys = str(app.screen.query_one(".key-hint").render())
+        assert keys == "↑/↓ move · enter job · u reload · esc back"
+        await reload(pilot)
+        assert runner.calls == [["conveyor", "jobs", "--all", "--json"]] * 2
+        assert rows(app) == ["CON-3  review  running", "CON-1  merged"]
+
+
 @pytest.mark.parametrize(
     ("runner", "message"),
     [
