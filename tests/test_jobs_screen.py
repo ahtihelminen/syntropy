@@ -97,7 +97,7 @@ async def test_arrows_move_enter_opens_the_job_and_escape_goes_back():
 
 
 class ReloadRunner:
-    """Answers each job list command with the next of the given answers."""
+    """Answers each job list command with the next answer; a string is a failure."""
 
     def __init__(self, *answers):
         self.calls = []
@@ -105,7 +105,10 @@ class ReloadRunner:
 
     async def __call__(self, args):
         self.calls.append(args)
-        return 0, json.dumps(self.answers.pop(0)), ""
+        answer = self.answers.pop(0)
+        if isinstance(answer, str):
+            return 1, "", answer
+        return 0, json.dumps(answer), ""
 
 
 async def reload(pilot):
@@ -135,6 +138,32 @@ async def test_a_reload_keeps_the_same_job_highlighted_below_a_newer_one():
         assert highlighted(app) == "CON-1"
         await reload(pilot)
         assert highlighted(app) == "CON-1"
+
+
+def notice(app):
+    return str(app.screen.query_one(".jobs-notice").render())
+
+
+async def test_a_failed_reload_keeps_the_rows_and_says_why_until_one_succeeds():
+    app = app_reading(ReloadRunner([MERGED], "the daemon\nsaid [/no]", [RUNNING]))
+    async with app.run_test() as pilot:
+        await open_jobs(pilot)
+        await reload(pilot)
+        assert rows(app) == ["CON-1  merged"]
+        assert notice(app) == "`conveyor jobs --all --json` exited with 1: the daemon said [/no]"
+        await reload(pilot)
+        assert rows(app) == ["CON-3  review  running"]
+        assert notice(app) == ""
+
+
+async def test_a_reload_after_a_failed_first_read_replaces_the_error():
+    app = app_reading(ReloadRunner("first", "second", [MERGED]))
+    async with app.run_test() as pilot:
+        await open_jobs(pilot)
+        await reload(pilot)
+        assert rows(app) == ["`conveyor jobs --all --json` exited with 1: second"]
+        await reload(pilot)
+        assert rows(app) == ["CON-1  merged"]
 
 
 @pytest.mark.parametrize(

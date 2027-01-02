@@ -27,9 +27,11 @@ class JobsScreen(Screen):
     def __init__(self, client):
         super().__init__()
         self.client = client
+        self.listed = False  # until a read succeeds
 
     def compose(self):
         yield OptionList(id="jobs")
+        yield Static(classes="jobs-notice", markup=False)
         yield Static(KEYS, classes="key-hint", markup=False)
 
     def on_mount(self):
@@ -41,11 +43,20 @@ class JobsScreen(Screen):
 
     async def read_jobs(self):
         listed = self.query_one("#jobs", OptionList)
+        notice = self.query_one(".jobs-notice", Static)
         try:
             jobs = await self.client.all_jobs()
         except ClientError as error:
-            listed.add_option(Option(Text(" ".join(str(error).split())), disabled=True))
+            one_line = " ".join(str(error).split())
+            # What an earlier read listed stays.
+            if self.listed:
+                notice.update(one_line)
+                return
+            listed.clear_options()
+            listed.add_option(Option(Text(one_line), disabled=True))
             return
+        self.listed = True
+        notice.update("")
         # Asked now, so that a move made while the command ran counts.
         at = listed.highlighted
         highlighted = None if at is None else self.jobs[at]["id"]

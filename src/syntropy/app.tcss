@@ -215,7 +215,7 @@ ApprovalCard:focus {
     padding: 0 2;
 }
 
-.board-notice, .item-notice, .belt-notice, .job-notice {
+.board-notice, .item-notice, .belt-notice, .job-notice, .jobs-notice {
     padding: 0 2;
     color: $warning;
 }
