@@ -41,6 +41,10 @@ class BoardScreen(Screen):
         Binding("escape", "back", "back"),
         Binding("down,j", "next", "next", show=False),
         Binding("up,k", "previous", "previous", show=False),
+        Binding("pageup", "page(-1)", show=False),
+        Binding("pagedown", "page(1)", show=False),
+        Binding("home", "jump(-1)", show=False),
+        Binding("end", "jump(1)", show=False),
         Binding("enter", "start", "start"),
         Binding("v", "view", "view"),
         Binding("t", "tell", "say"),
@@ -59,7 +63,8 @@ class BoardScreen(Screen):
         self.items = None  # until a read succeeds
 
     def compose(self):
-        with VerticalScroll(id="board"):
+        # Never focused: after a click it would take the page keys and leave the highlight behind.
+        with VerticalScroll(id="board", can_focus=False):
             yield line(READING, "board-message")
         yield Input(placeholder="Find by key or title", id="find")
         yield line("", "board-notice")
@@ -282,3 +287,9 @@ class BoardScreen(Screen):
 
     def action_previous(self):
         self.move(-1)
+
+    def action_page(self, step):
+        self.move(step * self.query_one("#board").content_region.height)
+
+    def action_jump(self, step):
+        self.move(step * len(self.rows()))

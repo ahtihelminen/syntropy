@@ -344,6 +344,71 @@ async def test_movement_stops_at_the_first_and_last_item():
         assert highlighted_key(app) == keys[-1]
 
 
+def long_board():
+    return app_with_items(*({"key": f"AB-{number}"} for number in range(1, 61)))
+
+
+async def assert_highlight_in_view(pilot):
+    await pilot.wait_for_scheduled_animations()
+    row = pilot.app.screen.query_one(".board-row.highlighted")
+    assert pilot.app.screen.query_one("#board").content_region.contains_region(row.region)
+
+
+async def test_pagedown_and_pageup_move_the_highlight_by_a_screen_of_rows_and_keep_it_in_view():
+    app = long_board()
+    async with app.run_test(size=(80, 16)) as pilot:
+        await open_board(pilot)
+        keys = row_keys(app)
+        screen_of_rows = app.screen.query_one("#board").content_region.height
+        assert 1 < screen_of_rows < 16
+        for key, page in (("pagedown", 1), ("pagedown", 2), ("pageup", 1), ("pageup", 0)):
+            await pilot.press(key)
+            assert highlighted_key(app) == keys[page * screen_of_rows]
+            await assert_highlight_in_view(pilot)
+
+
+async def test_pagedown_still_moves_the_highlight_after_a_click_on_the_board():
+    app = long_board()
+    async with app.run_test(size=(80, 16)) as pilot:
+        await open_board(pilot)
+        await pilot.click(".board-row")
+        await pilot.press("pagedown")
+        assert highlighted_key(app) != row_keys(app)[0]
+        await assert_highlight_in_view(pilot)
+
+
+@pytest.mark.parametrize("ready_only", [False, True], ids=["all", "ready"])
+async def test_end_and_home_highlight_the_last_and_the_first_row(ready_only):
+    held = [{"key": "AB-0", "held": True}, {"key": "AB-99", "held": True}]
+    ready = [{"key": f"AB-{number}"} for number in range(1, 31)]
+    app = app_with_items(held[0], *ready, held[1])
+    async with app.run_test(size=(80, 16)) as pilot:
+        await open_board(pilot)
+        if ready_only:
+            await pilot.press("r")
+        first, last = ("AB-1", "AB-30") if ready_only else ("AB-0", "AB-99")
+        await pilot.press("end")
+        assert highlighted_key(app) == last
+        await assert_highlight_in_view(pilot)
+        await pilot.press("home")
+        assert highlighted_key(app) == first
+        await assert_highlight_in_view(pilot)
+
+
+async def test_home_and_end_still_move_the_cursor_of_the_find_field():
+    app = app_with_items({"key": "AB-1"}, {"key": "AB-2"}, {"key": "AB-3"})
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await pilot.press("down")
+        await find(pilot, "ab-")
+        await pilot.press("home")
+        assert find_field(app).cursor_position == 0
+        assert highlighted_key(app) == "AB-2"
+        await pilot.press("end")
+        assert find_field(app).cursor_position == len("ab-")
+        assert highlighted_key(app) == "AB-2"
+
+
 async def test_the_board_names_the_move_start_ready_and_back_keys_also_at_the_last_row():
     app = SyntropyApp(ScriptedAgent(), client=FakeClient(FIXTURE))
     async with app.run_test(size=(80, 10)) as pilot:
