@@ -224,6 +224,28 @@ async def test_a_denial_without_a_reason_leaves_the_denied_line_as_it_was(keys):
         assert agent.answers == [(False, "The person denied this change.")]
 
 
+async def test_with_focus_on_the_denied_line_with_a_typed_reason_is_shown():
+    approval, agent, app = await asking_app()
+    app.focus_mode = True
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        await pilot.press("r", *"use b.py", "enter")
+        await pilot.pause()
+        assert "✗ denied Edit a.py · use b.py" in transcript(app)
+
+
+@pytest.mark.parametrize("keys", [["n"], ["r", "enter"], ["r", "space", "enter"]])
+async def test_with_focus_on_a_denial_without_a_reason_leaves_no_denied_line(keys):
+    approval, agent, app = await asking_app()
+    app.focus_mode = True
+    async with app.run_test() as pilot:
+        await ask(pilot)
+        await pilot.press(*keys)
+        await pilot.pause()
+        assert agent.answers == [(False, "The person denied this change.")]
+        assert transcript(app) == ["> go", "before", "after"]
+
+
 async def test_the_hint_names_r_and_while_the_reason_is_typed_says_how_to_send_and_go_back():
     approval, agent, app = await asking_app()
     async with app.run_test() as pilot:
