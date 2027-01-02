@@ -1365,6 +1365,14 @@ async def test_tab_puts_the_highlighted_file_in_place_of_the_at_word(project):
         assert pilot.app.focused is box
 
 
+async def test_an_at_word_finds_a_file_whatever_its_case_and_tab_puts_its_real_path(project):
+    async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
+        await pilot.press(*"@readme")
+        assert offered(pilot.app) == ["README.md"]
+        await pilot.press("tab")
+        assert pilot.app.query_one("PromptBox").text == "@README.md"
+
+
 async def test_files_that_git_ignores_are_not_offered(project):
     write_files(project, "build/out.py", "secret.env", "src/new.py")
     (project / ".gitignore").write_text("build/\n*.env\n")
