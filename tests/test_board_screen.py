@@ -1383,6 +1383,69 @@ async def test_o_pressed_again_while_the_jobs_are_read_opens_one_job_view():
         assert app.screen is view
 
 
+async def test_o_on_a_held_item_opens_its_job_and_escape_returns_to_the_same_row():
+    app = app_with_a_belt({"key": "AB-2"}, {"key": "AB-1", "held": True})
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await pilot.press("down")
+        board = app.screen
+        await press_o(pilot)
+        assert isinstance(app.screen, JobScreen)
+        assert board_texts(app, ".job-title") == ["Job 231 · AB-1"]
+        await pilot.press("escape")
+        await pilot.pause()
+        assert app.screen is board
+        assert highlighted_key(app) == "AB-1"
+
+
+@pytest.mark.parametrize("flag", ["agent", "epic", "ready"])
+async def test_o_on_an_item_the_belt_does_not_hold_opens_nothing_and_says_why(flag):
+    app = app_with_a_belt({"key": "AB-1", flag: True})
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        board = app.screen
+        await press_o(pilot)
+        assert app.screen is board
+        assert board_texts(app, ".board-notice") == ["The belt does not hold AB-1."]
+
+
+@pytest.mark.parametrize(
+    ("jobs", "why"),
+    [
+        (
+            (2, "", "no belt\n  here"),
+            "`conveyor jobs --json` exited with 2: no belt here",
+        ),
+        ((0, "[]", ""), "The belt lists no job for AB-1."),
+    ],
+    ids=["failed command", "no job"],
+)
+async def test_o_on_the_board_says_in_one_line_why_there_is_no_job(jobs, why):
+    app = app_with_a_belt({"key": "AB-1", "held": True}, jobs=jobs)
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        board = app.screen
+        await press_o(pilot)
+        assert app.screen is board
+        assert board_texts(app, ".board-notice") == [why]
+        assert board.query_one(".board-notice").region.height == 1
+
+
+async def test_the_key_line_of_a_held_row_names_o_and_fits_one_row_at_80_columns():
+    app = app_with_a_belt({"key": "AB-1"}, {"key": "AB-2", "held": True})
+    async with app.run_test(size=(80, 24)) as pilot:
+        await open_board(pilot)
+        hint = app.screen.query_one(".key-hint")
+        assert "h hand" in str(hint.render()) and "o job" not in str(hint.render())
+        assert hint.region.height == 1
+        await pilot.press("down")
+        await pilot.pause()
+        assert str(hint.render()) == (
+            "↑/↓  enter start  v view  t say  o job  / find  r ready  u reload  esc back"
+        )
+        assert hint.region.height == 1
+
+
 def box_text(app):
     return app.screen.query_one(PromptBox).text
 

@@ -10,8 +10,7 @@ from textual.screen import Screen
 from textual.widgets import Static
 
 from syntropy import board
-from syntropy.client import ClientError
-from syntropy.job_screen import JobScreen
+from syntropy.job_screen import open_job
 
 START_KEY = "enter start"
 TELL_KEY = "t say"
@@ -88,19 +87,7 @@ class ItemScreen(Screen):
     def action_open_job(self):
         # A worker, so that escape still works while the command runs.
         # Exclusive, so that a second press does not open a second job view.
-        self.run_worker(self.open_job(), exclusive=True)
-
-    async def open_job(self):
-        try:
-            number = await self.client.job_number(self.item.key)
-        except ClientError as error:
-            self.say(" ".join(str(error).split()))
-            return
-        if number is None:
-            self.say(f"The belt lists no job for {self.item.key}.")
-            return
-        self.say("")
-        self.app.push_screen(JobScreen(self.client, number, self.item.key))
+        self.run_worker(open_job(self, self.item.key), exclusive=True)
 
     def say(self, text):
         self.query_one(".item-notice", Static).update(text)
