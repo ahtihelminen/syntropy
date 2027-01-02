@@ -24,6 +24,7 @@ from claude_agent_sdk import (
 
 PERMISSION_MODES = {"manual": "default", "auto": "acceptEdits"}
 QUESTION_TOOL = "AskUserQuestion"
+TODO_TOOL = "TodoWrite"
 PATH_KEYS = ("file_path", "notebook_path")  # where a file tool's input names its file
 # the SDK has no error class of its own for this, only the text
 MISSING_CONVERSATION = "No conversation found with session ID"
@@ -419,16 +420,26 @@ def shown_path(path, folder):
     return str(file.relative_to(folder))
 
 
-def summarize(tool, tool_input):
-    """The questions asked, or else the first value of the input: a file or command for most.
+def summarize_todos(todos):
+    for item in todos:
+        if item["status"] == "in_progress":
+            return item["content"]
+    return "1 item" if len(todos) == 1 else f"{len(todos)} items"
 
-    A list or object is not shown: the first plain text of the input stands in for it.
+
+def summarize(tool, tool_input):
+    """The questions asked, the to-do list's current item or else the first value of the input.
+
+    That value is a file or command for most. A list or object is not shown: the first plain
+    text of the input stands in for it.
     """
-    if tool == QUESTION_TOOL:
-        try:
+    try:
+        if tool == QUESTION_TOOL:
             return " · ".join(question["question"] for question in tool_input["questions"])
-        except (KeyError, TypeError):  # a tool line comes before the input has been checked
-            pass
+        if tool == TODO_TOOL:
+            return summarize_todos(tool_input["todos"])
+    except (KeyError, TypeError):  # a tool line comes before the input has been checked
+        pass
     first = next(iter(tool_input.values()), "")
     if isinstance(first, list | dict):
         return next((value for value in tool_input.values() if isinstance(value, str)), "")
