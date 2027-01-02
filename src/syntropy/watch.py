@@ -1,5 +1,6 @@
 """Read the belt's state by running `conveyor status --json` and turn it into one short text."""
 
+import asyncio
 import json
 import os
 import shlex
@@ -98,11 +99,15 @@ def utc_now():
     return datetime.now(UTC)
 
 
+POLL_TIMEOUT = 10  # seconds, less than the time between two polls
+
+
 class Watch:
-    def __init__(self, runner=run_command, environ=os.environ, clock=utc_now):
+    def __init__(self, runner=run_command, environ=os.environ, clock=utc_now, timeout=POLL_TIMEOUT):
         self.runner = runner
         self.environ = environ
         self.clock = clock
+        self.timeout = timeout
 
     def command(self):
         """The one place the command is chosen: the environment variable, else the default."""
@@ -115,8 +120,9 @@ class Watch:
     async def poll(self):
         """Run the command once and say what came of it."""
         try:
-            exit_code, stdout, _ = await self.runner(self.command())
-        except (OSError, ValueError):
+            async with asyncio.timeout(self.timeout):  # cancels the call, which kills the command
+                exit_code, stdout, _ = await self.runner(self.command())
+        except (OSError, ValueError):  # a TimeoutError is an OSError
             return Result(UNKNOWN, "failed")
         if exit_code != 0:
             return Result(UNKNOWN, "failed")

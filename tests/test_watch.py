@@ -242,6 +242,42 @@ async def test_an_empty_override_uses_the_default_command():
     assert runner.calls == [DEFAULT_COMMAND]
 
 
+class HangingRunner:
+    def __init__(self):
+        self.cancelled = False
+
+    async def __call__(self, args):
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            self.cancelled = True
+            raise
+
+
+async def test_a_runner_that_never_returns_is_a_failed_poll():
+    watch = Watch(HangingRunner(), environ={}, timeout=0)
+
+    assert await watch.poll() == Result("belt ?", "failed")
+
+
+async def test_a_poll_that_takes_too_long_cancels_the_runner_call():
+    runner = HangingRunner()
+
+    await Watch(runner, environ={}, timeout=0).poll()
+
+    assert runner.cancelled
+
+
+async def test_a_runner_that_answers_in_time_is_read_as_usual():
+    async def runner(args):
+        await asyncio.sleep(0)
+        return 0, json.dumps(BUSY), ""
+
+    result = await Watch(runner, environ={}, timeout=60).poll()
+
+    assert (result.text, result.kind) == ("belt CON-150 review · 1 free", "unfielded")
+
+
 def notices(app):
     return [str(w.render()) for w in app.query(".line") if "belt" in str(w.render())]
 
