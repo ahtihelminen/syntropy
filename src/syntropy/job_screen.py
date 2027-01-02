@@ -29,13 +29,15 @@ def cost_text(cost):
 
 
 def time_text(run):
-    """When a run started, local time, and how long it took."""
-    if "started" not in run:
-        return ""
-    start = time.strftime("%H:%M", time.localtime(run["started"]))
-    if run["ended"] is None:
-        return f" · {start} · still running"
-    return f" · {start} · {int(run['ended'] - run['started']) // 60} min"
+    """When a run started, local time, and how long it took. Nothing if that is not known."""
+    match run:
+        case {"started": int() | float() as started, "ended": None}:
+            duration = "still running"
+        case {"started": int() | float() as started, "ended": int() | float() as ended}:
+            duration = f"{int(ended - started) // 60} min"
+        case _:
+            return ""
+    return f" · {time.strftime('%H:%M', time.localtime(started))} · {duration}"
 
 
 def job_lines(view):
