@@ -299,6 +299,65 @@ async def test_a_report_keeps_extra_fields_of_a_waiting_entry():
     assert read == night
 
 
+def without(values, field):
+    return {key: value for key, value in values.items() if key != field}
+
+
+QUESTION = {
+    "project": "syntropy",
+    "repository": "",
+    "id": "D6",
+    "status": "open",
+    "requirement": "R2",
+    "provisional": False,
+    "title": "How the board shows blocking",
+    "question": "How should the board show what blocks what?",
+    "command": "conveyor decide decisions/D6.md --chosen TEXT",
+}
+REFUSED = {"project": "syntropy", "key": "CON-1", "reasons": ["has no acceptance criteria"]}
+
+
+async def read_report(night):
+    return await Client(runner=RecordingRunner(stdout=json.dumps(night)), environ={}).report()
+
+
+async def test_a_report_with_questions_and_refused_items_is_read():
+    night = night_with(questions=[QUESTION], refused=[REFUSED])
+
+    assert await read_report(night) == night
+
+
+async def test_a_report_without_questions_and_refused_items_is_read():
+    read = await read_report(night_with())
+
+    assert "questions" not in read and "refused" not in read
+
+
+@pytest.mark.parametrize(
+    "lists",
+    [
+        {"questions": None},
+        {"questions": {}},
+        {"questions": ["D6"]},
+        *[{"questions": [without(QUESTION, field)]} for field in QUESTION],
+        *[{"questions": [{**QUESTION, field: 3}]} for field in QUESTION],
+        {"refused": None},
+        {"refused": {}},
+        {"refused": ["CON-1"]},
+        *[{"refused": [without(REFUSED, field)]} for field in REFUSED],
+        *[{"refused": [{**REFUSED, field: 3}]} for field in REFUSED],
+        {"refused": [{**REFUSED, "reasons": []}]},
+        {"refused": [{**REFUSED, "reasons": "no criteria"}]},
+        {"refused": [{**REFUSED, "reasons": [3]}]},
+    ],
+)
+async def test_questions_or_refused_items_of_a_wrong_shape_raise_a_one_line_error(lists):
+    with pytest.raises(ClientError, match="a report that could not be read") as error:
+        await read_report(night_with(**lists))
+
+    assert "\n" not in str(error.value)
+
+
 JOB = {
     "job": {
         "stage": "implement",
@@ -332,10 +391,6 @@ def job_with(**values):
 
 def run_with(**values):
     return {**JOB, "runs": [{**JOB["runs"][0], **values}]}
-
-
-def without(values, field):
-    return {key: value for key, value in values.items() if key != field}
 
 
 @pytest.mark.parametrize(
