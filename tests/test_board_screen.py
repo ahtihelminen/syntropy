@@ -377,6 +377,24 @@ async def test_pagedown_still_moves_the_highlight_after_a_click_on_the_board():
         await assert_highlight_in_view(pilot)
 
 
+@pytest.mark.parametrize("ready_only", [False, True], ids=["all", "ready"])
+async def test_end_and_home_highlight_the_last_and_the_first_row(ready_only):
+    held = [{"key": "AB-0", "held": True}, {"key": "AB-99", "held": True}]
+    ready = [{"key": f"AB-{number}"} for number in range(1, 31)]
+    app = app_with_items(held[0], *ready, held[1])
+    async with app.run_test(size=(80, 16)) as pilot:
+        await open_board(pilot)
+        if ready_only:
+            await pilot.press("r")
+        first, last = ("AB-1", "AB-30") if ready_only else ("AB-0", "AB-99")
+        await pilot.press("end")
+        assert highlighted_key(app) == last
+        await assert_highlight_in_view(pilot)
+        await pilot.press("home")
+        assert highlighted_key(app) == first
+        await assert_highlight_in_view(pilot)
+
+
 async def test_the_board_names_the_move_start_ready_and_back_keys_also_at_the_last_row():
     app = SyntropyApp(ScriptedAgent(), client=FakeClient(FIXTURE))
     async with app.run_test(size=(80, 10)) as pilot:
