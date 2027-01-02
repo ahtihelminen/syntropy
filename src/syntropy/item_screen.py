@@ -76,10 +76,12 @@ class ItemScreen(Screen):
         with VerticalScroll(id="item"):
             yield from item_lines(self.item, self.items)
         yield line("", "item-notice")
+        yield Static(self.key_line(), classes="key-hint", markup=False)
+
+    def key_line(self):
         start_keys = [START_KEY, TELL_KEY, HAND_OVER_KEY] if self.can_start else []
         job_keys = [JOB_KEY] if self.item.held else []
-        keys = " · ".join([*start_keys, *job_keys, BACK_KEY])
-        yield Static(keys, classes="key-hint", markup=False)
+        return " · ".join([*start_keys, *job_keys, BACK_KEY])
 
     def check_action(self, action, parameters):
         if action == "open_job":
@@ -110,6 +112,7 @@ class ItemScreen(Screen):
         view = self.query_one("#item")
         await view.remove_children()
         await view.mount_all(item_lines(self.item, self.items))
+        self.query_one(".key-hint", Static).update(self.key_line())
 
     def say(self, text):
         self.query_one(".item-notice", Static).update(text)
