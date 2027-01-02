@@ -10,6 +10,7 @@ from textual.screen import Screen
 from textual.widgets import Static
 
 from syntropy import board
+from syntropy.client import ClientError
 from syntropy.job_screen import open_job
 
 START_KEY = "enter start"
@@ -95,7 +96,12 @@ class ItemScreen(Screen):
         self.run_worker(self.read_item())
 
     async def read_item(self):
-        self.items = await self.client.items()
+        try:
+            self.items = await self.client.items()
+        except ClientError as error:
+            self.say(" ".join(str(error).split()))
+            return
+        self.say("")
         self.item = next(item for item in self.items if item.key == self.item.key)
         view = self.query_one("#item")
         await view.remove_children()

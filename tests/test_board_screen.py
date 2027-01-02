@@ -1633,6 +1633,28 @@ async def test_u_in_the_item_view_shows_the_new_status_of_a_changed_item():
         assert board_texts(app, ".item-title") == ["AB-1 t"]
 
 
+async def test_a_failed_reload_in_the_item_view_keeps_the_lines_and_shows_the_error():
+    client = ChangingClient(
+        entries("AB-1"),
+        ClientError("exited with 2:\n  no tracker"),
+        entries("AB-1", status="Active"),
+    )
+    app = SyntropyApp(ScriptedAgent(), client=client)
+    async with app.run_test() as pilot:
+        await view_of_a_changing_item(pilot)
+        view = app.screen
+        shown = board_texts(app, "#item > *")
+        await reload(pilot)
+        assert app.is_running
+        assert app.screen is view
+        assert board_texts(app, "#item > *") == shown
+        assert board_texts(app, ".item-notice") == ["exited with 2: no tracker"]
+        assert view.query_one(".item-notice").region.area
+        await reload(pilot)
+        assert board_texts(app, ".item-line")[0] == "Status: Active"
+        assert board_texts(app, ".item-notice") == [""]
+
+
 def test_the_board_screen_holds_no_style_literals():
     source = (Path(syntropy.__file__).parent / "board_screen.py").read_text()
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:red|green|yellow|blue|magenta|cyan)\b", source)
