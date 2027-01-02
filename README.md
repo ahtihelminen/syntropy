@@ -22,6 +22,17 @@ The item tabs that were open come back after a restart, and send nothing until y
 Type to talk to the agent. `shift+tab` switches between manual mode, where you approve each change,
 and auto mode, where the agent goes on by itself.
 
+## Commands
+
+- `/issues` shows the open work as a board.
+- `/belt` shows the belt's lanes and what waits for you.
+- `/morning` goes through what waits for you; `/morning 7d` looks back 7 days.
+- `/jobs` lists the belt's recent jobs.
+- `/new` starts a new conversation and `/clear` only clears the screen.
+- `/sessions` lists the open tabs and `/close` closes the current one.
+- `/focus` shows only the answers, `/copy` copies the last reply.
+- `/help` lists the commands and `/quit` leaves.
+
 ## Develop
 
 ```
