@@ -18,7 +18,17 @@ from claude_agent_sdk import (
 )
 from textual.widgets import Markdown
 
-from syntropy.agent import Approval, ClaudeAgent, Failed, Say, SayEnd, SayPart, session_file
+from syntropy.agent import (
+    Approval,
+    ClaudeAgent,
+    Failed,
+    Prompt,
+    Say,
+    SayEnd,
+    SayPart,
+    UseTool,
+    session_file,
+)
 from syntropy.app import SyntropyApp
 from syntropy.approval import ApprovalCard
 
@@ -537,6 +547,42 @@ async def test_a_missing_or_unreadable_transcript_shows_no_earlier_lines_and_no_
     session_file(Path.cwd()).parent.mkdir(parents=True)
     session_file(Path.cwd()).write_text(EARLIER)
     assert await shown_at_start(ClaudeAgent(Path.cwd(), operator=True)) == []
+
+
+@pytest.mark.parametrize(
+    ("tool", "key"), [("Read", "file_path"), ("NotebookEdit", "notebook_path")]
+)
+async def test_a_path_under_the_project_folder_is_shown_relative_live_and_from_the_history(
+    tool, key
+):
+    tool_input = {key: str(Path.cwd() / "src" / "a.py")}
+    call = {"type": "tool_use", "id": "1", "name": tool, "input": tool_input}
+    write_transcript(Path.cwd(), EARLIER, ("user", "read it"), ("assistant", [call]))
+    agent = ClaudeAgent(Path.cwd())
+    assert agent.history() == [Prompt("read it"), UseTool(tool, "src/a.py")]
+    agent.client = ToolUsingClient(tool, tool_input)
+    agent.client.finish.set()
+    assert await anext_all(agent) == [UseTool(tool, "src/a.py")]
+
+
+@pytest.mark.parametrize(
+    ("tool", "tool_input", "summary"),
+    [
+        ("Read", {"file_path": "/elsewhere/a.py"}, "/elsewhere/a.py"),
+        ("Read", {"file_path": "/project-two/a.py"}, "/project-two/a.py"),
+        ("Read", {"file_path": "/project/../a.py"}, "/project/../a.py"),
+        ("Read", {"file_path": None}, "None"),
+        ("Bash", {"command": "/project/run.sh --all"}, "/project/run.sh --all"),
+        ("AskUserQuestion", {"questions": [{"question": "/project/a?"}]}, "/project/a?"),
+    ],
+)
+async def test_a_path_outside_the_project_a_command_and_a_question_are_shown_as_they_are(
+    tool, tool_input, summary
+):
+    agent = stubbed_agent("auto")
+    agent.client = ToolUsingClient(tool, tool_input)
+    agent.client.finish.set()
+    assert await anext_all(agent) == [UseTool(tool, summary)]
 
 
 def test_no_test_reads_the_real_claude_folder():

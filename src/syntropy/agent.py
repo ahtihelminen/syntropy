@@ -24,6 +24,7 @@ from claude_agent_sdk import (
 
 PERMISSION_MODES = {"manual": "default", "auto": "acceptEdits"}
 QUESTION_TOOL = "AskUserQuestion"
+PATH_KEYS = ("file_path", "notebook_path")  # where a file tool's input names its file
 # the SDK has no error class of its own for this, only the text
 MISSING_CONVERSATION = "No conversation found with session ID"
 # what Claude Code writes down as the person's, though they did not type it
@@ -170,7 +171,7 @@ class ClaudeAgent:
             return []
         messages = get_session_messages(session_id, folder)
         results = tool_results(messages)
-        return [event for message in messages for event in past_events(message, results)]
+        return [event for message in messages for event in past_events(message, results, folder)]
 
     async def ask(self, prompt):
         self.interrupt_requested = False
@@ -272,7 +273,8 @@ class ClaudeAgent:
                                 await events.put(Say(block.text))
                             streamed = ""
                         elif isinstance(block, ToolUseBlock):
-                            summary = summarize(block.name, block.input)
+                            shown = shown_input(block.input, self.options.cwd)
+                            summary = summarize(block.name, shown)
                             await events.put(UseTool(block.name, summary, subagent))
                 elif isinstance(message, ResultMessage):
                     self.remember(message.session_id)
@@ -357,7 +359,7 @@ def chosen_answers(tool_input, result):
     return " · ".join(chosen)
 
 
-def past_events(message, results):
+def past_events(message, results, folder):
     """What one message of a transcript showed in the chat."""
     blocks = content_blocks(message)
     texts = [block["text"] for block in blocks if block["type"] == "text"]
@@ -373,7 +375,7 @@ def past_events(message, results):
             if name == QUESTION_TOOL and result and (chosen := chosen_answers(tool_input, result)):
                 yield Answered(chosen)
             else:
-                yield UseTool(name, summarize(name, tool_input))
+                yield UseTool(name, summarize(name, shown_input(tool_input, folder)))
 
 
 def typed_prompt(text):
@@ -397,6 +399,23 @@ def session_file(project_dir, item=None):
     owner = f"{project_dir}\0{item}" if item else str(project_dir)
     name = hashlib.sha256(owner.encode()).hexdigest()
     return state_folder() / "sessions" / name
+
+
+def shown_input(tool_input, folder):
+    """A copy of the input to show, with a file under the project folder named from there."""
+    shown = dict(tool_input)
+    for key in PATH_KEYS:
+        # a tool line comes before the input has been checked
+        if isinstance(path := shown.get(key), str):
+            shown[key] = shown_path(path, folder)
+    return shown
+
+
+def shown_path(path, folder):
+    file = Path(path)
+    if ".." in file.parts or not file.is_relative_to(folder):  # ".." may lead out again
+        return path
+    return str(file.relative_to(folder))
 
 
 def summarize(tool, tool_input):
