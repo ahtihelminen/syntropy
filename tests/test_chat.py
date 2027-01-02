@@ -13,7 +13,7 @@ from textual.widgets import Markdown, Static
 
 import syntropy
 from syntropy.agent import Approval, ClaudeAgent, Failed, Say, SayEnd, SayPart, UseTool
-from syntropy.app import SyntropyApp
+from syntropy.app import MAX_FILES, SyntropyApp
 from syntropy.header import Header
 from syntropy.lines import WORKING_FRAMES, chat_line, working_text
 
@@ -1363,6 +1363,30 @@ async def test_tab_puts_the_highlighted_file_in_place_of_the_at_word(project):
         assert box.cursor_location == (0, len("see @src/lines.py"))
         assert offered(pilot.app) == []  # the word now names the only match
         assert pilot.app.focused is box
+
+
+async def test_an_at_word_finds_a_file_whatever_its_case_and_tab_puts_its_real_path(project):
+    async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
+        await pilot.press(*"@readme")
+        assert offered(pilot.app) == ["README.md"]
+        await pilot.press("tab")
+        assert pilot.app.query_one("PromptBox").text == "@README.md"
+
+
+async def test_the_best_match_is_listed_when_more_files_than_fit_contain_the_text(project):
+    write_files(project, *[f"app/{n:02}.txt" for n in range(MAX_FILES)])
+    async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
+        await pilot.press(*"@app")
+        assert offered(pilot.app)[0] == "src/app.py"
+        assert len(offered(pilot.app)) == MAX_FILES
+
+
+async def test_file_names_that_start_with_the_text_come_first_then_those_that_contain_it(project):
+    write_files(project, "docs/app-notes/index.md", "docs/my_app.md", "lib/App.md")
+    async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
+        await pilot.press(*"@app")
+        ranked = ["lib/App.md", "src/app.py", "docs/my_app.md", "docs/app-notes/index.md"]
+        assert offered(pilot.app) == ranked
 
 
 async def test_files_that_git_ignores_are_not_offered(project):
