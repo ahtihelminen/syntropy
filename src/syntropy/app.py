@@ -353,9 +353,14 @@ class SyntropyApp(App):
         if self.files is None:
             self.files = project_files(Path.cwd())
         typed = partial.casefold()
-        paths = [path for path in self.files if typed in path.casefold()]
-        paths.sort(key=lambda path: not Path(path).name.casefold().startswith(typed))
-        paths = paths[:MAX_FILES]
+
+        def rank(path):
+            """A file name that starts with the typed text, then one that contains it."""
+            name = Path(path).name.casefold()
+            return not name.startswith(typed), typed not in name
+
+        matching = [path for path in self.files if typed in path.casefold()]
+        paths = sorted(matching, key=rank)[:MAX_FILES]
         if paths == [partial]:
             paths = []  # the word already names the only match
         self.show_suggestions(dict(zip(paths, paths, strict=True)), paths, partial)

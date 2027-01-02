@@ -1381,6 +1381,14 @@ async def test_the_best_match_is_listed_when_more_files_than_fit_contain_the_tex
         assert len(offered(pilot.app)) == MAX_FILES
 
 
+async def test_file_names_that_start_with_the_text_come_first_then_those_that_contain_it(project):
+    write_files(project, "docs/app-notes/index.md", "docs/my_app.md", "lib/App.md")
+    async with SyntropyApp(ScriptedAgent()).run_test() as pilot:
+        await pilot.press(*"@app")
+        ranked = ["lib/App.md", "src/app.py", "docs/my_app.md", "docs/app-notes/index.md"]
+        assert offered(pilot.app) == ranked
+
+
 async def test_files_that_git_ignores_are_not_offered(project):
     write_files(project, "build/out.py", "secret.env", "src/new.py")
     (project / ".gitignore").write_text("build/\n*.env\n")
