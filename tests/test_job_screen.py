@@ -1,5 +1,6 @@
 from datetime import datetime
 
+import pytest
 from test_belt_screen import GatedRunner, ReloadRunner, app_reading, reload, screen_lines
 
 from syntropy.job_screen import JobScreen
@@ -38,6 +39,21 @@ async def test_an_ended_run_shows_its_start_and_minutes():
 async def test_a_run_with_no_end_says_it_is_still_running():
     row = await run_row(started=STARTED, ended=None)
     assert row == "implementer · running · no cost · 14:05 · still running"
+
+
+@pytest.mark.parametrize(
+    "times",
+    [
+        {},
+        {"started": STARTED},
+        {"ended": STARTED},
+        {"started": None, "ended": None},
+        {"started": "14:05", "ended": None},
+        {"started": STARTED, "ended": "14:17"},
+    ],
+)
+async def test_a_run_without_usable_times_shows_as_before(times):
+    assert await run_row(**times) == "implementer · running · no cost"
 
 
 async def test_u_shows_the_new_stage_and_runs_and_the_key_line_names_it():
