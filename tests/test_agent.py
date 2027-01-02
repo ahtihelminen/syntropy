@@ -624,6 +624,20 @@ async def test_a_path_outside_the_project_a_command_and_a_question_are_shown_as_
     assert await anext_all(agent) == [UseTool(tool, summary)]
 
 
+@pytest.mark.parametrize(
+    ("tool_input", "summary"),
+    [
+        ({"ids": [1, 2], "limit": 3, "reason": "tidy up"}, "tidy up"),
+        ({"filter": {"state": "open"}, "query": "bugs"}, "bugs"),
+        ({"ids": [1, 2], "filter": {"state": "open"}, "limit": 3}, ""),
+        ({"ids": []}, ""),
+    ],
+)
+async def test_a_list_or_object_first_value_gives_way_to_the_first_plain_text(tool_input, summary):
+    agent = replying(AssistantMessage([ToolUseBlock("1", "Search", tool_input)], "model"))
+    assert await anext_all(agent) == [UseTool("Search", summary)]
+
+
 def test_no_test_reads_the_real_claude_folder():
     folder = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude"))
     assert not folder.is_relative_to(Path.home() / ".claude")
