@@ -1,4 +1,4 @@
-"""The item view: one open item, read only. Escape goes back.
+"""The item view: one open item, read only. u reads it again, escape goes back.
 
 Where the caller can start the item, enter asks to, t asks to tell the operator about it, and h
 asks to hand it to the belt. On an item the belt holds, o opens its job.
@@ -71,6 +71,7 @@ class ItemScreen(Screen):
         self.item = item
         self.items = items
         self.can_start = can_start
+        self.reading = None  # until the first reload
 
     def compose(self):
         with VerticalScroll(id="item"):
@@ -90,12 +91,15 @@ class ItemScreen(Screen):
 
     def action_open_job(self):
         # A worker, so that escape still works while the command runs.
-        # Exclusive, so that a second press does not open a second job view.
-        self.run_worker(open_job(self, self.item.key), exclusive=True)
+        # Exclusive, so that a second press does not open a second job view;
+        # in its own group, so that it does not cancel a reload.
+        self.run_worker(open_job(self, self.item.key), group="job", exclusive=True)
 
     def action_reload(self):
         # A worker, so that escape still works while the command runs.
-        self.run_worker(self.read_item())
+        # One read at a time, so that an older listing cannot arrive after a newer one.
+        if self.reading is None or self.reading.is_finished:
+            self.reading = self.run_worker(self.read_item())
 
     async def read_item(self):
         try:
