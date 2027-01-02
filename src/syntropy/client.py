@@ -27,6 +27,7 @@ REPORT_KEYS = (*NUMBER_KEYS, "waiting")
 CARD_FIELDS = ("kind", "key", "reason", "proposed_step")
 STATUS_COMMAND = ["conveyor", "status", "--json"]
 STATUS_ENV_VAR = "SYNTROPY_STATUS_COMMAND"
+STATUS_TIMEOUT = 10  # seconds, for the belt screen's read
 # The job number and --json follow, also after a replacement.
 JOB_COMMAND = ["conveyor", "job"]
 JOB_ENV_VAR = "SYNTROPY_JOB_COMMAND"
@@ -128,9 +129,10 @@ def parse_all_jobs(text):
 
 
 class Client:
-    def __init__(self, runner=run_command, environ=os.environ):
+    def __init__(self, runner=run_command, environ=os.environ, status_timeout=STATUS_TIMEOUT):
         self.runner = runner
         self.environ = environ
+        self.status_timeout = status_timeout
 
     def command(self, env_var=ENV_VAR, default=DEFAULT_COMMAND):
         """The one place a command is chosen: the environment variable, else the default."""
@@ -169,12 +171,15 @@ class Client:
 
     async def status(self, parse):
         args = self.command(STATUS_ENV_VAR, STATUS_COMMAND)
-        return await self.read(args, parse, "a status")
+        return await self.read(args, parse, "a status", self.status_timeout)
 
-    async def read(self, args, parse, what):
+    async def read(self, args, parse, what, timeout=None):
         shown = shlex.join(args)
         try:
-            exit_code, stdout, stderr = await self.runner(args)
+            async with asyncio.timeout(timeout):  # cancels the call, which kills the command
+                exit_code, stdout, stderr = await self.runner(args)
+        except TimeoutError as error:  # before OSError, which it is a subclass of
+            raise ClientError(f"`{shown}` did not answer in time") from error
         except OSError as error:
             raise ClientError(f"Could not run `{shown}`: {error}") from error
         if exit_code != 0:

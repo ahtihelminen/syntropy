@@ -429,6 +429,66 @@ async def test_enter_while_reading_does_not_stop_the_reload():
         assert "CON-1  parked  waits for you" in screen_lines(app)
 
 
+class HangingRunner(ReloadRunner):
+    """Like ReloadRunner, but a None answer never comes."""
+
+    cancelled = False
+
+    async def __call__(self, args):
+        if self.answers[0] is not None:
+            return await super().__call__(args)
+        self.answers.pop(0)
+        self.calls.append(args)
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            self.cancelled = True
+            raise
+
+
+def app_giving_up_at_once(runner):
+    client = Client(runner=runner, environ={}, status_timeout=0)
+    return SyntropyApp(ScriptedAgent(), client=client)
+
+
+NO_ANSWER = "`conveyor status --json` did not answer in time"
+
+
+async def test_a_status_command_that_never_answers_says_so():
+    app = app_giving_up_at_once(HangingRunner(None))
+    async with app.run_test() as pilot:
+        await open_belt(pilot)
+        assert screen_lines(app) == [NO_ANSWER, "↑/↓ move · enter job · u reload · esc back"]
+
+
+async def test_a_status_command_that_never_answers_is_cancelled():
+    runner = HangingRunner(None)
+    app = app_giving_up_at_once(runner)
+    async with app.run_test() as pilot:
+        await open_belt(pilot)
+        assert runner.cancelled
+
+
+async def test_u_after_a_timeout_reads_again_and_shows_the_answer():
+    runner = HangingRunner(None, waiting_status("CON-1"))
+    app = app_giving_up_at_once(runner)
+    async with app.run_test() as pilot:
+        await open_belt(pilot)
+        await reload(pilot)
+        assert len(runner.calls) == 2
+        assert screen_lines(app)[:-1] == ["syntropy", "0 free", "CON-1  parked  waits for you"]
+
+
+async def test_a_reload_that_times_out_keeps_the_rows_and_says_so():
+    app = app_giving_up_at_once(HangingRunner(waiting_status("CON-1"), None))
+    async with app.run_test() as pilot:
+        await open_belt(pilot)
+        before = screen_lines(app)
+        await reload(pilot)
+        assert notice(app) == NO_ANSWER
+        assert [text for text in screen_lines(app) if text != NO_ANSWER] == before
+
+
 async def test_belt_runs_the_status_command_the_footer_is_told_to_run():
     runner = RecordingRunner(stdout=json.dumps({"breaker": None, "belt": []}))
     client = Client(runner=runner, environ={"SYNTROPY_STATUS_COMMAND": "fake status"})
