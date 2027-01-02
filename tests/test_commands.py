@@ -3,6 +3,8 @@ import re
 from pathlib import Path
 
 import pytest
+from claude_agent_sdk import AssistantMessage, TextBlock
+from test_agent import from_subagent, replying
 from test_chat import ScriptedAgent, transcript
 from test_client import RecordingRunner
 from textual import events
@@ -253,6 +255,23 @@ async def test_copy_takes_the_whole_last_reply_of_a_carried_on_conversation():
     app = SyntropyApp(CarriedOn(continues_conversation=True))
     copied = record_clipboard(app)
     async with app.run_test() as pilot:
+        await send(pilot, "/copy")
+        assert copied == ["before\n\nafter"]
+
+
+def said(text):
+    return AssistantMessage([TextBlock(text)], "model")
+
+
+async def test_copy_leaves_out_a_subagents_text_and_the_earlier_turns_reply():
+    agent = replying(said("old"))
+    app = SyntropyApp(agent)
+    copied = record_clipboard(app)
+    async with app.run_test() as pilot:
+        await send(pilot, "one")
+        aside = from_subagent(TextBlock("found it"))
+        agent.client = replying(said("before"), aside, said("after"), aside).client
+        await send(pilot, "two")
         await send(pilot, "/copy")
         assert copied == ["before\n\nafter"]
 

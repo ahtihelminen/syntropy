@@ -429,7 +429,8 @@ async def test_a_subagents_complete_text_does_not_end_the_streamed_reply():
     complete = AssistantMessage([TextBlock("Hello")], "model")
     aside = from_subagent(TextBlock("found it"))
     agent = replying(text_delta("Hel"), aside, text_delta("lo"), complete)
-    assert await anext_all(agent) == [SayPart("Hel"), Say("found it"), SayPart("lo"), SayEnd()]
+    aside = Say("found it", subagent=True)
+    assert await anext_all(agent) == [SayPart("Hel"), aside, SayPart("lo"), SayEnd()]
 
 
 async def reply_lines_and_cards_with_an_approval_mid_stream(context):

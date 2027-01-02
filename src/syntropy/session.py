@@ -202,8 +202,9 @@ class Session:
                         if self.owes_carry_before(prompt) and not self.unsent:
                             sent = False
                             break  # the agent has not sent the prompt yet
-                    case Say(text):
-                        self.show(Markdown(text, classes="line agent"))
+                    case Say(text, subagent):
+                        kind = "agent subagent" if subagent else "agent"
+                        self.show(Markdown(text, classes=f"line {kind}"))
                     case Failed(reason) if not self.stopped:  # a stop is not an error
                         self.show(chat_line("error", f"! the turn ended in an error: {reason}"))
                     case UseTool(name, summary, subagent):
