@@ -395,6 +395,20 @@ async def test_end_and_home_highlight_the_last_and_the_first_row(ready_only):
         await assert_highlight_in_view(pilot)
 
 
+async def test_home_and_end_still_move_the_cursor_of_the_find_field():
+    app = app_with_items({"key": "AB-1"}, {"key": "AB-2"}, {"key": "AB-3"})
+    async with app.run_test() as pilot:
+        await open_board(pilot)
+        await pilot.press("down")
+        await find(pilot, "ab-")
+        await pilot.press("home")
+        assert find_field(app).cursor_position == 0
+        assert highlighted_key(app) == "AB-2"
+        await pilot.press("end")
+        assert find_field(app).cursor_position == len("ab-")
+        assert highlighted_key(app) == "AB-2"
+
+
 async def test_the_board_names_the_move_start_ready_and_back_keys_also_at_the_last_row():
     app = SyntropyApp(ScriptedAgent(), client=FakeClient(FIXTURE))
     async with app.run_test(size=(80, 10)) as pilot:
