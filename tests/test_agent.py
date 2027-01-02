@@ -638,6 +638,29 @@ async def test_a_list_or_object_first_value_gives_way_to_the_first_plain_text(to
     assert await anext_all(agent) == [UseTool("Search", summary)]
 
 
+def todos(*statuses):
+    return [
+        {"content": f"Step {number}", "status": status, "activeForm": f"Doing step {number}"}
+        for number, status in enumerate(statuses, 1)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("items", "summary"),
+    [
+        (todos("completed", "in_progress", "pending"), "Step 2"),
+        (todos("completed", "pending", "pending"), "3 items"),
+        (todos("completed"), "1 item"),
+        ([], "0 items"),
+        (["not an item"], ""),  # a tool line comes before the input has been checked
+        ([{"status": "in_progress"}], ""),
+    ],
+)
+async def test_a_to_do_list_is_summarised_by_the_item_in_progress_or_the_count(items, summary):
+    agent = replying(AssistantMessage([ToolUseBlock("1", "TodoWrite", {"todos": items})], "model"))
+    assert await anext_all(agent) == [UseTool("TodoWrite", summary)]
+
+
 def test_no_test_reads_the_real_claude_folder():
     folder = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude"))
     assert not folder.is_relative_to(Path.home() / ".claude")
