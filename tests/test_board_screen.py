@@ -1670,6 +1670,34 @@ async def test_u_in_the_view_of_an_item_no_longer_open_says_so_and_keeps_its_lin
         assert view.query_one(".item-notice").region.area
 
 
+@pytest.mark.parametrize(
+    ("held", "keys"),
+    [
+        (True, "enter start · t say · h hand over · o job · esc back"),
+        (False, "enter start · t say · h hand over · esc back"),
+    ],
+    ids=["taken", "let go"],
+)
+async def test_the_key_line_of_the_item_view_follows_a_reload(held, keys):
+    client = ChangingClient(entries("AB-1", held=not held), entries("AB-1", held=held))
+    app = SyntropyApp(ScriptedAgent(), client=client)
+    async with app.run_test() as pilot:
+        await view_of_a_changing_item(pilot)
+        await reload(pilot)
+        assert str(app.screen.query_one(".key-hint").render()) == keys
+
+
+async def test_enter_after_a_reload_starts_an_item_that_the_belt_has_let_go():
+    client = ChangingClient(entries("AB-1", held=True), entries("AB-1"))
+    app = SyntropyApp(ScriptedAgent(), client=client, new_agent=lambda item: ScriptedAgent())
+    async with app.run_test() as pilot:
+        await view_of_a_changing_item(pilot)
+        await reload(pilot)
+        await pilot.press("enter")
+        await pilot.pause()
+        assert [session.name for session in app.sessions] == ["operator", "AB-1"]
+
+
 def test_the_board_screen_holds_no_style_literals():
     source = (Path(syntropy.__file__).parent / "board_screen.py").read_text()
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:red|green|yellow|blue|magenta|cyan)\b", source)

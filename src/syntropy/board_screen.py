@@ -204,7 +204,8 @@ class BoardScreen(Screen):
         # The view dismisses itself with what to do; escape pops it and calls nothing.
         view = ItemScreen(self.client, item, self.items)
         actions = {"start": self.start, "tell": self.tell, "hand_over": self.hand_over}
-        self.app.push_screen(view, lambda action: actions[action](item))
+        # view.item, because a reload in the view reads the item again.
+        self.app.push_screen(view, lambda action: actions[action](view.item))
 
     def action_open_job(self):
         item = self.highlighted_item()
