@@ -734,6 +734,74 @@ ISSUES = [
 ]
 
 
+QUESTION = {
+    "project": "syntropy",
+    "repository": "",
+    "id": "D6",
+    "status": "open",
+    "requirement": "R2",
+    "provisional": False,
+    "title": "How the board shows [bold] blocking",
+    "question": "How should the board show what blocks what?",
+    "command": "conveyor decide decisions/D6.md --chosen TEXT",
+}
+OTHER_QUESTION = {**QUESTION, "repository": "site", "id": "D7", "status": "reopened"}
+REFUSED = {
+    "project": "syntropy",
+    "key": "CON-1",
+    "reasons": ["has no acceptance criteria", "has no [/size]"],
+}
+OTHER_REFUSED = {**REFUSED, "key": "CON-2", "reasons": ["is blocked"]}
+ASKING_NIGHT = {
+    **EMPTY_NIGHT,
+    "questions": [QUESTION, OTHER_QUESTION],
+    "refused": [REFUSED, OTHER_REFUSED],
+}
+
+
+async def test_each_question_and_each_refused_item_is_a_card_with_a_reason_and_a_step():
+    app = app_with(ASKING_NIGHT, [issue("CON-1", "Name the tabs", "ready")])
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        cards, colours = [], []
+        for _ in range(4):
+            names = ("card-headline", "card-name", "card-why", "card-proposed")
+            cards.append(tuple(shown(app, name) for name in names))
+            colours.append(app.screen.query_one("#card-headline").styles.color)
+            await pilot.press("n")
+        assert cards == [
+            (
+                "Question",
+                "D6  How the board shows [bold] blocking",
+                "Decision open in syntropy: How should the board show what blocks what?",
+                "Ask me for the answer, then record it with: "
+                "conveyor decide decisions/D6.md --chosen TEXT",
+            ),
+            (
+                "Question",
+                "D7  How the board shows [bold] blocking",
+                "Decision reopened in syntropy/site: How should the board show what blocks what?",
+                "Ask me for the answer, then record it with: "
+                "conveyor decide decisions/D6.md --chosen TEXT",
+            ),
+            (
+                "Refused",
+                "CON-1  Name the tabs",
+                "The belt will not take it: has no acceptance criteria; has no [/size]",
+                "Fix what keeps the belt from taking the item",
+            ),
+            (
+                "Refused",
+                "CON-2",
+                "The belt will not take it: is blocked",
+                "Fix what keeps the belt from taking the item",
+            ),
+        ]
+        assert colours[0] == colours[1] != colours[2] == colours[3]
+        assert app.screen.query_one("#card-name").styles.color not in colours
+        assert shown(app, "still-to-decide") == "4 still to decide"
+
+
 async def test_inbox_cards_follow_the_waiting_cards_and_other_roles_get_none():
     app = app_with(NIGHT, ISSUES)
     async with app.run_test() as pilot:

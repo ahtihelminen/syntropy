@@ -291,6 +291,8 @@ MorningScreen {
 .kind-on_hold { color: $secondary; }
 .kind-inbox { color: $primary; }
 .kind-held_item { color: $secondary; }
+.kind-question { color: $accent; }
+.kind-refused { color: $error; }
 
 #card-position {
     color: $text-muted;
