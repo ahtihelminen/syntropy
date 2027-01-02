@@ -126,6 +126,17 @@ async def test_u_reads_the_list_again_and_shows_a_job_that_appeared_since():
         assert rows(app) == ["CON-3  review  running", "CON-1  merged"]
 
 
+async def test_a_reload_keeps_the_same_job_highlighted_below_a_newer_one():
+    runner = ReloadRunner([MERGED, HANDED_BACK], JOBS)
+    app = app_reading(runner)
+    async with app.run_test() as pilot:
+        await open_jobs(pilot)
+        await pilot.press("down")
+        assert highlighted(app) == "CON-1"
+        await reload(pilot)
+        assert highlighted(app) == "CON-1"
+
+
 @pytest.mark.parametrize(
     ("runner", "message"),
     [
