@@ -29,7 +29,14 @@ def cost_text(cost):
 
 
 def is_time(value):
-    return type(value) in (int, float)  # a bool is an int, but not a time
+    """Whether value is a number that can be turned into a local time."""
+    if type(value) not in (int, float):  # a bool is an int, but not a time
+        return False
+    try:
+        time.localtime(value)  # fails on NaN, Infinity and numbers out of range
+    except (OverflowError, OSError, ValueError):
+        return False
+    return True
 
 
 def time_text(run):
