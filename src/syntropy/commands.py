@@ -68,12 +68,23 @@ def new_conversation(app):
     notice(app, "new conversation: the next prompt starts it")
 
 
+def last_reply(log):
+    """The texts of the last reply, which tool steps split into several lines."""
+    texts = []
+    for line in reversed(log.query(".line")):
+        if line.has_class("agent"):
+            texts.insert(0, line.source)
+        elif line.has_class("user") and texts:
+            break
+    return "\n\n".join(texts)
+
+
 def copy_reply(app):
-    replies = app.active.log.query(".line.agent")
-    if not replies:
+    reply = last_reply(app.active.log)
+    if not reply:
         notice(app, "nothing to copy: there is no reply yet")
         return
-    app.copy_to_clipboard(replies.last().source)
+    app.copy_to_clipboard(reply)
     notice(app, "copied the last reply to the clipboard")
 
 

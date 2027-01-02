@@ -8,7 +8,7 @@ from test_client import RecordingRunner
 from textual import events
 
 from syntropy import commands
-from syntropy.agent import Say
+from syntropy.agent import Prompt, Say, UseTool
 from syntropy.app import SyntropyApp
 from syntropy.board_screen import BoardScreen
 from syntropy.client import Client, FakeClient
@@ -231,8 +231,30 @@ async def test_copy_puts_the_source_of_the_tabs_last_reply_on_the_clipboard():
         await pilot.press("alt+2")
         await send(pilot, "there")
         await send(pilot, "/copy")
-        assert copied == ["**run** `make check`\n\n- now"]
+        assert copied == ["first\n\n**run** `make check`\n\n- now"]
         assert transcript(app)[-1] == "copied the last reply to the clipboard"
+
+
+async def test_copy_joins_the_texts_around_a_tool_step_with_a_blank_line():
+    app = SyntropyApp(ScriptedAgent(Say("before"), UseTool("Bash", "ls"), Say("after")))
+    copied = record_clipboard(app)
+    async with app.run_test() as pilot:
+        await send(pilot, "hi")
+        await send(pilot, "/copy")
+        assert copied == ["before\n\nafter"]
+
+
+async def test_copy_takes_the_whole_last_reply_of_a_carried_on_conversation():
+    class CarriedOn(ScriptedAgent):
+        def history(self):
+            earlier = [Prompt("one"), Say("old")]
+            return [*earlier, Prompt("two"), Say("before"), UseTool("Bash", "ls"), Say("after")]
+
+    app = SyntropyApp(CarriedOn(continues_conversation=True))
+    copied = record_clipboard(app)
+    async with app.run_test() as pilot:
+        await send(pilot, "/copy")
+        assert copied == ["before\n\nafter"]
 
 
 async def test_copy_with_no_reply_yet_says_so_and_leaves_the_clipboard_alone():
