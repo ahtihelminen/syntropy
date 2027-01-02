@@ -1616,6 +1616,23 @@ async def test_h_in_the_view_of_an_item_that_cannot_be_handed_over_says_why_ther
         assert app.operator.agent.prompts == []
 
 
+async def view_of_a_changing_item(pilot):
+    await open_board(pilot)
+    await view_item(pilot)
+
+
+async def test_u_in_the_item_view_shows_the_new_status_of_a_changed_item():
+    client = ChangingClient(entries("AB-1"), entries("AB-1", status="Active"))
+    app = SyntropyApp(ScriptedAgent(), client=client)
+    async with app.run_test() as pilot:
+        await view_of_a_changing_item(pilot)
+        view = app.screen
+        await reload(pilot)
+        assert app.screen is view
+        assert board_texts(app, ".item-line")[0] == "Status: Active"
+        assert board_texts(app, ".item-title") == ["AB-1 t"]
+
+
 def test_the_board_screen_holds_no_style_literals():
     source = (Path(syntropy.__file__).parent / "board_screen.py").read_text()
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:red|green|yellow|blue|magenta|cyan)\b", source)
