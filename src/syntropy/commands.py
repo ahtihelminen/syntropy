@@ -74,6 +74,8 @@ def last_reply(log):
     for line in reversed(log.query(".line")):
         if line.has_class("agent") and not line.has_class("subagent"):
             texts.insert(0, line.source)
+            if line.has_class("opening"):  # a turn without a prompt line of its own
+                break
         elif line.has_class("user") and texts:
             break
     return "\n\n".join(texts)

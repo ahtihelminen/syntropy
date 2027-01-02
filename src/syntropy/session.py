@@ -187,12 +187,14 @@ class Session:
         self.has_run = True
         self.set_busy(True)
         reply = None  # the line that the next part of the text grows
+        classes = "line agent opening"  # "opening" marks the turn's first line, for /copy
         try:
             async for event in self.agent.ask(prompt):
                 match event:
                     case SayPart(text):
                         if reply is None or not reply.is_attached:  # /clear removed it
-                            reply = Markdown(classes="line agent")
+                            reply = Markdown(classes=classes)
+                            classes = "line agent"
                             await self.show(reply)
                         await reply.append(text)
                     case SayEnd():
@@ -202,9 +204,11 @@ class Session:
                         if self.owes_carry_before(prompt) and not self.unsent:
                             sent = False
                             break  # the agent has not sent the prompt yet
-                    case Say(text, subagent):
-                        kind = "agent subagent" if subagent else "agent"
-                        self.show(Markdown(text, classes=f"line {kind}"))
+                    case Say(text, True):
+                        self.show(Markdown(text, classes="line agent subagent"))
+                    case Say(text):
+                        self.show(Markdown(text, classes=classes))
+                        classes = "line agent"
                     case Failed(reason) if not self.stopped:  # a stop is not an error
                         self.show(chat_line("error", f"! the turn ended in an error: {reason}"))
                     case UseTool(name, summary, subagent):

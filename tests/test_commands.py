@@ -276,6 +276,20 @@ async def test_copy_leaves_out_a_subagents_text_and_the_earlier_turns_reply():
         assert copied == ["before\n\nafter"]
 
 
+async def test_copy_leaves_out_the_carrys_reply_when_a_prompt_waited_behind_it():
+    class Answers(ScriptedAgent):
+        async def ask(self, prompt):
+            yield Say(f"reply to {prompt}")
+
+    app = SyntropyApp(Answers())
+    copied = record_clipboard(app)
+    async with app.run_test() as pilot:
+        app.operator.carry, app.operator.carry_due = "carry it", True
+        await send(pilot, "hi")
+        await send(pilot, "/copy")
+        assert copied == ["reply to hi"]
+
+
 async def test_copy_with_no_reply_yet_says_so_and_leaves_the_clipboard_alone():
     app = SyntropyApp(ScriptedAgent())
     copied = record_clipboard(app)
