@@ -1,4 +1,6 @@
 import asyncio
+import re
+from pathlib import Path
 
 import pytest
 from test_chat import ScriptedAgent, transcript
@@ -13,6 +15,8 @@ from syntropy.client import Client, FakeClient
 from syntropy.jobs_screen import JobsScreen
 
 NEW_NOTICE = "new conversation: the next prompt starts it"
+ROOT = Path(__file__).parent.parent
+README = (ROOT / "README.md").read_text()
 
 
 @pytest.fixture(autouse=True)
@@ -43,6 +47,11 @@ async def test_help_lists_every_registered_command():
         for name in ("help", "clear", "quit", "board"):
             assert f"/{name}" in help_text
         assert "Show the issue board." in help_text
+
+
+def test_every_registered_command_is_named_in_the_readme():
+    missing = [name for name in commands.COMMANDS if not re.search(rf"`/{name}\b", README)]
+    assert missing == []
 
 
 async def test_help_names_the_key_that_adds_a_line():
