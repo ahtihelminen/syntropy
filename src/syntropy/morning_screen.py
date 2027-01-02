@@ -15,6 +15,7 @@ JOB_KEY = "o job"
 ITEM_KEY = "v view"
 INBOX_REASON = "The item is in the inbox and not yet accepted."
 INBOX_STEP = "Accept the item"
+SENT = "Step sent to the operator."
 
 
 def line(name, text=""):
@@ -138,6 +139,8 @@ class MorningScreen(Screen):
         proposed = [card["proposed_step"]]
         if card.get("change") is not None:
             proposed.append(f"Change: {card['change']}")
+        if card_id(card) in self.app.morning.handed_over:
+            proposed.append(SENT)
         place = [f"{self.position + 1} of {len(self.waiting)}"]
         if choice := self.app.morning.choices.get(card_id(card)):
             place.append(choice)
