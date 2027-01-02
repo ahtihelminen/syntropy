@@ -552,6 +552,42 @@ async def test_a_card_whose_step_was_sent_says_so_also_after_a_restart():
         assert SENT in shown(app, "card-proposed").splitlines()
 
 
+AGAIN = "Step already sent. Press enter again to send it again."
+
+
+async def test_enter_on_a_sent_card_says_how_to_send_again_and_the_next_one_sends_once():
+    await decide("enter")
+    app = app_with(NIGHT)
+    prompt = step_prompt(NIGHT["waiting"][0])
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("p", "enter")
+        await pilot.pause()
+        assert app.agent.prompts == []
+        assert shown(app, "card-position") == "1 of 3 · accepted"
+        assert AGAIN in shown(app, "card-proposed").splitlines()
+        await pilot.press("enter")
+        await pilot.pause()
+        assert app.agent.prompts == [prompt]
+        assert shown(app, "card-position") == "2 of 3"
+        await pilot.press("p")
+        assert SENT in shown(app, "card-proposed").splitlines()
+        await pilot.press("enter")
+        await pilot.pause()
+        assert app.agent.prompts == [prompt]
+
+
+async def test_moving_off_a_sent_card_asks_for_both_presses_again():
+    app = app_with(NIGHT)
+    async with app.run_test() as pilot:
+        await open_morning(pilot)
+        await pilot.press("enter", "p", "enter", "n", "p")
+        assert SENT in shown(app, "card-proposed").splitlines()
+        await pilot.press("enter")
+        await pilot.pause()
+        assert app.agent.prompts == [step_prompt(NIGHT["waiting"][0])]
+
+
 def as_a_folder(path):
     path.unlink()
     path.mkdir()

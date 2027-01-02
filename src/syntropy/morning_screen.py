@@ -16,6 +16,7 @@ ITEM_KEY = "v view"
 INBOX_REASON = "The item is in the inbox and not yet accepted."
 INBOX_STEP = "Accept the item"
 SENT = "Step sent to the operator."
+AGAIN = "Step already sent. Press enter again to send it again."
 
 
 def line(name, text=""):
@@ -61,6 +62,7 @@ class MorningScreen(Screen):
         self.items = []
         self.waiting = []
         self.position = 0
+        self.resend = None  # the sent card whose step the next enter sends again
 
     def compose(self):
         if self.night is None:
@@ -140,7 +142,7 @@ class MorningScreen(Screen):
         if card.get("change") is not None:
             proposed.append(f"Change: {card['change']}")
         if card_id(card) in self.app.morning.handed_over:
-            proposed.append(SENT)
+            proposed.append(AGAIN if self.resend == card_id(card) else SENT)
         place = [f"{self.position + 1} of {len(self.waiting)}"]
         if choice := self.app.morning.choices.get(card_id(card)):
             place.append(choice)
@@ -186,6 +188,7 @@ class MorningScreen(Screen):
     def action_move(self, step):
         last = len(self.waiting) - 1
         self.position = max(0, min(last, self.position + step))
+        self.resend = None
         self.show_card()
 
     def action_open_job(self):
@@ -204,11 +207,21 @@ class MorningScreen(Screen):
         app.draft_for_operator(f"{card['key']}: {card['reason']} ")
 
     def action_choose(self, choice):
-        """Mark the card and move to the next one still to decide, wrapping at the end."""
+        """Mark the card and move to the next one still to decide, wrapping at the end.
+
+        Accepting a card whose step was sent stays on it: only a second accept sends it again.
+        """
         card = self.waiting[self.position]
         memory = self.app.morning
         memory.choices[card_id(card)] = choice
-        send = choice == "accepted" and card_id(card) not in memory.handed_over
+        sent = card_id(card) in memory.handed_over
+        send = choice == "accepted" and (not sent or self.resend == card_id(card))
+        self.resend = None
+        if choice == "accepted" and not send:
+            self.resend = card_id(card)
+            memory.save()
+            self.show_card()
+            return
         if send:
             memory.handed_over.add(card_id(card))
         memory.save()  # before the step is sent: stopping in between must not send it twice
