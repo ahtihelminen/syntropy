@@ -35,11 +35,16 @@ class JobsScreen(Screen):
         yield Static(KEYS, classes="key-hint", markup=False)
 
     def on_mount(self):
-        self.action_reload()
+        self.start_reading()
+
+    def start_reading(self):
+        # A worker, so that escape still works while the command runs.
+        self.reading = self.run_worker(self.read_jobs())
 
     def action_reload(self):
-        # A worker, so that escape still works while the command runs.
-        self.run_worker(self.read_jobs())
+        # One read at a time, so that an older list cannot arrive after a newer one.
+        if self.reading.is_finished:
+            self.start_reading()
 
     async def read_jobs(self):
         listed = self.query_one("#jobs", OptionList)

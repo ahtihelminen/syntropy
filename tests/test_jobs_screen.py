@@ -1,3 +1,4 @@
+import asyncio
 import json
 
 import pytest
@@ -164,6 +165,33 @@ async def test_a_reload_after_a_failed_first_read_replaces_the_error():
         assert rows(app) == ["`conveyor jobs --all --json` exited with 1: second"]
         await reload(pilot)
         assert rows(app) == ["CON-1  merged"]
+
+
+class GatedRunner(ReloadRunner):
+    """Holds each job list command until the gate is open."""
+
+    def __init__(self, *answers):
+        super().__init__(*answers)
+        self.gate = asyncio.Event()
+        self.gate.set()
+
+    async def __call__(self, args):
+        await self.gate.wait()
+        return await super().__call__(args)
+
+
+async def test_a_second_u_while_a_read_runs_starts_no_other():
+    runner = GatedRunner([MERGED], [RUNNING], [HANDED_BACK])
+    app = app_reading(runner)
+    async with app.run_test() as pilot:
+        await open_jobs(pilot)
+        runner.gate.clear()
+        await pilot.press("u", "u")
+        runner.gate.set()
+        await pilot.pause()
+        await pilot.pause()
+        assert len(runner.calls) == 2
+        assert rows(app) == ["CON-3  review  running"]
 
 
 @pytest.mark.parametrize(
