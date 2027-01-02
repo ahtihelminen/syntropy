@@ -45,6 +45,20 @@ def job_lines(view):
     return widgets
 
 
+async def open_job(screen, key):
+    """Open the job view of the belt's job for key over screen, or have screen say why not."""
+    try:
+        number = await screen.client.job_number(key)
+    except ClientError as error:
+        screen.say(" ".join(str(error).split()))
+        return
+    if number is None:
+        screen.say(f"The belt lists no job for {key}.")
+        return
+    screen.say("")
+    screen.app.push_screen(JobScreen(screen.client, number, key))
+
+
 class JobScreen(Screen):
     AUTO_FOCUS = "VerticalScroll"  # so that the arrows scroll a long history
     BINDINGS = [Binding("escape", "app.pop_screen", "back"), Binding("u", "reload", "reload")]

@@ -1,4 +1,7 @@
-"""The board screen: open items by status. Enter starts work on one, escape goes back."""
+"""The board screen: open items by status. Enter starts work on one, escape goes back.
+
+On an item the belt holds, o opens its job.
+"""
 
 from textual.binding import Binding
 from textual.containers import VerticalScroll
@@ -8,6 +11,7 @@ from textual.widgets import Input, Static
 from syntropy import board
 from syntropy.client import ClientError
 from syntropy.item_screen import ItemScreen
+from syntropy.job_screen import open_job
 
 STATUS_CLASSES = 6
 READING = "Reading the board…"
@@ -17,6 +21,8 @@ NO_MATCH = "Nothing matches."
 NO_READY_MATCH = "Nothing ready matches."
 NO_PROJECT = "no project"
 KEYS = "↑/↓  enter start  v view  t say  h hand  / find  r ready  u reload  esc back"
+# A held item cannot be handed over, so o takes that place: the line has no room for both.
+HELD_KEYS = KEYS.replace("h hand", "o job")
 
 
 def line(text, classes, name=None):
@@ -39,6 +45,7 @@ class BoardScreen(Screen):
         Binding("v", "view", "view"),
         Binding("t", "tell", "say"),
         Binding("h", "hand_over", "hand over"),
+        Binding("o", "open_job", "job"),
         Binding("slash", "find", "find"),
         Binding("r", "toggle_ready", "ready"),
         Binding("u", "reload", "reload"),
@@ -156,6 +163,8 @@ class BoardScreen(Screen):
         self.place.key = rows[self.cursor].name if rows else None
         if rows:
             rows[self.cursor].scroll_visible()
+        item = self.highlighted_item()
+        self.query_one(".key-hint", Static).update(HELD_KEYS if item and item.held else KEYS)
 
     def move(self, step):
         rows = self.rows()
@@ -196,6 +205,18 @@ class BoardScreen(Screen):
         view = ItemScreen(self.client, item, self.items)
         actions = {"start": self.start, "tell": self.tell, "hand_over": self.hand_over}
         self.app.push_screen(view, lambda action: actions[action](item))
+
+    def action_open_job(self):
+        item = self.highlighted_item()
+        if not item:
+            return
+        if not item.held:
+            self.say(f"The belt does not hold {item.key}.")
+            return
+        # A worker, so that escape still works while the command runs.
+        # Exclusive, so that a second press does not open a second job view;
+        # in its own group, so that it does not cancel a reload.
+        self.run_worker(open_job(self, item.key), group="job", exclusive=True)
 
     def action_tell(self):
         item = self.highlighted_item()
