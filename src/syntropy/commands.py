@@ -72,7 +72,7 @@ def last_reply(log):
     """The texts of the last reply, which tool steps split into several lines."""
     texts = []
     for line in reversed(log.query(".line")):
-        if line.has_class("agent"):
+        if line.has_class("agent") and not line.has_class("subagent"):
             texts.insert(0, line.source)
         elif line.has_class("user") and texts:
             break

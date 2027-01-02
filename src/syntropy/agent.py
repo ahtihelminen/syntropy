@@ -49,6 +49,7 @@ class Prompt:
 @dataclass
 class Say:
     text: str
+    subagent: bool = False  # a subagent's text is not part of the reply
 
 
 @dataclass
@@ -265,7 +266,7 @@ class ClaudeAgent:
                     for block in message.content:
                         if isinstance(block, TextBlock):
                             if subagent:
-                                await events.put(Say(block.text))
+                                await events.put(Say(block.text, subagent))
                                 continue
                             if streamed:
                                 await events.put(SayEnd())
