@@ -1,6 +1,7 @@
 """The belt screen: the lanes and the waiting jobs. Enter opens a job, escape goes back."""
 
 import json
+from datetime import UTC
 
 from textual.binding import Binding
 from textual.containers import VerticalScroll
@@ -9,6 +10,7 @@ from textual.widgets import Static
 
 from syntropy.client import ClientError
 from syntropy.job_screen import JobScreen
+from syntropy.watch import parse_time, utc_now
 
 KEYS = "↑/↓ move · enter job · u reload · esc back"
 
@@ -21,9 +23,13 @@ def line(text, classes, name=None):
 
 
 def status_lines(text):
-    """The widgets for the printed status: the breaker first, then each project."""
+    """The widgets for the printed status: a stopped daemon, the breaker, then each project."""
     status = json.loads(text)
     widgets = [line(status["breaker"], "error")] if status.get("breaker") else []
+    last_poll = parse_time(status.get("last_poll"))
+    if last_poll:
+        polled = f"{last_poll.astimezone(UTC):%Y-%m-%d %H:%M} UTC"
+        widgets.insert(0, line(f"the daemon last polled {polled}", "error"))
     for project in status["belt"]:
         widgets.append(line(project["project"], "belt-project"))
         for belt in project.get("belts", []):
@@ -51,9 +57,10 @@ class BeltScreen(Screen):
         Binding("u", "reload", "reload"),
     ]
 
-    def __init__(self, client):
+    def __init__(self, client, clock=utc_now):
         super().__init__()
         self.client = client
+        self.clock = clock
         self.cursor = 0
         self.listed = False  # until a read succeeds
 

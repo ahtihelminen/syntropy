@@ -1,11 +1,13 @@
 import asyncio
 import json
+from datetime import UTC, datetime
 
 import pytest
 from test_chat import ScriptedAgent
 from test_client import RecordingRunner
 
 from syntropy.app import SyntropyApp
+from syntropy.belt_screen import BeltScreen
 from syntropy.client import Client
 
 TRIPPED = "BREAKER TRIPPED until 13:34 UTC [/x]"
@@ -73,6 +75,26 @@ async def shown_lines(status):
     async with app.run_test() as pilot:
         await open_belt(pilot)
         return screen_lines(app)
+
+
+NOW = datetime(2027, 1, 2, 12, 0, tzinfo=UTC)
+KEY_LINE = "↑/↓ move · enter job · u reload · esc back"
+
+
+async def lines_at(now, status):
+    app = app_reading(RecordingRunner(stdout=json.dumps(status)))
+    async with app.run_test() as pilot:
+        app.push_screen(BeltScreen(app.client, clock=lambda: now))
+        await pilot.pause()
+        return screen_lines(app)
+
+
+async def test_a_stale_status_says_at_the_top_when_the_daemon_last_polled():
+    status = dict(STATUS, last_poll="2027-01-02T13:56:00+02:00")
+
+    lines = await lines_at(NOW, status)
+
+    assert lines[:2] == ["the daemon last polled 2027-01-02 11:56 UTC", TRIPPED]
 
 
 async def test_belt_says_under_the_project_which_belt_is_paused():
