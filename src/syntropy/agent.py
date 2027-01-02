@@ -420,10 +420,16 @@ def shown_path(path, folder):
 
 
 def summarize(tool, tool_input):
-    """The questions asked, or else the first value of the input: a file or command for most."""
+    """The questions asked, or else the first value of the input: a file or command for most.
+
+    A list or object is not shown: the first plain text of the input stands in for it.
+    """
     if tool == QUESTION_TOOL:
         try:
             return " · ".join(question["question"] for question in tool_input["questions"])
         except (KeyError, TypeError):  # a tool line comes before the input has been checked
             pass
-    return str(next(iter(tool_input.values()), ""))
+    first = next(iter(tool_input.values()), "")
+    if isinstance(first, list | dict):
+        return next((value for value in tool_input.values() if isinstance(value, str)), "")
+    return str(first)
